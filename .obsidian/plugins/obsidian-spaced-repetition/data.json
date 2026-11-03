@@ -73,7 +73,7 @@
     "fsrsDesiredRetention": 0.9,
     "startOfDay": "00:00:00",
     "dataStore": "NOTES",
-    "cardCommentOnSameLine": false,
+    "cardCommentOnSameLine": true,
     "scheduleDataVaultLocation": "Spaced Repetition",
     "showSchedulingDebugMessages": false,
     "showParserDebugMessages": false,
