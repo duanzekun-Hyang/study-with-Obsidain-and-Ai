@@ -10,6 +10,21 @@ PASS=0
 TOTAL=0
 MD=""
 
+# 运行环境提示（只读）：本脚本检查的是练习服务器上的文件，不是 Windows 电脑
+echo "运行环境：主机 $(hostname)，用户 $(whoami)，系统 $(uname -s)"
+if [ "$(uname -s)" != "Linux" ]; then
+  echo "⚠️  当前不是 Linux 系统，结果没有意义。请在练习服务器上运行本脚本。"
+fi
+if [ ! -d "$BASE" ]; then
+  echo "⚠️  $BASE 不存在：请先在服务器上完成实操任务（或确认用的是运维用户）。"
+fi
+if [ -z "$1" ]; then
+  echo "⚠️  没有指定结果文件夹，例如：bash -s -- ~/验收结果"
+elif [ ! -d "$1" ]; then
+  echo "⚠️  结果文件夹 $1 不存在。请先在服务器上运行：mkdir -p $1"
+fi
+echo ""
+
 # 记录一项检查结果
 # $1 检查项名称  $2 返回码（0 = 通过）  $3 不通过时的提示
 add_result() {
