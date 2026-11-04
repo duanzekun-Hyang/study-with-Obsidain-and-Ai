@@ -20,7 +20,7 @@ status: 读前
 1. 在只有 `app.log` 的目录里，`grep ERROR *.log` 和 `grep ERROR '*.log'` 会有什么不同？（提示：想想 shell 什么时候替换 `*`，和上一课的 `find -name '*.conf'` 为什么要加单引号）
    - 我的猜测：`grep ERROR *.log`  会输出app.log  `grep ERROR '*.log'` 
 1. `sed 's/旧/新/' 文件` 会不会修改这个文件？如果想直接改文件，sed 需要什么选项？它为什么要慎用？
-   - 我的猜测：不知道
+   - 我的猜测：不知道   
 1. `awk '{print $3}' app.log` 里的 `$3` 是什么意思？如果一行里有两个空格分隔的字段，它会怎么切？
    - 我的猜测：
 
