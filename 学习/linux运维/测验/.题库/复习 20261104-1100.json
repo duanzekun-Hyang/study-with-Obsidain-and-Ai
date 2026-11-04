@@ -1,0 +1,4 @@
+[
+ "## 第 2 题\n> [!question] 题型：命令\n> 你要清理 `~/practice/01/scratch/` 这个目录，它里面可能有隐藏文件。删除之前，请依次写出：\n> 1. 确认「我现在在哪个目录」的命令？\n> 2. 查看 `scratch/` 里「到底有什么」（包括隐藏文件）的命令？\n> 3. 删除整个 `scratch/` 目录的命令？为什么这条命令执行前必须先完成前两步？\n> 4. 假设当前目录里有 `a.txt` 和 `b.txt`，`echo *.txt` 和 `echo '*.txt'` 分别输出什么？为什么会不一样？\n\n**我的回答：**",
+ "## 第 3 题\n> [!question] 题型：排障场景\n> 你当前在 `/var/lib/app/data`。执行 `cat ../../../etc/nginx/nginx.conf`，系统报 `No such file or directory`，但 `/etc/nginx/nginx.conf` 确实存在。\n> 1. shell 实际去找的完整路径是什么？请逐个处理 `..`，写出每一步之后所在的目录？\n> 2. 如果想从 `/var/lib/app/data` 出发，用相对路径访问 `/etc/nginx/nginx.conf`，应该怎么写？写出每个 `..` 之后所在的目录？\n\n**我的回答：**"
+]
