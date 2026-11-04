@@ -113,7 +113,7 @@ $ grep -v INFO app.log
 $ grep -E 'WARN|ERROR' app.log
 2026-11-04 09:00:05 WARN disk usage 85%
 2026-11-04 09:01:12 ERROR connection refused: db
-2026-11-04 09:03:01 ERROR timeout after 30s
+2026-11-04 09:03:01 ERROR timeout after 30s [[学习/linux运维/问答/grep -E 'WARN ERROR' app.log 2 20261104-221809|❓]]
 ```
 
 每个选项的英文原词和作用：
