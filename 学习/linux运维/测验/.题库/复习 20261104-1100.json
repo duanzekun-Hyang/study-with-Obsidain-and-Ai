@@ -1,3 +1,0 @@
-[
- "## 第 3 题\n> [!question] 题型：排障场景\n> 你当前在 `/var/lib/app/data`。执行 `cat ../../../etc/nginx/nginx.conf`，系统报 `No such file or directory`，但 `/etc/nginx/nginx.conf` 确实存在。\n> 1. shell 实际去找的完整路径是什么？请逐个处理 `..`，写出每一步之后所在的目录？\n> 2. 如果想从 `/var/lib/app/data` 出发，用相对路径访问 `/etc/nginx/nginx.conf`，应该怎么写？写出每个 `..` 之后所在的目录？\n\n**我的回答：**"
-]
