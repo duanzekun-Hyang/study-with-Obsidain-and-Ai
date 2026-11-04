@@ -259,7 +259,7 @@ flowchart TD
 全部在服务器上做，在 `~/practice/02/` 下完成。每一步只读取或新建练习文件，不修改 `/var/log`。
 
 1. 任务1：在 `~/practice/02/` 下写一个 `app.log`，格式同讲义的例子（每行「日期 时间 级别 说明」），至少 8 行，其中 ERROR 至少 2 行、WARN 至少 1 行（可以自己编内容，不要求和讲义一模一样）。然后用 grep 把其中的 ERROR 行筛出来，写入 `~/practice/02/errors.txt`。
-   验收标准：`app.log` 满足上面的格式；`errors.txt` 的行数等于 `app.log` 中 ERROR 的行数，且每行都含 ERROR。
+   验收标准：`app.log` 满足上面的格式；`errors.txt` 的行数等于 `app.log` 中 ERROR 的行数，且每行都含 ERROR。 [[学习/linux运维/问答/任务1：在 ~ practice 02 下写一个 app.l 20261104-222826|❓]]
 
 2. 任务2：用 sed 把 `errors.txt` 里的 `ERROR` 替换成 `[E]`，结果写入 `~/practice/02/errors_short.txt`。`errors.txt` 本身保持不变。
    验收标准：`errors_short.txt` 与 `errors.txt` 行数相同，且不含 `ERROR`。
