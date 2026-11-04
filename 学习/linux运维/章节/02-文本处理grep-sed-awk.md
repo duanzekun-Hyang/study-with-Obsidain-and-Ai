@@ -124,7 +124,7 @@ $ grep -E 'WARN|ERROR' app.log
 | `-c` | **c**ount（计数） | 只输出匹配的行数 |
 | `-i` | **i**gnore case（忽略大小写） | `error` 也能匹配 `ERROR` |
 | `-v` | in**v**ert（反转） | 输出**不**匹配的行 |
-| `-E` | **e**xtended regex（扩展正则） | 让 `|`（或）、`+` 等在没有反斜杠时就是特殊符号 |
+| `-E` | **e**xtended regex（扩展正则） | 让 `\|`（或）、`+` 等在没有反斜杠时就是特殊符号 |
 | `-r` | **r**ecursive（递归） | 遍历目录里的所有文件 |
 | `-h` | **h**ide filename（隐藏文件名） | 多个文件时不显示文件名 |
 | `-I` | **I**gnore binary（忽略二进制文件） | 跳过二进制文件（如 systemd 的 journal 文件），不把它们算进结果 |
