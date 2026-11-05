@@ -1,8 +1,6 @@
 # 学习项目：linux运维
 
-> 本文件是这个学习项目的说明书（学习工作流 v3.7.0）。AI 助手（Claude Code / Codex / DeepSeek / DeepSeek Harness 等）每次在本文件夹运行时都会先读它。
->
-> 2026-11-05：原来的 Claude Code 登录失效（`Not logged in · Please run /login`），AI 助手换成 **DeepSeek Harness**（库根 `学习设置.md` 的 `AI后端` = `dsh`）。笔记格式、流程、核心原则都不变。
+> 本文件是这个学习项目的说明书（学习工作流 v3.6.5）。AI 助手（Claude Code / Codex / DeepSeek / DeepSeek Harness 等）每次在本文件夹运行时都会先读它。
 
 ## 关于我和这个项目
 - 学习方式：技能模式（没有教材，由 AI 按 路线图.md 编写讲义）

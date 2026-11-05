@@ -67,8 +67,9 @@ async function loadSettings(app) {
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v3.6.5';
+const VERSION = 'v3.8.0';
 const PREP_FILE = '准备.md';
+const BRIEF_FILE = '项目/任务书.md';
 const ANSWER_RE = /\*\*我的回答[^*\n]*\*\*/g;
 const SPLIT_RE = /^\s*===第\s*\d+\s*题===\s*$/m;
 const STUCK_RE = /^(卡住了|卡住|不会|没思路|看答案)/;
@@ -796,6 +797,12 @@ async function healthCheck(app, ctx) {
   if (broken.length) issues.push({ label: `${broken.length} 篇笔记的表格被 | 拆坏了（${broken.slice(0, 3).map((f) => f.basename).join('、')}${broken.length > 3 ? ' 等' : ''}）`,
     fixLabel: '把表格里代码和链接中的 | 换成不会切列的写法（显示不变，不再多出一列）',
     fix: async () => { const n = await fixTablesIn(app, broken); return `已修好 ${n} 处表格里的 |`; } });
+  // ⑥ 助手消息里有重复的「# 助手消息」标题（v3.7 及以前写入位置不对留下的）
+  const assistantPath = rel('助手消息.md');
+  const assistant = await app.vault.adapter.read(assistantPath).catch(() => '');
+  const dupHead = (assistant.match(/^# 助手消息\s*$/gm) || []).length;
+  if (dupHead > 1) issues.push({ label: `助手消息.md 里有 ${dupHead} 个重复标题（旧版本留下的）`, fixLabel: '只保留第一个「# 助手消息」标题，删掉多余的',
+    fix: async () => { const af = app.vault.getAbstractFileByPath(assistantPath); if (af) await app.vault.process(af, (c) => { let seen = false; return c.split('\n').filter((l) => { if (/^# 助手消息\s*$/.test(l)) { if (seen) return false; seen = true; } return true; }).join('\n'); }); return `已删掉多余的标题（原 ${dupHead} 个）`; } });
   return issues;
 }
 
@@ -1326,12 +1333,53 @@ async function prepMenu(tp, app, Notice, ctx) {
 }
 
 // ---------- 项目文件模板 ----------
-function buildClaudeMd({ name, kind, intro, projectDir, today }) {
+// 项目任务书：PBL 的“目标锚点”。脚本先建骨架，生成路线图时由 AI 补全（不覆盖已有内容）。
+function buildProjectBrief({ name, goal, today }) {
+  return `# 项目任务书：${name}
+
+> 版本：v0.1（${today} 由学习助手生成，**待补全**）
+> 这是项目的目标锚点：AI 生成讲义、验收脚本、测验题前先读它；你可以直接改。
+
+## 一、项目是什么
+- 项目名：${name}
+- 一句话目标：${goal || '（待补全：给谁、解决什么、做成什么样）'}
+- 为什么做 / 给谁看：（待补全）
+
+## 二、最终交付物
+| 交付物 | 放在哪 | 怎样算合格 |
+|---|---|---|
+| （待补全） | <code>项目/</code> | |
+
+## 三、项目级验收标准
+1. （待补全：可检查、可演示）
+
+## 四、里程碑
+| 里程碑 | 目标 | 产出物 | 支撑课 | 验收 |
+|---|---|---|---|---|
+| M1 | （待补全） | | | |
+
+## 五、约束与风险
+（沿用 准备.md 里的端口、内存、地域、访问方式；破坏性操作只在练习对象上做）
+`;
+}
+async function ensureProjectBrief(app, projectDir, name, goal, today) {
+  if (!projectDir) return null;
+  const p = `${projectDir}/${BRIEF_FILE}`;
+  const f = app.vault.getAbstractFileByPath(p);
+  if (f) return f;
+  const dir = `${projectDir}/项目`;
+  for (const d of [dir, `${dir}/里程碑`, `${dir}/证据`, `${dir}/scripts`]) {
+    if (!app.vault.getAbstractFileByPath(d)) await app.vault.createFolder(d);
+  }
+  return app.vault.create(p, buildProjectBrief({ name, goal, today }));
+}
+
+function buildClaudeMd({ name, kind, intro, projectDir, today, projectGoal }) {
   const skill = kind === 'skill';
   const about = `## 关于我和这个项目
-- 学习方式：${skill ? '技能模式（没有教材，由 AI 按 路线图.md 编写讲义）' : '读书模式（以 资料/ 里的书或网页为准）'}
+- 学习方式：${skill ? '技能模式（项目驱动：以 项目/任务书.md 为目标，路线图按里程碑组织，每课产出项目增量）' : '读书模式（以 资料/ 里的书或网页为准）'}
 - 开始日期：${today}
-- 我的介绍（目标、为什么学、已有基础、每天时间）：
+${projectGoal ? `- 项目目标（要做出什么）：${projectGoal}\n` : ''}- 我的介绍（目标、为什么学、已有基础、每天时间）：
 ${intro.split('\n').map((l) => '  > ' + l).join('\n')}
 `;
   return buildClaudeMdFromAbout({ name, skill, about, projectDir });
@@ -1347,7 +1395,7 @@ ${about.trim()}
 
 ## 核心原则
 - 动脑的部分（回忆、解释、做题、${skill ? '动手操作、' : ''}写总结、写卡片）由我完成；你负责${skill ? '编写讲义、实操任务和验收脚本、' : ''}出题、找漏洞、给反馈。
-- 除非我明确要求，不直接给答案，不替我写总结、实操记录或卡片。
+${skill ? '- 每课优先产出项目增量：动手任务和验收要落到 `项目/`（scripts、里程碑、证据），不要只写笔记；讲义开头写清这一课服务的里程碑。\n' : ''}- 除非我明确要求，不直接给答案，不替我写总结、实操记录或卡片。
 - 我卡住时，先让我写出思路，再给由浅入深的提示。
 - 读前问题下面我会先写「我的猜测」（猜错也没关系），检查总结时帮我对照猜测和读后的理解。
 - 测验时我会给每个回答标「把握 1～5」。把握 ≥4 却答错的是最危险的薄弱点，记入薄弱点时标「高把握错误」，复习时优先考。
@@ -1357,7 +1405,7 @@ ${skill ? `- 如果 \`资料/\` 里有参考书：规划路线图和编写讲义
 ## 学习阶段和前置条件
 学习按这个顺序进行，后一步依赖前一步的产出：
 1. **准备**：\`准备.md\` 记录学习资料和练习环境（在哪台机器、怎么登录、终端 shell、验收方式、AI 能否直接访问），以及准备清单。
-2. ${skill ? '**路线图**：按「关于我」和 准备.md 的环境设计课程' : '**导入书籍**：章节登记进 进度.md'}。
+2. ${skill ? '**项目任务书 + 路线图**：先补全 项目/任务书.md（项目目标、交付物、里程碑、项目级验收），再按里程碑设计课程' : '**导入书籍**：章节登记进 进度.md'}。
 3. **新一${skill ? '课' : '章'}** → ${skill ? '**实操和验收** → ' : ''}**总结和测验** → **复习**。
 - 练习环境的一切信息以 \`准备.md\` 为准，不要凭印象、也不要从旧笔记里推断。写讲义、命令、${skill ? '验收脚本、' : ''}排障建议前先看它；不要写死机器路径、shell 或登录方式。
 - 命令要能在 准备.md 记录的「终端shell」里直接运行。需要 bash 专有语法（如 \`<(...)\`、\`[[ ]]\`、数组）而终端不是 bash 时，先写一步「输入 \`bash\` 回车」。
@@ -1370,7 +1418,7 @@ ${skill ? `- 如果 \`资料/\` 里有参考书：规划路线图和编写讲义
 | 位置 | 内容 | 谁来写 |
 |---|---|---|
 | \`准备.md\` | 环境档案、环境探测结果、准备清单 | 环境档案和勾选由我做；你只能在「准备清单」末尾追加新项、在「备注」里补充 |
-${skill ? '| `路线图.md` | 模块和课程安排、每课的目标与完成标准 | 你写，我提意见后你改 |\n| `实操/` | 每课的自动验收脚本 `<序号>-check.sh` 和验收结果 `<序号>-验收结果.md` | 脚本你写；结果由脚本在我的练习环境里生成 |\n' : ''}| \`资料/原书/\` | ${skill ? '（可选）参考书' : ''}原始 EPUB / PDF / 照片 | 只读，不要修改 |
+${skill ? '| `路线图.md` | 模块和课程安排、每课的目标与完成标准 | 你写，我提意见后你改 |\n| `实操/` | 每课的自动验收脚本 `<序号>-check.sh` 和验收结果 `<序号>-验收结果.md` | 脚本你写；结果由脚本在我的练习环境里生成 |\n| `项目/任务书.md` | 项目目标、交付物、里程碑、项目级验收 | 你写，我确认后改 |\n| `项目/里程碑/` | 每个里程碑的产出记录（M1-xxx.md） | 你写，我补充 |\n| `项目/证据/` | 截图、命令输出、证书信息 | 我贴，你引用 |\n| `项目/scripts/` | 项目用的脚本（巡检、备份等） | 你写，验收脚本检查 |\n' : ''}| \`资料/原书/\` | ${skill ? '（可选）参考书' : ''}原始 EPUB / PDF / 照片 | 只读，不要修改 |
 | \`资料/<书名>/\` | ${skill ? '（可选）参考书' : ''}转换后的 Markdown，按章拆分，含 \`目录.md\` | 转换时由你生成，之后只修正转换错误 |
 | \`章节/\` | 每${skill ? '课' : '章'}一篇学习笔记 | 「我的总结」${skill ? '「我的实操记录」' : ''}由我写，其余由你写 |
 | \`测验/\` | 每次读后测验或复习一篇，我在里面一题一题作答 | 题目和反馈由学习助手脚本追加 |
@@ -1388,6 +1436,7 @@ ${skill ? `
 - 学习助手负责把脚本送到练习环境、把结果写回 \`实操/<序号>-验收结果.md\`（方式由「学习设置.md」的「验收方式」决定）。讲义里不要写本机路径（如 \`/mnt/e/...\`、\`E:\\...\`）的运行命令，只写「Ctrl+Shift+S →「🧪 验收」」。
 - **只做只读检查**（查看文件、配置、进程、端口、命令输出），绝不修改、删除、安装任何东西，不用 sudo（确实需要时在结果里提示我手动检查）。
 - 每个实操任务一项检查，在终端打印 ✅/❌，并把 Markdown 结果覆盖写入 \`<结果文件夹>/<序号>-验收结果.md\`：时间、一行「通过：X / Y」、每项 ✅/❌、没通过时的提示（不要直接给答案命令）。
+- 除临时练习文件外，只读检查本课留在**练习环境**里的项目产物（部署的文件、服务、配置、导出的日志）；Obsidian 库里的 README/记录不在这台机器上，不要检查，在结果里提示我补。
 - 第一行写对应解释器的 shebang（\`#!/usr/bin/env bash\` 或 \`#!/bin/sh\`），不要用 \`set -e\`（一项失败也要继续检查下一项），换行符用 LF。
 - 脚本开头先打印「主机 / 用户」，并检查本课依赖的前置条件（例如前一课的练习目录、需要的命令是否存在）；前置条件不满足时打印 ⚠️ 说明缺什么，而不是一路报 ❌。
 ` : ''}
@@ -1398,6 +1447,7 @@ ${skill ? `
 - 保留所有指向 \`问答/\`、\`测验/\`、\`实操/\` 的链接，不要删除或改写。
 - 不要删除我写的内容；需要大改时先说明再改。
 - 出复习题时，先看这个知识点以前在 测验/ 里考过的题，换角度出变式题（换场景、反过来问、改成应用或排障），不要重复原题。
+- 技能模式下，每课的「实操任务」至少有一项产出到 \`项目/\`，并在对应 \`项目/里程碑/Mx-xxx.md\` 里记一行；测验题优先用项目里的真实场景。
 - 文件名不要用 \\ / : * ? " < > | # ^ [ ] $ % 这些字符。
 - 日期一律用 YYYY-MM-DD。
 
@@ -1457,6 +1507,9 @@ status: 读前
 ---
 所属：[[<项目路径>/路线图]] · 本课目标：<一句话目标>
 
+> [!info] 本课在项目中的位置
+> 里程碑 M?「……」——本课产出：……（放进 <code>项目/</code> 的具体文件）
+
 ## 完成标准
 - [ ] <可验证的标准 1>
 - [ ] <可验证的标准 2>
@@ -1500,6 +1553,7 @@ function header(action, ctx) {
     `【学习助手：${action}】`,
     `今天：${ctx.today}`,
     `项目在库内的路径：${ctx.projectDir}（当前工作目录就是项目根目录）`,
+    ctx.skill ? `项目任务书：${ctx.projectDir || ''}/${BRIEF_FILE}（存在就先读；交付物和里程碑以它为准）` : '',
     `我当前打开的笔记：${ctx.filePath || '（无）'}`,
     ctx.envLine || '',
     '你在无人值守模式下运行，不能向我提问。先读 CLAUDE.md、进度.md 和 准备.md，再按下面的步骤执行。',
@@ -1518,7 +1572,7 @@ const ACTIONS = {
   today: (ctx) => header('今日学习', ctx) + `我今天的状态：${ctx.state}
 步骤：
 ${ctx.prepStatus || ''}
-1. 查看：准备.md（准备清单里还没勾的项）、进度.md（到期复习、各${ctx.unit}状态、薄弱点、学习日志）、测验/ 里 status: 进行中 的测验、章节/ 里还没完成的笔记（读前问题写了但总结没写、${ctx.skill ? '实操没验收、' : ''}总结写了但没测验）、问答/ 里 reviewed: false 的数量。
+1. 查看：准备.md（准备清单里还没勾的项）、进度.md（到期复习、各${ctx.unit}状态、薄弱点、学习日志）、项目/任务书.md（做到哪个里程碑、这个里程碑还差什么产物）、测验/ 里 status: 进行中 的测验、章节/ 里还没完成的笔记（读前问题写了但总结没写、${ctx.skill ? '实操没验收、' : ''}总结写了但没测验）、问答/ 里 reviewed: false 的数量。
 卡片（脚本算好的）：${ctx.cardLine}
 到期复习（脚本算好的，最早到期的在前；每次「今日复习」最多 ${ctx.reviewCap} 项，其余顺延到下一次，不会丢）：
 ${ctx.dueList}
@@ -1526,7 +1580,7 @@ ${ctx.dueList}
 3. 不要修改任何文件。
 输出 今日.md 的全部内容（Markdown）：
 - 第一行：# 今日学习 ${ctx.today}
-- 一行概况（连续学习了几天、待复习几项、待审卡片几张、未同步提问几条，从学习日志推算，算不出就省略）；
+- 一行概况（连续学习了几天、项目做到哪个里程碑、待复习几项、待审卡片几张、未同步提问几条，从学习日志和 项目/任务书.md 推算，算不出就省略）；
 - 「## 计划」：用 - [ ] 任务清单，每项写：要做什么（带完整路径的 [[链接]]）、预计几分钟、具体按哪个菜单（例如「Ctrl+Shift+S → 🔁 今日复习」）；
 - 「## 今天的重点」：1～2 条最该注意的薄弱点（没有就省略）。`,
 
@@ -1546,19 +1600,22 @@ ${ctx.dueList}
 - 「## 顺延的事」：还没排进今天的到期复习、没做完的事，一句话说明它们没丢，之后几天会接着排。`,
 
   roadmap: (ctx) => header('生成路线图', ctx) + `步骤：
-1. 先读 准备.md 的「环境档案」「环境探测结果」「备注」：课程必须在这个环境里可行（机器配置、终端 shell、能否 sudo、不能动的服务、AI 不能直接登录时实操结果靠我贴回）。
-   根据 CLAUDE.md「关于我」设计 \`路线图.md\`（如果 资料/ 下已有参考书，先读各书的 目录.md，以参考书的内容和顺序为主要依据，结合我的目标取舍）：
-   - 分 3～6 个模块，从基础到进阶；每个模块 3～8 课，每课 30～60 分钟能学完；
-   - 每个模块最后一课是综合实战（真实场景的小项目或排障任务）；
-   - 每课写：序号、课名、一句话目标、可验证的完成标准、前置课；有参考书时再写「参考：[[书的章节完整路径]]」；
-   - 已经有 路线图.md 和学习记录时：保留已学过的课（进度表里状态不是「未开始」的），只调整后面的课，进度表同步增删对应行；
-   - 开头写「学完后你能做到什么」和一行「练习环境：见 [[${ctx.projectDir}/准备]]」，不要在路线图里重复环境信息或写环境准备步骤；
+1. 先补全 项目/任务书.md（它可能还是脚本生成的骨架，里面写着「待补全」）：
+   - 读 CLAUDE.md「关于我」、准备.md 的「环境档案」「环境探测结果」「备注」；
+   - 补全：项目名、一句话目标、给谁看 / 为什么做、最终交付物（3～6 项，可演示，放 项目/）、项目级验收标准（3～6 条，可检查）、5～6 个里程碑（每个：目标、产出物、支撑课范围、验收方式、预计天数）、约束与风险；
+   - 已经有内容、或我改过的地方不要删，只补「待补全」；补完写回 项目/任务书.md。
+2. 按任务书的里程碑设计 路线图.md（如果 资料/ 下已有参考书，先读各书的 目录.md，以参考书的内容和顺序为主要依据，结合我的目标取舍）：
+   - 用「## 里程碑 M1：名称」分组，每个里程碑 3～8 课，从基础到进阶，每课 30～60 分钟能学完；
+   - 每个里程碑最后一课是「把里程碑产物做出来」：写清产出物放在 项目/ 的哪个文件、怎么验收；
+   - 每课写：序号、课名、一句话目标、可验证的完成标准、前置课、「服务 Mx」；有参考书时再写「参考：[[书的章节完整路径]]」；
+   - 已经有 路线图.md 和学习记录时：保留已学过的课（进度表里状态不是「未开始」的），编号不变，只调整后面的课；进度表同步增删对应行；
+   - 开头写「学完后你能做出什么」和两行「项目任务书：[[${ctx.projectDir}/项目/任务书]]」「练习环境：见 [[${ctx.projectDir}/准备]]」，不要在路线图里重复环境信息或写环境准备步骤；
    - 课程需要、但环境里还没有的准备（要装的软件、要开的端口、要配好的 SSH、要做的快照等），追加到 准备.md「准备清单」末尾，每项一行：\`- [ ] 要做什么（为什么需要）· 第 NN 课前 · 确认方法：一条能看到结果的命令或现象\`，NN 是第一次需要它的课；只是建议的项写「可选」。已有的项不要重复，不要改我已经勾选的项；
    - 课程内容以当前主流、官方推荐的做法为准，拿不准时联网搜索核对；
-   - 在 准备.md「资料与版本」表里为每份参考资料（参考书、主要官方文档）补一行：资料的版本、它基于的软件版本、我环境里的版本（看环境档案的「系统」和环境探测结果，查不到写「？」）、一致吗（✅ / ⚠️ 不一致 / ？）。已有的行不要改。版本不一致会影响课程时，在输出里提醒我。
-2. 在 进度.md 的进度表里为每课加一行，第一列写 [[${ctx.projectDir}/章节/<两位序号>-<课名>]]，状态「未开始」（笔记稍后才会创建）。
-3. 学习日志加一行。
-输出：3～6 行简短说明（几个模块几课、建议每周学几课、从哪里开始），最后一行单独写：
+   - 在 准备.md「资料与版本」表里为每份参考资料（参考书、主要官方文档）补一行：资料的版本、它基于的软件版本、我环境里的版本、一致吗。已有的行不要改。版本不一致会影响课程时，在输出里提醒我。
+3. 在 进度.md 的进度表里为每课加一行，第一列写 [[${ctx.projectDir}/章节/<两位序号>-<课名>]]，状态「未开始」（笔记稍后才会创建）。
+4. 学习日志加一行。
+输出：4～6 行简短说明（几个里程碑几课、每个里程碑产出什么、建议每周学几课、从哪里开始），最后一行单独写：
 OPEN: 路线图.md`,
 
   next: (ctx) => header('开始新一课', ctx) + `步骤：
@@ -1570,11 +1627,12 @@ OPEN: 路线图.md`,
      · 「完成标准」照抄路线图里这一课的标准，写成任务清单；
      · 读前问题 3～5 个（只写问题，每个下面留一行「   - 我的猜测：」给我填）；
      · 如果 资料/ 里有参考书：按路线图里这一课的「参考」找到对应章节，以它为主要依据，讲义开头写「参考：[[章节完整路径]]」；
+     · 先读 项目/任务书.md 和 路线图.md，讲义开头写「> [!info] 本课在项目中的位置」：服务哪个里程碑、本课产出什么、放进 项目/ 的哪个文件；
      · 讲义：通俗、循序渐进；新内容先给一个完整的例子示范，再讲规律；命令写完整并给出预期输出；危险操作用 \`> [!warning]\`；适合画图的流程或结构用 mermaid 画；末尾「参考资料」列官方文档链接（用 WebSearch/WebFetch 核对关键命令和参数）；
      · 准备.md「资料与版本」里标了 ⚠️ 的资料：讲义按我环境里的版本讲，和资料不一样的地方用 \`> [!note] 版本差异\` 标出（资料怎么写、你的环境里实际是什么）；
      · 讲义和实操里的命令要能在 准备.md 记录的「终端shell」里直接运行；用到 bash 专有语法而终端不是 bash 时，先写一步「输入 bash 回车」；
-     · 实操任务 2～4 个，每个都有明确的验收标准，只用 准备.md 里已经具备的条件就能完成；需要新条件（软件、端口、权限）时，在 准备.md「准备清单」末尾追加一项「第 NN 课前」，并在输出里提醒我先做；
-     · 按 CLAUDE.md 的「自动验收脚本规范」写 实操/<两位序号>-check.sh，对每个实操任务做只读检查；
+     · 实操任务 2～4 个，每个都有明确的验收标准，只用 准备.md 里已经具备的条件就能完成；其中至少一项产出到 \`项目/\`（脚本、配置、记录或证据），需要部署到服务器的部分同时放到练习环境的固定目录，并在 \`项目/里程碑/Mx-*.md\` 里追加一行；需要新条件（软件、端口、权限）时，在 准备.md「准备清单」末尾追加一项「第 NN 课前」，并在输出里提醒我先做；
+     · 按 CLAUDE.md 的「自动验收脚本规范」写 实操/<两位序号>-check.sh：对每个实操任务做只读检查，并检查本课留在练习环境里的项目产物（不要检查 Obsidian 库里的文件）；
      · 不要写「我的实操记录」「我的总结」的内容。
    - 读前问题里至少一个要覆盖进度.md 中和本${ctx.unit}相关的「待巩固」薄弱点（如果有）。
 4. 进度.md：这一${ctx.unit}状态改为「读前」，学习日志加一行。
@@ -1603,7 +1661,7 @@ STOP: 请先在「我的总结」里自己写 5 行左右，再提交
    ${ctx.skill ? '- 🛠 实操检查（对照验收结果和每个任务的验收标准，指出没通过的项和原因；已达标的「完成标准」在笔记里勾选为 - [x]）\n   ' : ''}- 🔗 和我划线提问相关的点（链接到对应的 [[问答/...]] 完整路径）
 5. 在「测验记录」一节追加一行：- ${ctx.today} 读后测验：[[${ctx.quizPath.replace(/\.md$/, '')}]]（进行中）
 6. 把第 3 步读过的问答的 reviewed 改成 true。
-7. 设计 ${S.quizQuestions} 道测验题，优先考：总结里的错误和遗漏、我划线提问过的点、读前问题${ctx.kindHint}。题型混合。
+7. 设计 ${S.quizQuestions} 道测验题，优先考：总结里的错误和遗漏、我划线提问过的点、读前问题${ctx.kindHint}。技能模式优先用 项目/任务书.md 里的真实场景（例如项目里这个配置为什么这样改）。题型混合。
 输出：${bankFormat(S.quizQuestions, '先用 1～3 句话概括总结的检查结论（以 > [!summary] 总结检查 开头的提示框，并提示我详细反馈在笔记「AI 反馈」里）。')}`,
 
   recall: (ctx) => header('今日复习', ctx) + `复习测验文件由脚本创建，路径是：${ctx.quizPath}
@@ -1739,7 +1797,7 @@ function decideNext(info) {
     return { kind: 'review', label: `第 ${nn} ${U}：检查总结 → 测验`, file: current.note };
   }
   if (nextNo !== null) return { kind: 'next', label: `开始第 ${String(nextNo).padStart(2, '0')} ${U}` };
-  return { kind: 'done', label: `全部${U}都学过了` };
+  return { kind: 'done', label: `全部${U}都学过了` + (skill ? '，按 项目/任务书.md 做一次项目复盘、补齐交付物' : '') };
 }
 
 async function gatherInfo(app, ctx, filePath) {
@@ -2392,6 +2450,10 @@ async function upgradeProject(app, Notice, projectDir, claudeMd, skill, quiet) {
   const hadPrep = !!app.vault.getAbstractFileByPath(rel(PREP_FILE));
   if (!hadPrep) await app.vault.create(rel(PREP_FILE), buildPrepMd({ name, kind: skill ? 'skill' : 'book' }));
   for (const d of ['测验', '资料', '资料/原书'].concat(skill ? ['实操'] : [])) if (!app.vault.getAbstractFileByPath(rel(d))) await app.vault.createFolder(rel(d));
+  if (skill) {
+    const goal = (claudeMd.match(/- 项目目标（要做出什么）：(.+)/) || [])[1] || '';
+    await ensureProjectBrief(app, projectDir, name, goal, window.moment ? window.moment().format('YYYY-MM-DD') : '');
+  }
   await writeFile(app, rel('AGENTS.md'), AGENTS_MD);
   await ensureCardFiles(app, projectDir, name);
   await updateCalibration(app, projectDir).catch(() => {});
@@ -2408,7 +2470,13 @@ async function log(app, ctx, title, text) {
   const head = '# 助手消息\n\n> 学习助手每次运行的回复，最新的在最上面。\n\n';
   const f = app.vault.getAbstractFileByPath(p);
   if (!f) { await app.vault.create(p, head + entry); return; }
-  await app.vault.process(f, (c) => (c.startsWith(head) ? head + entry + c.slice(head.length) : head + entry + c));
+  await app.vault.process(f, (c) => {
+    if (c.startsWith(head)) return head + entry + c.slice(head.length);
+    // 旧文件开头被改过、或早先版本写重了标题：把新记录插到第一个 ## 之前，不再重复加标题
+    const i = c.indexOf('\n## ');
+    if (/^# 助手消息/m.test(c)) return i === -1 ? c.trimEnd() + '\n\n' + entry : c.slice(0, i + 1) + entry + c.slice(i + 1);
+    return head + entry + c;
+  });
 }
 
 async function newProject(tp, app, Notice) {
@@ -2418,6 +2486,11 @@ async function newProject(tp, app, Notice) {
   const kind = await tp.system.suggester(
     ['🛠 学技能（没有教材或只有参考书，由 AI 规划课程、编写讲义）', '📘 读书（按一本书的章节学）'], ['skill', 'book'], false, '学习方式');
   if (!kind) return;
+  let projectGoal = '';
+  if (kind === 'skill') {
+    const g = await tp.system.prompt('这个项目要做出什么？（一句话，可留空）\n例如：把一台云服务器做成有 HTTPS 站点的可演示运维作品', '');
+    projectGoal = (g || '').trim();
+  }
   const tips = kind === 'skill'
     ? '介绍一下：为什么学、学到什么程度算完成、已有基础、每天能用多少时间（练习环境下一步在 准备.md 里填）'
     : '介绍一下：读哪本书、为什么学、学到什么程度算完成、已有基础、每天能用多少时间';
@@ -2427,10 +2500,11 @@ async function newProject(tp, app, Notice) {
   const projectDir = S.studyRoot ? `${S.studyRoot}/${name}` : name;
   if (app.vault.getAbstractFileByPath(projectDir)) { new Notice(`「${projectDir}」已经存在，换个名字`); return; }
   const dirs = [...(S.studyRoot ? [S.studyRoot] : []), projectDir, ...['章节', '测验', '问答', '卡片', '资料', '资料/原书'].map((d) => `${projectDir}/${d}`)];
-  if (kind === 'skill') dirs.push(`${projectDir}/实操`);
+  if (kind === 'skill') dirs.push(`${projectDir}/实操`, `${projectDir}/项目`, `${projectDir}/项目/里程碑`, `${projectDir}/项目/证据`, `${projectDir}/项目/scripts`);
   for (const d of dirs) if (!app.vault.getAbstractFileByPath(d)) await app.vault.createFolder(d);
   const today = tp.date.now('YYYY-MM-DD');
-  await app.vault.create(`${projectDir}/CLAUDE.md`, buildClaudeMd({ name, kind, intro: intro.trim() || '（未填写）', projectDir, today }));
+  await app.vault.create(`${projectDir}/CLAUDE.md`, buildClaudeMd({ name, kind, intro: intro.trim() || '（未填写）', projectDir, today, projectGoal }));
+  if (kind === 'skill') await ensureProjectBrief(app, projectDir, name, projectGoal, today);
   await app.vault.create(`${projectDir}/进度.md`, buildProgressMd(kind));
   await writeFile(app, `${projectDir}/AGENTS.md`, AGENTS_MD);
   await app.vault.create(`${projectDir}/${PREP_FILE}`, buildPrepMd({ name, kind }));
@@ -2439,7 +2513,7 @@ async function newProject(tp, app, Notice) {
 
   // 新项目先停在「准备」这一步：准备好了再规划路线图 / 开始第一章。具体做什么由「▶ 继续学习」一步步带
   await log(app, ctx, '新建项目', ['项目已建好。接下来只要反复按 **Ctrl+Shift+S →「▶ 继续学习」**，它会一步步带你：',
-    kind === 'book' ? '先说明在哪练习（纯读书就是「无」）→ 把书放进 资料/原书（AI 导入）→ 开始第一章。' : '先说明在哪台机器练习、怎么登录 → 做一次环境探测 → AI 生成路线图 → 开始第一课。',
+    kind === 'book' ? '先说明在哪练习（纯读书就是「无」）→ 把书放进 资料/原书（AI 导入）→ 开始第一章。' : '先说明在哪台机器练习、怎么登录 → 做一次环境探测 → AI 生成路线图（同时补全 项目/任务书.md）→ 开始第一课。',
     '能替你做的会自动做，只有必须你做的事才停下来，而且一次只说一件。'].join('\n'));
   await openPrep(app, projectDir, kind === 'skill', name);
   new Notice('✅ 项目已建好。按 Ctrl+Shift+S →「▶ 继续学习」，一步步带你做准备', 12000);
