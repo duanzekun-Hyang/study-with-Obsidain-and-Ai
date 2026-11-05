@@ -67,7 +67,7 @@ async function loadSettings(app) {
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v3.8.0';
+const VERSION = 'v3.9.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
 const ANSWER_RE = /\*\*我的回答[^*\n]*\*\*/g;
@@ -464,10 +464,16 @@ async function auditCards(tp, app, Notice, projectDir, name) {
         if (q.value.includes('::')) { new Notice('问题里不能有 ::'); return; }
         done({ act: 'keep', q: q.value, a: a.value });
       });
-      btn(row, '🗑 不要', 'mod-warning', () => done({ act: 'drop' }));
-      btn(row, '⏭ 先跳过', '', () => done({ act: 'skip' }));
+      const drop = btn(row, '🗑 不要（2）', 'mod-warning', () => done({ act: 'drop' }));
+      const skip = btn(row, '⏭ 先跳过（3）', '', () => done({ act: 'skip' }));
       btn(row, '⏹ 结束', '', () => done(null));
-      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); keep.click(); } });
+      el.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'TEXTAREA') return;
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); keep.click(); }
+        else if (e.key === '1') keep.click();
+        else if (e.key === '2') drop.click();
+        else if (e.key === '3') skip.click();
+      });
       setTimeout(() => q.focus(), 50);
     });
     if (!r) break;
@@ -656,26 +662,27 @@ function settleProgressText(progress, o) {
   const norm = (s) => String(s || '').replace(/\.md$/, '').trim();
   const rowIdx = (link) => lines.findIndex((l) => /^\|\s*\[\[/.test(l) && norm((l.match(/\[\[([^\]|]+)/) || [])[1]) === norm(link));
   const changed = [];
+  // 旧版进度表是 7 列（没有 D+14）：就地补一列，原来的得分移到最后一列
+  const c10 = (c) => { if (c.length === 9) c.splice(7, 0, '  '); while (c.length < 10) c.splice(c.length - 1, 0, ' '); return c; };
   if (o.kind === '读后') {
     const i = rowIdx(o.chapter);
     if (i !== -1) {
-      const c = cellsOf(lines[i]);
-      while (c.length < 9) c.splice(c.length - 1, 0, ' ');
-      c[2] = ' 已测验 '; c[3] = ` ${o.today} `; c[4] = ` ${addDays(o.today, 1)} `; c[5] = ` ${addDays(o.today, 3)} `; c[6] = ` ${addDays(o.today, 7)} `; c[7] = ` ${o.score} `;
+      const c = c10(cellsOf(lines[i]));
+      c[2] = ' 已测验 '; c[3] = ` ${o.today} `; c[4] = ` ${addDays(o.today, 1)} `; c[5] = ` ${addDays(o.today, 3)} `; c[6] = ` ${addDays(o.today, 7)} `; c[7] = ` ${addDays(o.today, 14)} `; c[8] = ` ${o.score} `;
       lines[i] = c.join('|'); changed.push(o.chapter);
     }
   } else {
-    const col = { 'D+1': 4, 'D+3': 5, 'D+7': 6 };
-    const gap = { 4: 0, 5: 2, 6: 4 };   // 和前一次复习的间隔：D+1→D+3 两天，D+3→D+7 四天
+    const col = { 'D+1': 4, 'D+3': 5, 'D+7': 6, 'D+14': 7 };
+    const gap = { 4: 0, 5: 2, 6: 4, 7: 7 };   // 和前一次复习的间隔：D+1→D+3 两天，D+3→D+7 四天，D+7→D+14 七天
     for (const r of o.review || []) {
       const i = rowIdx(r.link); const k = col[r.which];
       if (i === -1 || !k) continue;
-      const c = cellsOf(lines[i]);
+      const c = c10(cellsOf(lines[i]));
       const cur = (c[k] || '').trim();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(cur)) continue;   // 已经打过 ✅ 或者没有日期
       c[k] = ` ${cur} ✅ `;
-      if (cur < o.today) { let base = o.today; for (let j = k + 1; j <= 6; j++) { base = addDays(base, gap[j]); c[j] = ` ${base} `; } }
-      const done = [4, 5, 6].every((j) => /✅/.test(c[j] || ''));
+      if (cur < o.today) { let base = o.today; for (let j = k + 1; j <= 7; j++) { base = addDays(base, gap[j]); c[j] = ` ${base} `; } }
+      const done = [4, 5, 6, 7].every((j) => /✅/.test(c[j] || ''));
       c[2] = done && !(o.weak || []).length ? ' 已掌握 ' : ' 复习中 ';
       lines[i] = c.join('|'); changed.push(r.link);
     }
@@ -696,6 +703,27 @@ function settleProgressText(progress, o) {
     text = text.replace(wk[1], () => table);
   }
   return { text, changed };
+}
+
+// 旧版进度表（7 列，没有 D+14）：补一列表头和空单元格，旧数据原样保留
+async function addD14Column(app, projectDir) {
+  const f = app.vault.getAbstractFileByPath(projectDir ? `${projectDir}/进度.md` : '进度.md');
+  if (!f) return 0;
+  let n = 0;
+  await app.vault.process(f, (c) => {
+    const lines = c.split('\n');
+    const hi = lines.findIndex((l) => /^\|\s*(课程|章节)\s*\|/.test(l));
+    if (hi === -1 || /D\+14/.test(lines[hi])) return c;
+    lines[hi] = lines[hi].replace(/\|\s*复习 D\+7\s*\|/, '| 复习 D+7 | 复习 D+14 |');
+    if (hi + 1 < lines.length && /^\|[\s\-|]+\|$/.test(lines[hi + 1])) lines[hi + 1] = lines[hi + 1].replace(/\|$/, '---|');
+    for (let i = hi + 2; i < lines.length; i++) {
+      if (!/^\|\s*\[\[/.test(lines[i])) continue;
+      const cs = lines[i].split('|');
+      if (cs.length === 9) { cs.splice(7, 0, '  '); lines[i] = cs.join('|'); n++; }
+    }
+    return lines.join('\n');
+  });
+  return n;
 }
 
 // 测验结束时由脚本结算：写测验总结、进度表、章节笔记的测验记录、薄弱点、卡片草稿、学习日志
@@ -741,7 +769,7 @@ async function settleQuiz(app, ctx, file, aiBody) {
     `- **高把握错误**：${hiWrong.length ? hiWrong.join('、') : '无'}`,
     `- **暴露的薄弱点**：${end.weak.length ? '\n' + end.weak.map((w) => `  - ${w}`).join('\n') : '无'}`,
     end.cards.length ? `- **新增待审卡片**：${end.cards.length} 张。按 Ctrl+Shift+S →「▶ 继续学习」审卡片，改成自己的话再收下` : '- **新增待审卡片**：无',
-    kind === '读后' && changed.length ? `- **复习日期**：${addDays(today, 1)}、${addDays(today, 3)}、${addDays(today, 7)}（已写进进度表）` : null,
+    kind === '读后' && changed.length ? `- **复习日期**：${addDays(today, 1)}、${addDays(today, 3)}、${addDays(today, 7)}、${addDays(today, 14)}（已写进进度表）` : null,
   ].filter((x) => x !== null).join('\n');
   await appendToFile(app, file, `\n\n${summary}\n`);
   await app.fileManager.processFrontMatter(file, (f) => { f.status = '已完成'; f.score = sc.text; f.settled = today; });
@@ -803,6 +831,10 @@ async function healthCheck(app, ctx) {
   const dupHead = (assistant.match(/^# 助手消息\s*$/gm) || []).length;
   if (dupHead > 1) issues.push({ label: `助手消息.md 里有 ${dupHead} 个重复标题（旧版本留下的）`, fixLabel: '只保留第一个「# 助手消息」标题，删掉多余的',
     fix: async () => { const af = app.vault.getAbstractFileByPath(assistantPath); if (af) await app.vault.process(af, (c) => { let seen = false; return c.split('\n').filter((l) => { if (/^# 助手消息\s*$/.test(l)) { if (seen) return false; seen = true; } return true; }).join('\n'); }); return `已删掉多余的标题（原 ${dupHead} 个）`; } });
+  // ⑦ 进度表还是旧版（7 列，没有 D+14）
+  const progHead = progress.split('\n').find((l) => /^\|\s*(课程|章节)\s*\|/.test(l));
+  if (progHead && !/D\+14/.test(progHead)) issues.push({ label: '进度表还是旧版（没有 D+14 复习列）', fixLabel: '补上 D+14 列（旧数据保留，D+14 留空）',
+    fix: async () => { const n = await addD14Column(app, ctx.projectDir); return n ? `已给 ${n} 行补上 D+14 列` : '进度表已经是新版'; } });
   return issues;
 }
 
@@ -1113,7 +1145,7 @@ async function readiness(app, ctx, stage, opts = {}) {
     if (today) {
       const late = [];
       for (const line of progress.split('\n').filter((l) => /^\|\s*\[\[/.test(l))) {
-        const cells = line.split('|').slice(4, 7).map((c) => c.trim());
+        const cells = line.split('|').slice(4, 8).map((c) => c.trim());
         if (cells.some((c) => /^\d{4}-\d{2}-\d{2}$/.test(c) && c <= today)) late.push(line.match(/\[\[([^\]|]+)\]\]/)[1].split('/').pop());
       }
       if (late.length) warns.push(`有 ${late.length} 项到期的复习没做（${late.slice(0, 3).join('、')}${late.length > 3 ? '…' : ''}）：先复习再学新的，记得更牢${late.length > S.reviewCap ? `。堆得多也不用一次做完：每次「🔁 今日复习」最多 ${S.reviewCap} 项，最早到期的先做` : ''}`);
@@ -1138,8 +1170,8 @@ function dueReviews(progress, today) {
   for (const line of String(progress || '').split('\n').filter((l) => /^\|\s*\[\[/.test(l))) {
     const cells = line.split('|');
     const link = (line.match(/\[\[([^\]|]+)\]\]/) || [])[1];
-    const names = ['D+1', 'D+3', 'D+7'];
-    for (let k = 0; k < 3; k++) {
+    const names = ['D+1', 'D+3', 'D+7', 'D+14'];
+    for (let k = 0; k < 4; k++) {
       const c = (cells[4 + k] || '').trim();
       if (/^\d{4}-\d{2}-\d{2}$/.test(c) && c <= today) { due.push({ link, date: c, which: names[k] }); break; }   // 每课只取最早没完成的一次
     }
@@ -1465,11 +1497,12 @@ function buildProgressMd(kind) {
 - 上次同步问答：（尚未同步）
 
 ## ${unit}进度
-| ${unit} | 状态 | 学习日期 | 复习 D+1 | 复习 D+3 | 复习 D+7 | 测验得分 |
-|---|---|---|---|---|---|---|
+| ${unit} | 状态 | 学习日期 | 复习 D+1 | 复习 D+3 | 复习 D+7 | 复习 D+14 | 测验得分 |
+|---|---|---|---|---|---|---|---|
 
 > 状态：未开始 → 读前 → 已测验 → 复习中 → 已掌握。
 > 学习日期 = 完成读后测验的日期；复习列填计划日期，完成后在日期后加 ✅。
+> D+7 和 D+14 都 ✅、且没有「待巩固」薄弱点，才标「已掌握」。
 
 ## 薄弱点
 | 知识点 | 来源 | 发现日期 | 状态 |
@@ -1576,7 +1609,7 @@ ${ctx.prepStatus || ''}
 卡片（脚本算好的）：${ctx.cardLine}
 到期复习（脚本算好的，最早到期的在前；每次「今日复习」最多 ${ctx.reviewCap} 项，其余顺延到下一次，不会丢）：
 ${ctx.dueList}
-2. 按我今天的状态排一个现实的计划，顺序：⓪ 如果上面的前置检查有 🛑 项，第一项就是完成它们（写清楚去 [[准备.md 的完整路径]] 做什么、怎么确认），而且不要安排「开始新的${ctx.unit}」 ① 没做完的测验 ② 有待审卡片时加「审卡片」（菜单「Ctrl+Shift+S → ▶ 继续学习」或「⋯ 更多 → 🃏 审卡片」，每张约 1 分钟）③ 有到期卡片时加「刷卡片」（菜单「Ctrl+Shift+S → ⋯ 更多 → 🃏 刷卡片」，每张约半分钟）④ 到期（含过期）的复习：写成「Ctrl+Shift+S → 🔁 今日复习（本次 X 项）」一项，X = 上面标「✔ 本次」的数量；顺延的项数在概况里写一句「还有 N 项顺延，明天接着做」，不要让我今天全部补完 ⑤ 正在学的${ctx.unit}的下一步 ⑥ 时间够才开始新的${ctx.unit}。很累时只安排复习和最轻的一步；只有 15 分钟时最多 2 项。
+2. 按我今天的状态排一个现实的计划（路线图/任务书里的日期只是参考：落后了不要今天全补，欠账在概况里一句话说明「按计划应到第 X 课、实际第 Y 课」；今天只排我在这个状态能做完的量）。顺序：⓪ 如果上面的前置检查有 🛑 项，第一项就是完成它们（写清楚去 [[准备.md 的完整路径]] 做什么、怎么确认），而且不要安排「开始新的${ctx.unit}」 ① 没做完的测验 ② 有待审卡片时加「审卡片」（菜单「Ctrl+Shift+S → ▶ 继续学习」或「⋯ 更多 → 🃏 审卡片」，每张约 1 分钟）③ 有到期卡片时加「刷卡片」（菜单「Ctrl+Shift+S → ⋯ 更多 → 🃏 刷卡片」，每张约半分钟）④ 到期（含过期）的复习：写成「Ctrl+Shift+S → 🔁 今日复习（本次 X 项）」一项，X = 上面标「✔ 本次」的数量；顺延的项数在概况里写一句「还有 N 项顺延，明天接着做」，不要让我今天全部补完 ⑤ 正在学的${ctx.unit}的下一步 ⑥ 时间够才开始新的${ctx.unit}。很累时只安排复习和最轻的一步；只有 15 分钟时最多 2 项。
 3. 不要修改任何文件。
 输出 今日.md 的全部内容（Markdown）：
 - 第一行：# 今日学习 ${ctx.today}
@@ -1596,7 +1629,7 @@ ${ctx.dueList}
 - 「## 上次停在哪」：上次学习的日期、在学哪一${ctx.unit}（完整路径 [[链接]]）、这一${ctx.unit}做到了哪一步（读前问题 / 讲义 / ${ctx.skill ? '实操 / 验收 / ' : ''}总结 / 测验），有没有没做完的测验；用 2～3 句话帮我回忆这一${ctx.unit}在讲什么（只说主题，不给测验答案）。
 - 「## 环境还在吗」：${ctx.skill ? `练习环境可能在这 ${ctx.gapDays} 天里变了（服务器到期、重装、改过配置、登录方式变了）。列出 2～4 条只读的确认命令（按 准备.md 记录的终端 shell 写），每条写预期看到什么；隔了 7 天以上或环境探测日期很旧时，第一条就是「🧰 学习准备 → 🔍 重新做一次环境探测」。` : '资料是否还在、准备.md 里有没有没勾的项；纯读书没有练习环境时写一句「不需要」。'}
 - 「## 先热身」：一个 5 分钟的小回忆任务（例如合上笔记写出上一${ctx.unit}的 3 个要点），不要给答案。
-- 「## 计划」：用 - [ ] 任务清单，按我今天的状态最多 3 项：① 热身 ② 到期复习（只做上面标「✔ 本次」的，写成「Ctrl+Shift+S → 🔁 今日复习」）③ 接着学上次那一${ctx.unit}的下一步；时间够才加「开始新的${ctx.unit}」。每项写预计几分钟和按哪个菜单。
+- 「## 计划」：用 - [ ] 任务清单，按我今天的状态最多 3 项：① 热身 ② 到期复习（只做上面标「✔ 本次」的，写成「Ctrl+Shift+S → 🔁 今日复习」）③ 接着学上次那一${ctx.unit}的下一步；时间够才加「开始新的${ctx.unit}」。不要因为落后就排满：每项写预计几分钟和按哪个菜单。
 - 「## 顺延的事」：还没排进今天的到期复习、没做完的事，一句话说明它们没丢，之后几天会接着排。`,
 
   roadmap: (ctx) => header('生成路线图', ctx) + `步骤：
@@ -1987,6 +2020,12 @@ async function study(tp) {
     const ctx = { ...baseCtx, filePath };
     if (projectDir !== null && opt.fromContinue !== undefined) { ctx.prep = await readPrep(app, projectDir); ctx.envLine = envLine(ctx.prep); }
     if (action === 'continue') return continueLearning(tp, app, Notice, ctx, perform);
+    if (action === 'session') {
+      window.__studySession = { projectDir, left: 3, started: Date.now() };
+      new Notice('⏱ 学习会话开始：会自动推进 3 步，遇到要你动手（写总结、答题、实操）的步骤会停', 6000);
+      return perform('continue');
+    }
+    if (action === 'sessionEnd') { window.__studySession = null; new Notice('⏹ 学习会话已结束', 4000); return; }
     if (action === 'more') {
       const more = [];
       if (isChapter && skill && S.checkMode !== 'none') { more.push([CHECK_LABEL[S.checkMode](S), 'check']); if (S.checkMode !== 'wsl') more.push(['📥 手动粘贴验收结果（自动写回没成功时用）', 'checkPaste']); }
@@ -2061,8 +2100,18 @@ async function study(tp) {
     setTimeout(() => {
       const job = action === 'submit' ? runSubmit(app, Notice, ctx, file) : runAction(app, Notice, tp, action, ctx, file);
       job.catch((e) => logIssue(app, ctx, LABELS[action] || action, e, '先继续学，稍后再试').then(() => new Notice('⚠️ 出了点工具问题，已记进「待修清单」，可以先继续学', 8000)))
-        .finally(() => window.__studyBusy.delete(projectDir));
+        .finally(() => { window.__studyBusy.delete(projectDir); sessionTick(); });
     }, 300);
+  };
+
+  // 学习会话：一个动作完成后自动推进下一步，直到遇到要你动手的步骤（continueLearning 会停在那里）
+  const sessionTick = () => {
+    const s = window.__studySession;
+    if (!s || s.projectDir !== projectDir) return;
+    if (Date.now() - s.started > 90 * 60000) { window.__studySession = null; return; }
+    s.left--;
+    if (s.left <= 0) { window.__studySession = null; new Notice('⏱ 学习会话结束：自动推进到要你动手的地方了。', 8000); return; }
+    setTimeout(() => { perform('continue').catch(() => {}); }, 800);
   };
 
   // 菜单只放「学习本身」的几项，其余收进「⋯ 更多」
@@ -2078,7 +2127,9 @@ async function study(tp) {
     }
     let hint = '';
     try { hint = decideNext(await gatherInfo(app, { ...baseCtx, filePath: active ? active.path : '' }, active ? active.path : '')).label; } catch (_) {}
+    const inSession = !!(window.__studySession && window.__studySession.projectDir === projectDir);
     items.push([`▶ 继续学习${viaLast ? `「${name}」` : ''}${hint ? `（下一步：${hint}）` : ''}`, 'continue']);
+    items.push([inSession ? '⏹ 结束学习会话' : '⏱ 学习会话（自动推进 3 步，遇到动手的步骤停）', inSession ? 'sessionEnd' : 'session']);
     items.push(['☀️ 今日学习（排好今天的计划）', 'today']);
     items.push(['💬 给 AI 留言（让它修改笔记、调整计划…）', 'message']);
     const nFix = await fixCount(app);
@@ -2094,6 +2145,24 @@ async function study(tp) {
 }
 
 // ---------- 提交回答：下一题立刻出现，批改在后台补上 ----------
+// 把握选择：键盘 1～5 直接选，回车用上次的选择（记在 localStorage），比下拉菜单少点两次
+async function pickConfidence(tp, qno) {
+  const last = (window.localStorage && window.localStorage.getItem('study-confidence')) || '';
+  const r = await cardModal(tp, `第 ${qno} 题：你对这个回答有多大把握？`, (m, done) => {
+    const el = m.contentEl;
+    const tip = el.createEl('div');
+    tip.setText(`按键盘 1～5 直接选；回车 = 上次的 ${last || '3'}（5 = 非常有把握，1 = 基本靠猜）`);
+    tip.style.cssText = 'color:var(--text-muted);font-size:var(--font-ui-small);margin-bottom:10px';
+    const row = el.createEl('div');
+    const opts = [['5', '非常有把握'], ['4', '比较有把握'], ['3', '一半一半'], ['2', '不太确定'], ['1', '基本靠猜']];
+    for (const [k, label] of opts) btn(row, `${k} · ${label}`, k === last ? 'mod-cta' : '', () => done(k));
+    for (const [k] of opts) m.scope.register([], k, (e) => { if (e.target.tagName !== 'TEXTAREA') { done(k); return false; } });
+    m.scope.register([], 'Enter', (e) => { if (e.target.tagName !== 'TEXTAREA') { done(last || '3'); return false; } });
+  });
+  if (r && window.localStorage) window.localStorage.setItem('study-confidence', r);
+  return r;
+}
+
 async function prepareSubmit(tp, app, Notice, file) {
   let content = await app.vault.read(file);
   const fixed = ensureAnswerMark(content);
@@ -2123,8 +2192,7 @@ async function prepareSubmit(tp, app, Notice, file) {
   const answerKind = END_RE.test(answer) ? 'end' : (kind !== '费曼' && (STUCK_RE.test(firstLine) || stuckParts.length)) ? 'stuck' : 'normal';
   let confidence = '';
   if (answerKind === 'normal' && kind !== '费曼') {
-    confidence = await tp.system.suggester(['5 · 非常有把握', '4 · 比较有把握', '3 · 一半一半', '2 · 不太确定', '1 · 基本靠猜'],
-      ['5', '4', '3', '2', '1'], false, `第 ${qno} 题：你对这个回答有多大把握？`);
+    confidence = await pickConfidence(tp, qno);
     if (!confidence) return null;
   }
   const bank = await readBank(app, file.path);
