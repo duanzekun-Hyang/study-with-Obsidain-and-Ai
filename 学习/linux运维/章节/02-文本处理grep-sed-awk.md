@@ -227,7 +227,7 @@ $ awk '{print $3}' app.log | sort | uniq -c
 ### 八、读 /var/log 时的权限问题
 
 ```bash
-$ grep -r ERROR /var/log
+$ [[学习/linux运维/问答/grep -r ERROR var log 20261106-121539|grep -r ERROR /var/log]]
 grep: /var/log/xxx: Permission denied
 ```
 
