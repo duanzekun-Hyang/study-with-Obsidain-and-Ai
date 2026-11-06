@@ -224,6 +224,34 @@ $ awk '{print $3}' app.log | sort | uniq -c
 - `uniq -c`：unique + count，统计每种行出现的次数，次数写在行首。
 - 数字前面的空格数随系统而变，不影响判断。
 
+**要「级别 次数」的顺序**：`uniq -c` 输出的是「**次数 级别**」（次数在前）。再跟一个 awk 调换两列：
+
+```bash
+$ awk '{print $3}' app.log | sort | uniq -c | awk '{print $2, $1}'
+ERROR 2
+INFO 2
+WARN 1
+```
+
+`{print $2, $1}` 和 `{print $3}` 是同一类写法，只是换了列号。
+
+**进阶（可选）：用 awk 数组一次统计**
+
+awk 的数组用「键 → 值」存计数，`END` 在所有行处理完后执行：
+
+```bash
+$ awk '{c[$3]++} END {for (k in c) print k, c[k]}' app.log
+INFO 2
+ERROR 2
+WARN 1
+```
+
+- `c[$3]++`：把第 3 列当数组下标，每见一次加 1；
+- `END { ... }`：所有行读完后执行一次；
+- `for (k in c)`：遍历数组的键（顺序不保证，要固定顺序就再 `| sort`）。
+
+这一步超出本课要求，看不懂可以跳过；面试和实际巡检里两种写法都常见。
+
 ### 八、读 /var/log 时的权限问题
 
 ```bash
@@ -267,6 +295,7 @@ flowchart TD
    验收标准：`errors_short.txt` 与 `errors.txt` 行数相同，且不含 `ERROR`。
 
 3. 任务3：用 awk 统计 `app.log` 中每个级别的次数，写入 `~/practice/02/levels.txt`。每行格式「级别 空格 次数」，至少包含 ERROR 和 WARN 两行。
+   提示：参考第七节的 `sort | uniq -c`；它输出的是「次数 级别」，要转成「级别 次数」再写文件。想挑战可以试第七节末尾的 awk 数组写法。
    验收标准：ERROR 和 WARN 的次数与 `app.log` 的实际统计一致 [[学习/linux运维/问答/任务3：用 awk 统计 app.log 中每个级别的次数， 20261106-161028|❓]]。 [[学习/linux运维/问答/任务3：用 awk 统计 app.log 中每个级别的次数， 20261106-114936|❓]] [[学习/linux运维/问答/. 任务3：用 awk 统计 app.log 中每个级别的次 20261106-154431|❓]]
 
 4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单词，自己决定），用**一条管道**统计它在 `/var/log` 中出现的行数（加 `2>/dev/null` 和 `-I`，参见讲义第八节）。结果写入 `~/practice/02/result.txt`，格式如下：
