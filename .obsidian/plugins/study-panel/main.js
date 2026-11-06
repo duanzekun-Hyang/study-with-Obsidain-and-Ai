@@ -83,14 +83,15 @@ class StudyPanelView extends ItemView {
 
   async run(action) {
     try {
-      const base = this.app.vault.adapter.getBasePath();
-      const file = path.join(base, 'Scripts', 'lib_study.js');
-      delete require.cache[require.resolve(file)];
-      const study = require(file);
+      let study = window.__studyLib;
+      if (typeof study !== 'function') {
+        const base = this.app.vault.adapter.getBasePath();
+        study = require(path.join(base, 'Scripts', 'lib_study.js'));
+      }
       if (typeof study !== 'function') throw new Error('lib_study.js 没有导出函数');
       await study(makeTp(this.app), action);
     } catch (e) {
-      new Notice(`学习面板：${e && e.message ? e.message : e}`, 10000);
+      new Notice(`学习面板：${e && e.message ? e.message : e}。先按一次 Ctrl+Shift+S 再试。`, 12000);
     }
   }
 

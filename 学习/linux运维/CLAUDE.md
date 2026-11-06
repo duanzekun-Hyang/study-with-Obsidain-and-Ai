@@ -1,6 +1,6 @@
 # 学习项目：linux运维
 
-> 本文件是这个学习项目的说明书（学习工作流 v3.10.2）。AI 助手（Claude Code / Codex / DeepSeek / DeepSeek Harness 等）每次在本文件夹运行时都会先读它。
+> 本文件是这个学习项目的说明书（学习工作流 v3.10.4）。AI 助手（Claude Code / Codex / DeepSeek / DeepSeek Harness 等）每次在本文件夹运行时都会先读它。
 
 ## 关于我和这个项目
 - 学习方式：技能模式（没有教材，由 AI 按 路线图.md 编写讲义）
