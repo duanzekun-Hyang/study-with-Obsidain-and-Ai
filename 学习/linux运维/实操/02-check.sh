@@ -5,6 +5,18 @@
 
 RESULT_DIR="$1"
 BASE="$HOME/practice/02"
+# 验收可能以 root 运行（SSH主机是 root@…），而练习在普通用户家目录：自动找 /home/*/practice/02
+if [ ! -d "$BASE" ]; then
+  for d in /home/*/practice/02; do
+    if [ -d "$d" ]; then BASE="$d"; break; fi
+  done
+fi
+RUNAS=""
+if [ "$(id -u)" = 0 ]; then
+  case "$BASE" in
+    /home/*/practice/*) RUNAS="$(printf '%s' "$BASE" | cut -d/ -f3)" ;;
+  esac
+fi
 NOW="$(date '+%Y-%m-%d %H:%M:%S')"
 PASS=0
 TOTAL=4
@@ -12,6 +24,7 @@ MD=""
 
 # 运行环境提示（只读）：本脚本检查的是练习服务器上的文件，不是 Windows 电脑
 echo "运行环境：主机 $(hostname)，用户 $(whoami)，系统 $(uname -s)"
+echo "检查目录：$BASE（当前用户 $(whoami)${RUNAS:+，/var/log 统计以 $RUNAS 运行}）"
 if [ "$(uname -s)" != "Linux" ]; then
   echo "⚠️  当前不是 Linux 系统，结果没有意义。请在练习服务器上运行本脚本。"
 fi
@@ -35,7 +48,7 @@ finish() {
       echo ""
       printf '%s' "$MD"
       echo ""
-      echo "> 系统日志每时每刻都在变化，任务4 的数字与验收时略有差异属于正常，本脚本允许小幅误差。未通过的项目请按提示回到 ~/practice/02/ 检查，修好后重新运行验收。"
+      echo "> 系统日志每时每刻都在变化，任务4 的数字与验收时略有差异属于正常，本脚本允许小幅误差。未通过的项目请按提示回到 $BASE 检查，修好后重新运行验收。"
     } > "$RESULT_DIR/02-验收结果.md"
     echo "结果已写入：$RESULT_DIR/02-验收结果.md"
   else
@@ -112,7 +125,7 @@ if [ -f "$APP" ] && [ -f "$LV" ]; then
   done
 fi
 add_result "任务3：levels.txt 每行是「级别 次数」，ERROR 和 WARN 的次数与 app.log 一致" $r \
-  "levels.txt 每行的格式是「级别名 空格 次数」，例如 ERROR 2。次数要和 app.log 第 3 列的统计结果一致。想一想：awk 的 $3 是什么，怎样只让某个级别的行通过筛选？"
+  "levels.txt 每行的格式是「级别名 空格 次数」，例如 ERROR 2。次数要和 app.log 第 3 列的统计结果一致。想一想：awk 的 \$3 是什么，怎样只让某个级别的行通过筛选？"
 
 # 任务 4：result.txt 第 1 行 keyword=关键字，第 2 行是 /var/log 里该关键字的行数（允许小幅误差）
 r=1
@@ -129,7 +142,7 @@ if [ -f "$RES" ]; then
     *) isnum=1 ;;
   esac
   if [ -n "$kw" ] && [ "$isnum" -eq 1 ] && [ "$num" -gt 0 ]; then
-    actual="$(grep -rIh -- "$kw" /var/log 2>/dev/null | wc -l | tr -d '[:space:]')"
+    actual="$(if [ -n "$RUNAS" ]; then runuser -u "$RUNAS" -- grep -rIh -- "$kw" /var/log 2>/dev/null; else grep -rIh -- "$kw" /var/log 2>/dev/null; fi | wc -l | tr -d '[:space:]')"
     gap=$((num - actual))
     if [ "$gap" -lt 0 ]; then gap=$((-gap)); fi
     tol=$((actual / 10))

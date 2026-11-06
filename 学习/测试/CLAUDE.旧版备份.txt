@@ -1,6 +1,6 @@
 # 学习项目：测试
 
-> 本文件是这个学习项目的说明书（学习工作流 v3.10.5）。AI 助手（Claude Code / Codex / DeepSeek / DeepSeek Harness 等）每次在本文件夹运行时都会先读它。
+> 本文件是这个学习项目的说明书（学习工作流 v3.10.6）。AI 助手（Claude Code / Codex / DeepSeek / DeepSeek Harness 等）每次在本文件夹运行时都会先读它。
 
 ## 关于我和这个项目
 - 学习方式：技能模式（项目驱动：以 项目/任务书.md 为目标，路线图按里程碑组织，每课产出项目增量）
