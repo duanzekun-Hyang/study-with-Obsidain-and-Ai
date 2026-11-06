@@ -3,7 +3,7 @@ type: 提问
 mode: 自由提问
 source: "[[学习/linux运维/章节/02-文本处理grep-sed-awk|02-文本处理grep-sed-awk]]"
 created: 2026-11-06 12:15
-reviewed: false
+reviewed: true
 ---
 ## 原文
 > grep -r ERROR /var/log

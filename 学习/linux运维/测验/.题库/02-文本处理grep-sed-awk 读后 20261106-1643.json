@@ -1,0 +1,5 @@
+[
+ "## 第 3 题\n> [!question] 题型：概念解释\n> 目录里只有 `app.log` 这一个 `.log` 文件。\n> 1. 执行 `grep ERROR *.log` 之前，shell 对 `*.log` 做了什么？\n> 2. 执行 `grep ERROR '*.log'` 时，grep 收到的模式是什么、为什么可能看起来「卡住」？\n> 3. `grep -E 'WARN|ERROR' app.log` 里，单引号和 `-E` 各自解决了什么问题？\n\n**我的回答：**",
+ "## 第 4 题\n> [!question] 题型：应用\n> 还是 `~/practice/02/` 下的 `errors.txt`。\n> 1. 把 `errors.txt` 里的 `ERROR` 全部替换成 `[E]`，结果写入新文件 `errors_clean.txt`，并且不修改 `errors.txt` 的命令？\n> 2. 如果改成 `sed -i 's/ERROR/[E]/g' errors.txt`，它和上一小问的做法有什么本质区别，为什么讲义要求先不加 `-i` 看一遍？\n> 3. `awk '{print $3}' app.log` 里的 `$3` 指什么，如果某行字段之间有两个空格，`$3` 会变成空字段吗？\n> 4. 用 `awk '{print $3}' app.log | sort | uniq -c` 统计级别时，为什么不能省掉 `sort`，它输出的两列顺序又是什么？\n\n**我的回答：**",
+ "## 第 5 题\n> [!question] 题型：排障场景\n> M2 巡检时，你用 `grep -rIh ERROR /var/log 2>/dev/null | wc -l` 统计 ERROR 行数，结果得到 0。你在 `~/practice/02/app.log` 里明明写过 ERROR，所以怀疑命令漏掉了东西。\n> 1. 你会按什么顺序检查（至少写出三件事）？\n> 2. 怎么判断是「日志文件读不到」还是「那些文件里真的没有 ERROR」？\n> 3. 把范围缩小到只搜 `/var/log` 下 `.log` 文件，并让每条结果带上文件名的命令？\n\n**我的回答：**"
+]

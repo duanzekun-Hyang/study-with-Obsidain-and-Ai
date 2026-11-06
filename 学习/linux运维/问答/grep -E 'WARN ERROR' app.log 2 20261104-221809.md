@@ -3,7 +3,7 @@ type: 提问
 mode: 通俗解释
 source: "[[学习/linux运维/章节/02-文本处理grep-sed-awk|02-文本处理grep-sed-awk]]"
 created: 2026-11-04 22:18
-reviewed: false
+reviewed: true
 ---
 ## 原文
 > $ grep -E 'WARN|ERROR' app.log
