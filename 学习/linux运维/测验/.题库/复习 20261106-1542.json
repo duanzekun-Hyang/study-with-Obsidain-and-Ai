@@ -1,4 +1,3 @@
 [
- "## 第 2 题\n> [!question] 题型：命令\n> 同事要在 `/srv/app/conf` 统计第一层 `.conf` 文件的个数，写下了 `find /srv/app/conf -maxdepth 1 '*.conf' | wc -l`。运行结果不对，`find` 还报了错。你当前在 `/home/duanzekun`。请回答：\n> 1. 这条命令错在哪里，`find` 把 `'*.conf'` 当成了什么？\n> 2. 写出能正确统计出个数的完整命令？\n> 3. 如果把 `'*.conf'` 改成不加引号的 `*.conf`，而当前目录 `/home/duanzekun` 下正好有 `nginx.conf` 和 `php.conf`，`find` 实际收到的参数会变成什么，为什么？\n> 4. 还是在 `/home/duanzekun`，`echo *.conf` 和 `echo '*.conf'` 分别输出什么？\n\n**我的回答：**",
  "## 第 3 题\n> [!question] 题型：排障场景\n> 新同事在服务器上清理练习目录，遇到下面这些问题。\n> 1. 他在 `/home/duanzekun` 下执行 `cd scratch`，提示 `No such file or directory`；但 `scratch` 确实存在，完整路径是 `/home/duanzekun/practice/01/scratch`。shell 实际去找的是哪个路径，为什么会找不到？\n> 2. 他先 `cd /home/duanzekun/practice/01`，删除前要确认「我现在在哪」，用哪条命令？\n> 3. 再确认 `scratch/` 里「到底有什么」（包括隐藏文件），用哪条命令？\n> 4. 为什么这两步必须在 `rm` 之前完成，`rm` 删除后还能撤回吗？\n> 5. 写出删除整个 `scratch/` 目录的完整命令？\n\n**我的回答：**"
 ]
