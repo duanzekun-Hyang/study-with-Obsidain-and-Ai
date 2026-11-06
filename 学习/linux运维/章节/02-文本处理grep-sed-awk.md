@@ -237,6 +237,8 @@ grep: /var/log/xxx: Permission denied
 grep -rIh ERROR /var/log 2>/dev/null | wc -l
 ```
 
+> 划线提问：[[学习/linux运维/问答/grep -rIh ERROR var log 2 dev 20261106-140836|❓]]
+
 - `2>/dev/null`：把权限错误信息丢掉，只让 stdout（统计结果）通过管道。
 - `-I`：跳过二进制文件，避免 `Binary file ... matches` 这样的提示被算进行数。
 - 这条统计**只算你当前用户能读到的文件**。数字和 root 用户统计的会不同，这是正常的。
