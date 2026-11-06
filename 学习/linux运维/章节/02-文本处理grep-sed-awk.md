@@ -267,7 +267,7 @@ flowchart TD
    验收标准：`errors_short.txt` 与 `errors.txt` 行数相同，且不含 `ERROR`。
 
 3. 任务3：用 awk 统计 `app.log` 中每个级别的次数，写入 `~/practice/02/levels.txt`。每行格式「级别 空格 次数」，至少包含 ERROR 和 WARN 两行。
-   验收标准：ERROR 和 WARN 的次数与 `app.log` 的实际统计一致。 [[学习/linux运维/问答/任务3：用 awk 统计 app.log 中每个级别的次数， 20261106-114936|❓]] [[学习/linux运维/问答/. 任务3：用 awk 统计 app.log 中每个级别的次 20261106-154431|❓]]
+   验收标准：ERROR 和 WARN 的次数与 `app.log` 的实际统计一致 [[学习/linux运维/问答/任务3：用 awk 统计 app.log 中每个级别的次数， 20261106-161028|❓]]。 [[学习/linux运维/问答/任务3：用 awk 统计 app.log 中每个级别的次数， 20261106-114936|❓]] [[学习/linux运维/问答/. 任务3：用 awk 统计 app.log 中每个级别的次 20261106-154431|❓]]
 
 4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单词，自己决定），用**一条管道**统计它在 `/var/log` 中出现的行数（加 `2>/dev/null` 和 `-I`，参见讲义第八节）。结果写入 `~/practice/02/result.txt`，格式如下：
    ```
