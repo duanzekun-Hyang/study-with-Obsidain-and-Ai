@@ -1,3 +1,1 @@
-[
- "## 第 3 题\n> [!question] 题型：排障场景\n> 新同事在服务器上清理练习目录，遇到下面这些问题。\n> 1. 他在 `/home/duanzekun` 下执行 `cd scratch`，提示 `No such file or directory`；但 `scratch` 确实存在，完整路径是 `/home/duanzekun/practice/01/scratch`。shell 实际去找的是哪个路径，为什么会找不到？\n> 2. 他先 `cd /home/duanzekun/practice/01`，删除前要确认「我现在在哪」，用哪条命令？\n> 3. 再确认 `scratch/` 里「到底有什么」（包括隐藏文件），用哪条命令？\n> 4. 为什么这两步必须在 `rm` 之前完成，`rm` 删除后还能撤回吗？\n> 5. 写出删除整个 `scratch/` 目录的完整命令？\n\n**我的回答：**"
-]
+[]
