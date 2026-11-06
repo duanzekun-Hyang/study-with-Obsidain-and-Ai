@@ -69,7 +69,7 @@ async function loadSettings(app) {
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v3.10.10';
+const VERSION = 'v3.10.11';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
 const ANSWER_RE = /\*\*我的回答[^*\n]*\*\*/g;
@@ -87,7 +87,7 @@ const EMPTY_CODE_RE = /^[ \t]*```[\w-]*[ \t]*\n(?:[ \t]*\n)*[ \t]*```[ \t]*$/gm;
 const EMPTY_SLOT_RE = /^[ \t]*(\d+)[.、)）][ \t]*$/gm;
 const EMPTY_LABEL_RE = /^[ \t]*(命令|说明)[：:][ \t]*$/gm;
 const SUB_CMD_RE = /命令[^？?。，,]{0,6}[？?]|(写出|给出|用|哪条|什么|哪个|一条)[^？?\n]{0,12}(命令|脚本)/;
-function answerTemplate(question) {
+function answerTemplate(question, onlyParts) {
   const q = String(question);
   const fence = '```' + (S.checkShell || 'sh');
   const subs = [];
@@ -98,10 +98,12 @@ function answerTemplate(question) {
   }
   const stem = q.split('\n').filter((l) => !/^>\s*\d+[.、)）]\s/.test(l)).join('\n');
   const stemCmd = /题型[：:]\s*命令/.test(q) || /(写出|给出|用)[^\n。]{0,10}(一条|这条|完整的?)?(命令|脚本)/.test(stem);
+  const pick = (n) => !onlyParts || !onlyParts.length || onlyParts.includes(Number(n));
   const parts = [];
-  if (stemCmd && !subs.some((x) => x.cmd)) parts.push('命令：', fence, '', '```');
+  if (stemCmd && (!onlyParts || !onlyParts.length) && !subs.some((x) => x.cmd)) parts.push('命令：', fence, '', '```');
   if (subs.length && parts.length) parts.push('');
   for (const x of subs) {
+    if (!pick(x.n)) continue;
     if (!x.cmd) { parts.push(`${x.n}. `); continue; }
     parts.push(`${x.n}. `, '   ' + fence, '   ', '   ```');
     if (x.why) parts.push('   说明：');
@@ -139,11 +141,11 @@ function ensureAnswerMark(text) {
   return t.slice(0, h.index) + q + '\n\n**我的回答：**' + (rest.trim() ? '\n' + rest : '');
 }
 // 文本以空的「**我的回答：**」结尾时，按最后一道题补上回答模板
-function withTemplate(text) {
+function withTemplate(text, onlyParts) {
   const t = ensureAnswerMark(text);
-  if (!/\*\*我的回答：\*\*$/.test(t)) return t;
+  if (!/\*\*我的回答(?:（补充）)?：\*\*$/.test(t)) return t;
   const heads = [...t.matchAll(/^## 第\s*\d+\s*题/gm)];
-  const tpl = answerTemplate(heads.length ? t.slice(heads[heads.length - 1].index) : t);
+  const tpl = answerTemplate(heads.length ? t.slice(heads[heads.length - 1].index) : t, onlyParts);
   return tpl ? `${t}\n\n${tpl}` : t;
 }
 // 去掉没填的模板（空代码块、「命令：」、空的序号），剩下的才是真正写了的回答
@@ -2299,7 +2301,7 @@ async function prepareSubmit(tp, app, Notice, file) {
   const kind = ((app.metadataCache.getFileCache(file) || {}).frontmatter || {}).kind || '';
   // 某个小问后面只写了「?」「不会」「卡住了」：这一小问求提示，整题先不判
   const stuckParts = kind === '费曼' ? [] : answer.split('\n').map((l) => l.trim().match(/^(\d+)[.、)）]\s*(.*)$/))
-    .filter((m) => m && /^(?:[?？]+|不会|不知道|卡住了?|没思路)[。.！!]?$/.test(m[2].trim())).map((m) => Number(m[1]));
+    .filter((m) => m && /^(?:[?？]+|不会|不知道|卡住了?|没思路)/.test(m[2].trim())).map((m) => Number(m[1]));
   const answerKind = END_RE.test(answer) ? 'end' : (kind !== '费曼' && (STUCK_RE.test(firstLine) || stuckParts.length)) ? 'stuck' : 'normal';
   let confidence = '';
   if (answerKind === 'normal' && kind !== '费曼') {
@@ -2356,7 +2358,7 @@ async function gradeQuestionInner(app, Notice, ctx, file, ph) {
   const finished = ctl.STATUS && ctl.STATUS.includes('完成');
   const end = feynman ? null : parseEndSections(body);
   // 结束时 AI 输出的「测验总结 / 薄弱点 / 卡片」不直接放进文件，由脚本整理后写入
-  await replaceOrAppend(app, file, ph, withTemplate(feynman || !finished ? body : end.feedback || (ctx.answerKind === 'end' ? '> [!info] 测验提前结束' : '（这一题没有单独的反馈）')));
+  await replaceOrAppend(app, file, ph, withTemplate(feynman || !finished ? body : end.feedback || (ctx.answerKind === 'end' ? '> [!info] 测验提前结束' : '（这一题没有单独的反馈）'), ctx.stuckParts));
   if (!feynman && ctx.answerKind === 'normal') {
     const j = judgeOf(body);
     const t = window.moment ? window.moment().format('YYYY-MM-DD HH:mm') : ctx.today;
