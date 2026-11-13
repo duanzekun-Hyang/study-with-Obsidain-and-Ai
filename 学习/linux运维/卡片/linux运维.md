@@ -27,8 +27,8 @@
 `uniq -c` 输出的两列顺序是什么？::次数在前、内容在后，例如 `2 ERROR`。 <!--SR:!2026-11-14,1,230-->
 第 01 课的三个要点是什么？::目录布局（FHS）、路径（绝对/相对、`pwd`/`..`/`~`）、文件与查找操作（`mkdir`/`cp`/`mv`/`rm` 加 `find`）。 <!--SR:!2026-11-16,3,250-->
 `/usr` 放什么，能不能手工改？::放系统自带的程序和共享数据（`/usr/bin`、`/usr/share`），基本只读，不要手工改。 <!--SR:!2026-11-14,1,230-->
-排障时配置、日志、数据分别先去哪个目录？::配置去 `/etc`，日志去 `/var/log`，数据去 `/var/lib`；`/home` 只放普通用户文件，没有 `/user` 目录。
-在 `/home/duanzekun` 执行 `cd scratch`，shell 实际找的是哪个路径？::相对路径拼在当前目录后面，找的是 `/home/duanzekun/scratch`。
-`find /srv/app/conf -maxdepth 1 '*.conf'` 为什么报 `paths must precede expression`？::`'*.conf'` 被当成路径（起点），不是通配符；`-maxdepth 1` 后已进入表达式，非 `-` 开头的参数被判成路径。
-不加引号的 `*.conf` 展开后，`find` 实际收到哪些参数？::`nginx.conf php.conf`，整条变成 `find /srv/app/conf -maxdepth 1 nginx.conf php.conf`，这两个名字来自当前目录，照样报错、`wc -l` 为 0。
-`echo *.conf` 和 `echo '*.conf'` 分别输出什么？::前者输出 `nginx.conf php.conf`（当前目录的文件名），后者原样输出 `*.conf`；`echo` 是 shell 内建命令。
+排障时配置、日志、数据分别先去哪个目录？::配置去 `/etc`，日志去 `/var/log`，数据去 `/var/lib`；`/home` 只放普通用户文件，没有 `/user` 目录。 <!--SR:!2026-11-16,3,250-->
+在 `/home/duanzekun` 执行 `cd scratch`，shell 实际找的是哪个路径？::相对路径拼在当前目录后面，找的是 `/home/duanzekun/scratch`。 <!--SR:!2026-11-17,4,270-->
+`find /srv/app/conf -maxdepth 1 '*.conf'` 为什么报 `paths must precede expression`？::`'*.conf'` 被当成路径（起点），不是通配符；`-maxdepth 1` 后已进入表达式，非 `-` 开头的参数被判成路径。 <!--SR:!2026-11-16,3,250-->
+不加引号的 `*.conf` 展开后，`find` 实际收到哪些参数？::`nginx.conf php.conf`，整条变成 `find /srv/app/conf -maxdepth 1 nginx.conf php.conf`，这两个名字来自当前目录，照样报错、`wc -l` 为 0。 <!--SR:!2026-11-16,3,250-->
+`echo *.conf` 和 `echo '*.conf'` 分别输出什么？::前者输出 `nginx.conf php.conf`（当前目录的文件名），后者原样输出 `*.conf`；`echo` 是 shell 内建命令。 <!--SR:!2026-11-17,4,270-->
