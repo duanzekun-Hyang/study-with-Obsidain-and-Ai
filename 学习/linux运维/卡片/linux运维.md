@@ -18,9 +18,9 @@
 `echo *.txt` 和 `echo '*.txt'` 分别输出什么，为什么不一样？::不加引号时 shell 先把 `*.txt` 展开成 `a.txt b.txt`；加单引号时 `echo` 收到字面字符串，输出 `*.txt` <!--SR:!2026-11-27,15,290-->
 为什么 `grep ERROR app.log | > errors.txt` 运行后 errors.txt 是空的？::`|` 右边只有重定向没有命令，`>` 只打开文件不读管道，grep 的输出没人接收，文件被截断为 0 字节。 <!--SR:!2026-11-12,0,230-->
 把 grep 的输出追加到文件末尾，正确写法是什么？::`grep ERROR app.log >> errors.txt`，`>>` 要接在命令后面，不能单独写在管道右边。 <!--SR:!2026-11-16,4,270-->
-`grep -c ERROR app.log` 输出的是什么？::匹配到的行数，不是 ERROR 出现的次数；同一行出现两次也只算 1 行。
+`grep -c ERROR app.log` 输出的是什么？::匹配到的行数，不是 ERROR 出现的次数；同一行出现两次也只算 1 行。 <!--SR:!2026-11-15,3,250-->
 `grep -c` 和 `grep -n` 有什么区别？::`-c` 只输出匹配行数，`-n` 给每个匹配行加行号并输出整行。 <!--SR:!2026-11-13,1,230-->
-`grep ERROR '*.log'` 为什么会报 No such file or directory？::引号阻止 shell 展开，`*.log` 落在文件参数位被当成文件名，目录里没有这个文件就报错。
+`grep ERROR '*.log'` 为什么会报 No such file or directory？::引号阻止 shell 展开，`*.log` 落在文件参数位被当成文件名，目录里没有这个文件就报错。 <!--SR:!2026-11-13,1,230-->
 `grep -E 'WARN|ERROR' app.log` 里单引号和 `-E` 各解决什么问题？::单引号防止 shell 把 `|` 当管道拆开，`-E` 打开扩展正则让 `|` 表示「或」。 <!--SR:!2026-11-16,4,270-->
 把 errors.txt 里的 ERROR 全部替换后写入 errors_clean.txt 的命令是什么？::`sed 's/ERROR/[E]/g' errors.txt > errors_clean.txt`，`g` 表示每行全部替换，`>` 把结果写到新文件。 <!--SR:!2026-11-15,3,250-->
 为什么 `awk '{print $3}' app.log | sort | uniq -c` 不能省掉 sort？::`uniq` 只合并相邻的相同行，`sort` 先把相同级别排到一起，否则会输出多个 1 ERROR。 <!--SR:!2026-11-16,4,270-->
