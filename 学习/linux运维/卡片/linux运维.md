@@ -16,11 +16,19 @@
 `find` 按名字查找为什么要写 `-name '*.conf'`，单引号起什么作用？::`-name` 指定按名字匹配；单引号阻止 shell 提前展开 `*`，让 `find` 自己做匹配 <!--SR:!2026-11-28,16,290-->
 删除一个目录用什么命令？删除前为什么要先确认位置和内容？::`rm -r 目录名` 递归删除目录及其内容；`rm` 没有回收站也不再确认，删错了无法撤回，所以要先 `pwd` 和 `ls -al` <!--SR:!2026-11-27,15,290-->
 `echo *.txt` 和 `echo '*.txt'` 分别输出什么，为什么不一样？::不加引号时 shell 先把 `*.txt` 展开成 `a.txt b.txt`；加单引号时 `echo` 收到字面字符串，输出 `*.txt` <!--SR:!2026-11-27,15,290-->
-为什么 `grep ERROR app.log | > errors.txt` 运行后 errors.txt 是空的？::`|` 右边只有重定向没有命令，`>` 只打开文件不读管道，grep 的输出没人接收，文件被截断为 0 字节。 <!--SR:!2026-11-12,0,230-->
+为什么 `grep ERROR app.log | > errors.txt` 运行后 errors.txt 是空的？::`|` 右边只有重定向没有命令，`>` 只打开文件不读管道，grep 的输出没人接收，文件被截断为 0 字节。 <!--SR:!2026-11-15,2,230-->
 把 grep 的输出追加到文件末尾，正确写法是什么？::`grep ERROR app.log >> errors.txt`，`>>` 要接在命令后面，不能单独写在管道右边。 <!--SR:!2026-11-16,4,270-->
 `grep -c ERROR app.log` 输出的是什么？::匹配到的行数，不是 ERROR 出现的次数；同一行出现两次也只算 1 行。 <!--SR:!2026-11-15,3,250-->
-`grep -c` 和 `grep -n` 有什么区别？::`-c` 只输出匹配行数，`-n` 给每个匹配行加行号并输出整行。 <!--SR:!2026-11-13,1,230-->
-`grep ERROR '*.log'` 为什么会报 No such file or directory？::引号阻止 shell 展开，`*.log` 落在文件参数位被当成文件名，目录里没有这个文件就报错。 <!--SR:!2026-11-13,1,230-->
+`grep -c` 和 `grep -n` 有什么区别？::`-c` 只输出匹配行数，`-n` 给每个匹配行加行号并输出整行。 <!--SR:!2026-11-15,2,230-->
+`grep ERROR '*.log'` 为什么会报 No such file or directory？::引号阻止 shell 展开，`*.log` 落在文件参数位被当成文件名，目录里没有这个文件就报错。 <!--SR:!2026-11-15,2,230-->
 `grep -E 'WARN|ERROR' app.log` 里单引号和 `-E` 各解决什么问题？::单引号防止 shell 把 `|` 当管道拆开，`-E` 打开扩展正则让 `|` 表示「或」。 <!--SR:!2026-11-16,4,270-->
 把 errors.txt 里的 ERROR 全部替换后写入 errors_clean.txt 的命令是什么？::`sed 's/ERROR/[E]/g' errors.txt > errors_clean.txt`，`g` 表示每行全部替换，`>` 把结果写到新文件。 <!--SR:!2026-11-15,3,250-->
 为什么 `awk '{print $3}' app.log | sort | uniq -c` 不能省掉 sort？::`uniq` 只合并相邻的相同行，`sort` 先把相同级别排到一起，否则会输出多个 1 ERROR。 <!--SR:!2026-11-16,4,270-->
+`uniq -c` 输出的两列顺序是什么？::次数在前、内容在后，例如 `2 ERROR`。 <!--SR:!2026-11-14,1,230-->
+第 01 课的三个要点是什么？::目录布局（FHS）、路径（绝对/相对、`pwd`/`..`/`~`）、文件与查找操作（`mkdir`/`cp`/`mv`/`rm` 加 `find`）。 <!--SR:!2026-11-16,3,250-->
+`/usr` 放什么，能不能手工改？::放系统自带的程序和共享数据（`/usr/bin`、`/usr/share`），基本只读，不要手工改。 <!--SR:!2026-11-14,1,230-->
+排障时配置、日志、数据分别先去哪个目录？::配置去 `/etc`，日志去 `/var/log`，数据去 `/var/lib`；`/home` 只放普通用户文件，没有 `/user` 目录。
+在 `/home/duanzekun` 执行 `cd scratch`，shell 实际找的是哪个路径？::相对路径拼在当前目录后面，找的是 `/home/duanzekun/scratch`。
+`find /srv/app/conf -maxdepth 1 '*.conf'` 为什么报 `paths must precede expression`？::`'*.conf'` 被当成路径（起点），不是通配符；`-maxdepth 1` 后已进入表达式，非 `-` 开头的参数被判成路径。
+不加引号的 `*.conf` 展开后，`find` 实际收到哪些参数？::`nginx.conf php.conf`，整条变成 `find /srv/app/conf -maxdepth 1 nginx.conf php.conf`，这两个名字来自当前目录，照样报错、`wc -l` 为 0。
+`echo *.conf` 和 `echo '*.conf'` 分别输出什么？::前者输出 `nginx.conf php.conf`（当前目录的文件名），后者原样输出 `*.conf`；`echo` 是 shell 内建命令。
