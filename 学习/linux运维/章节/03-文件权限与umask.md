@@ -1,0 +1,628 @@
+---
+type: 章节
+lesson: "03"
+status: 读前
+---
+所属：[[学习/linux运维/路线图]] · 本课目标：读懂 `ls -l`，掌握 chmod / chown / umask，理解 SUID、SGID、粘滞位
+
+> [!info] 本课在项目中的位置
+> 里程碑 M1「上线与加固」（第 01～06 课）——本课产出：一份关键文件权限基线检查脚本 `项目/scripts/perm-audit.sh`，部署到练习环境固定目录 `~/practice/project/scripts/` 并运行一次，输出存 `~/practice/03/perm-audit.out`。检查结论追加到 `项目/里程碑/M1-基线加固.md`。
+
+## 完成标准
+- [ ] 指定目录和文件的权限、属主符合要求
+- [ ] 能解释 umask 022 下新建文件和目录的权限
+- [ ] 本课项目产出：`项目/scripts/perm-audit.sh` 已部署到 `~/practice/project/scripts/`，能运行并把输出保存到 `~/practice/03/perm-audit.out`
+
+## 读前问题
+1. `ls -l` 输出的第一列有 10 个字符，例如 `-rwxr-x---`。第 1 个字符和后面 9 个字符分别表示什么？后面的 9 个字符又分成哪三组、每组给谁？
+   - 我的猜测：
+2. 想让文件 `deploy.sh` 只有属主能读、写、执行，同组只能读和执行，其他人什么都不能做，权限数字是多少？用数字写法的完整 `chmod` 命令怎么写？
+   - 我的猜测：
+3. umask 是 022 时，新建普通文件和新建目录的默认权限分别是多少？为什么普通文件的起点是 666 而不是 777？
+   - 我的猜测：
+4. 当前在 `/home/duanzekun/practice/03`，执行 `cd ../03/demo` 后 `pwd` 输出什么？如果要给这个目录里的 `deploy.sh` 设成 750，用绝对路径写出完整命令。
+   - 我的猜测：
+5. `/tmp` 的权限是 `drwxrwxrwt`，最后的 `t` 是什么？它解决什么问题？SUID 和 SGID 又分别用在哪里、在 `ls -l` 里长什么样？
+   - 我的猜测：
+
+## 讲义
+
+### 一、先看一个完整例子：把 `deploy.sh` 从「不能执行」改成 750
+
+你在服务器上写了一个部署脚本，直接运行却报错。跟着做一遍（全部在 `~/practice/03/` 下，可以放心改）：
+
+```bash
+mkdir -p ~/practice/03/demo
+cd ~/practice/03/demo
+printf '#!/usr/bin/env bash\necho "deploy ok"\n' > deploy.sh
+ls -l deploy.sh
+```
+
+预期输出（大小、时间会随你的环境变，重点看第一列）：
+
+```
+-rw-r--r-- 1 duanzekun duanzekun 37 Nov 14 10:00 deploy.sh
+```
+
+> [!note] 如果你的 umask 不是 022
+> 新建的 `deploy.sh` 可能显示 `-rw-------`（umask 077）或别的权限。先按你的实际输出看，不影响下面的操作；第五节会解释 umask 怎么决定这个默认值。
+
+试着运行：
+
+```bash
+$ ./deploy.sh
+bash: ./deploy.sh: Permission denied
+```
+
+原因：`-rw-r--r--` 里没有 `x`（execute，执行），所以 shell 不能把它当程序启动。
+
+给它加上执行权限，并且只让属主可写：
+
+```bash
+chmod 750 deploy.sh
+ls -l deploy.sh
+./deploy.sh
+```
+
+预期输出：
+
+```
+-rwxr-x--- 1 duanzekun duanzekun 37 Nov 14 10:00 deploy.sh
+deploy ok
+```
+
+`750` 这三个数字，分别对应「属主、属组、其他人」：
+
+| 数字 | 二进制 | 权限 | 给谁 |
+|---|---|---|---|
+| 7 | 111 | `rwx` 读、写、执行 | 属主（user，`u`） |
+| 5 | 101 | `r-x` 读、执行 | 属组（group，`g`） |
+| 0 | 000 | `---` 什么都不能做 | 其他人（others，`o`） |
+
+注意 `chmod` 是**改权限**，不改文件内容，也不改「谁拥有它」。
+
+再演示一次「符号写法」，做同样的事，顺便看清每一步：
+
+```bash
+chmod 640 deploy.sh
+ls -l deploy.sh        # -rw-r-----
+chmod u+x deploy.sh
+ls -l deploy.sh        # -rwxr-----
+chmod g+rx deploy.sh
+ls -l deploy.sh        # -rwxr-x---
+```
+
+最后一行又回到了 750。数字写法一次设定全部权限，符号写法适合「在现有权限上加减某一项」。
+
+如果这个文件被别的用户拿走了，需要 `chown`（change owner，改属主）拿回来。**改属主一般要 root**，所以用 `sudo`：
+
+```bash
+sudo chown root:root deploy.sh
+ls -l deploy.sh
+sudo chown "$(id -un):$(id -gn)" deploy.sh
+ls -l deploy.sh
+```
+
+预期看到属主先从 `duanzekun duanzekun` 变成 `root root`，再变回来。`$(id -un)` 是当前用户名，`$(id -gn)` 是当前用户的主组名；用它们比手写用户名更不容易错。
+
+这一节已经把本课的主线走完了：**看懂权限 → 用 chmod 改 → 用 chown 改属主**。下面把每一步的规律拆开讲。
+
+### 二、读懂 `ls -l` 的第一列
+
+```bash
+$ ls -l deploy.sh
+-rwxr-x--- 1 duanzekun duanzekun 37 Nov 14 10:00 deploy.sh
+```
+
+```mermaid
+flowchart LR
+  A["-rwxr-x---"] --> B["第 1 位：类型<br/>- 普通文件 / d 目录 / l 符号链接"]
+  A --> C["第 2～4 位：属主 u<br/>rwx = 7"]
+  A --> D["第 5～7 位：属组 g<br/>r-x = 5"]
+  A --> E["第 8～10 位：其他人 o<br/>--- = 0"]
+```
+
+| 位置 | 例子 | 含义 |
+|---|---|---|
+| 第 1 位 | `-` | 文件类型：`-` 普通文件、`d` 目录（directory）、`l` 符号链接（link） |
+| 第 2～4 位 | `rwx` | 属主（user，`u`）的权限 |
+| 第 5～7 位 | `r-x` | 属组（group，`g`）的权限 |
+| 第 8～10 位 | `---` | 其他人（others，`o`）的权限 |
+| 第 2 列 | `1` | 硬链接数（先不用管） |
+| 第 3、4 列 | `duanzekun duanzekun` | 属主、属组 |
+| 第 5 列 | `37` | 字节数 |
+| 后面 | `Nov 14 10:00` | 最后修改时间 |
+| 最后 | `deploy.sh` | 文件名 |
+
+`r`、`w`、`x` 对**文件**和**目录**的意思不一样，这是本课最容易混的一点：
+
+| 权限 | 对文件 | 对目录 |
+|---|---|---|
+| `r`（read，读） | 读取文件内容（`cat`、`less`） | 列出目录里有哪些名字（`ls`） |
+| `w`（write，写） | 修改文件内容 | 在目录里新建、删除、重命名文件 |
+| `x`（execute，执行） | 把文件当程序运行（`./deploy.sh`） | 进入目录、按路径访问里面的文件（`cd`） |
+
+两个重要推论：
+
+1. **能不能删一个文件，看的是它所在目录的 `w`，不是文件自己的 `w`**。目录可写，你就能删掉里面只读的文件（粘滞位会再加一层限制，见第六节）。
+2. **目录没有 `x`，即使有 `r` 也进不去**：`ls` 能看到名字，但 `cd` 和按路径打开文件都会被拒绝。
+
+查看目录本身（而不是里面的内容）要用 `ls -ld`：
+
+```bash
+$ ls -ld ~/practice/03/demo
+drwxr-xr-x 2 duanzekun duanzekun 4096 Nov 14 10:00 /home/duanzekun/practice/03/demo
+```
+
+`-d` 是 directory，表示「只看这个目录本身」；不加 `-d` 会列出目录里面的东西。
+
+### 三、chmod：改权限
+
+`chmod` 是 **ch**ange **mod**e（改变模式位）的缩写。它有两种写法。
+
+#### 3.1 数字写法：一次说清三组权限
+
+每一位是 0～7，由 `r=4`、`w=2`、`x=1` 相加得到：
+
+| 数字 | 组成 | 权限 |
+|---|---|---|
+| 7 | 4+2+1 | `rwx` |
+| 6 | 4+2 | `rw-` |
+| 5 | 4+1 | `r-x` |
+| 4 | 4 | `r--` |
+| 3 | 2+1 | `-wx` |
+| 2 | 2 | `-w-` |
+| 1 | 1 | `--x` |
+| 0 | 0 | `---` |
+
+常见组合：
+
+| 命令 | 结果 | 典型用途 |
+|---|---|---|
+| `chmod 644 文件` | `rw-r--r--` | 普通配置、文本文件：所有人可读，只有属主可写 |
+| `chmod 600 文件` | `rw-------` | 私钥、密码文件：只有属主能碰 |
+| `chmod 755 目录` | `rwxr-xr-x` | 站点目录、程序目录：所有人可进、可读，只有属主可写 |
+| `chmod 750 文件` | `rwxr-x---` | 部署脚本：属主全权，同组可读可执行，其他人无权 |
+| `chmod 640 文件` | `rw-r-----` | 含敏感信息的配置：同组可读，其他人无权 |
+| `chmod 700 目录` | `rwx------` | 家目录、`~/.ssh`：只有属主能进 |
+| `chmod 2770 目录` | `rwxrws---` | 团队共享目录：同组可写，新建文件继承目录的组（SGID） |
+| `chmod 1777 目录` | `rwxrwxrwt` | 公共投递目录：谁都能写，但只能删自己的文件（粘滞位） |
+
+验证时用 `stat -c '%a %n'`（`%a` 是权限的八进制，`%n` 是文件名），比肉眼看 `ls -l` 更准：
+
+```bash
+$ stat -c '%a %n' deploy.sh
+750 deploy.sh
+```
+
+#### 3.2 符号写法：在现有权限上加减
+
+格式是 `chmod [ugoa][+-=][rwx] 文件`：
+
+| 字母 | 含义 |
+|---|---|
+| `u` | user，属主 |
+| `g` | group，属组 |
+| `o` | others，其他人 |
+| `a` | all，所有人（`u`+`g`+`o`） |
+| `+` | 增加权限 |
+| `-` | 去掉权限 |
+| `=` | 设定成指定权限，没写出的部分全部清掉 |
+
+```bash
+chmod u+x deploy.sh      # 属主加执行
+chmod g-w deploy.sh      # 属组去掉写
+chmod o= deploy.sh       # 其他人权限清空
+chmod a+r deploy.sh      # 所有人加读
+chmod u=rwx,g=rx,o= deploy.sh   # 等价于 chmod 750
+```
+
+> [!note]- `chmod +x` 不带 `u`/`g`/`o` 时
+> 它等价于 `a`（所有人），但会被 umask 影响：umask 里为 1 的位不会被加上。日常最稳妥的是写清楚 `u+x` 或 `a+x`，不要依赖默认行为。
+
+#### 3.3 递归：`-R` 要格外小心
+
+`-R` 是 recursive（递归），会把目录和里面**所有**东西一起改：
+
+```bash
+chmod -R 750 ~/practice/03/site
+```
+
+这条命令会把目录和里面的普通文件都设成 750，结果是**文本文件也带上了执行位**。更常见的做法是分开设：
+
+```bash
+find ~/practice/03/site -type d -exec chmod 750 {} \;
+find ~/practice/03/site -type f -exec chmod 640 {} \;
+```
+
+> [!warning] 不要对 `/`、`/etc`、家目录整体执行 `chmod -R`
+> `sudo chmod -R 777 /` 或 `chmod -R 700 ~` 可能让 SSH 密钥、`/etc/shadow`、系统命令的权限全部错掉，轻则服务起不来，重则再也登录不上服务器。练习只改 `~/practice/03/` 下自己建的文件；系统文件只在第 06 课按加固清单逐项处理。
+>
+> 也不要用 `chmod 777` 去「解决」Permission denied。777 等于让任何登录用户都能改你的文件，是把问题藏起来，不是修好。
+
+### 四、chown / chgrp：改属主和属组
+
+- `chown`：**ch**ange **own**er，改属主。
+- `chgrp`：**ch**ange **gr**ou**p**，改属组。
+
+```bash
+sudo chown root:root deploy.sh          # 属主和属组都改成 root
+sudo chown duanzekun deploy.sh          # 只改属主
+sudo chown :duanzekun deploy.sh          # 只改属组，等价于 chgrp duanzekun
+sudo chown -R duanzekun:duanzekun ~/practice/03/site   # 递归改
+```
+
+查看结果：
+
+```bash
+$ stat -c '%a %U:%G %n' ~/practice/03/demo/deploy.sh
+750 duanzekun:duanzekun /home/duanzekun/practice/03/demo/deploy.sh
+```
+
+`%U` 是属主名，`%G` 是属组名，`%a` 是权限。
+
+普通用户只能把属主改成自己（等于没改），把文件「送」给别人必须用 root。日常最常用的是 `sudo chown -R 用户:组 目录`，把整个站点或应用目录交还给运行它的账号。
+
+> [!warning] `chown -R` 同样会跟错路径
+> 执行前先 `pwd` 和 `ls -ld 目标` 确认路径，不要用 `~`、`/` 这类范围过大的目标。改错后恢复要靠记录（`stat` 先存一份）或快照。
+
+### 五、umask：新建文件的默认权限从哪来
+
+`umask` 是 **u**ser **mask**（用户权限掩码）。它不改变已有文件，只决定**新建**文件和目录默认带什么权限。
+
+先看现状：
+
+```bash
+$ umask
+0022
+$ umask -S
+u=rwx,g=rx,o=rx
+```
+
+`0022` 有 4 位：第一位是特殊权限位（本课先当 0），后三位是 `022`。`umask -S` 用符号形式显示同样的意思：拿走属组的 `w`、其他人的 `w`。
+
+新建文件和目录时，系统先取一个「基准权限」，再用 umask 把对应的位**清掉**：
+
+```mermaid
+flowchart LR
+  A["新建普通文件<br/>基准 666（rw-rw-rw-）"] --> C["减去/清掉 umask 里的位"]
+  B["新建目录<br/>基准 777（rwxrwxrwx）"] --> C
+  C --> D["umask 022<br/>文件 644 / 目录 755"]
+  C --> E["umask 077<br/>文件 600 / 目录 700"]
+```
+
+实测：
+
+```bash
+mkdir -p ~/practice/03/umask
+cd ~/practice/03/umask
+umask 022
+touch umask022-file.txt
+mkdir umask022-dir
+umask 077
+touch umask077-file.txt
+mkdir umask077-dir
+stat -c '%a %n' umask022-file.txt umask022-dir umask077-file.txt umask077-dir
+umask 022
+```
+
+预期输出：
+
+```
+644 umask022-file.txt
+755 umask022-dir
+600 umask077-file.txt
+700 umask077-dir
+```
+
+规律：
+
+| umask | 新建文件 | 新建目录 |
+|---|---|---|
+| 022 | 644 | 755 |
+| 077 | 600 | 700 |
+| 002 | 664 | 775 |
+| 027 | 640 | 750 |
+
+为什么文件基准是 666 而不是 777？因为**新建的文件默认不给执行位**。执行位要你显式加（`chmod u+x`），这样下载来的文本、配置不会被误当成程序执行。
+
+> [!note] 不是简单相减
+> 更准确的说法是「基准权限 **按位与** umask 的**反码**」：`权限 = 基准 & ~umask`。
+> 多数常见 umask 看起来像减法，但例如 `umask 011`：文件仍是 `666`（文件基准里本来就没有 `x` 位，清 `x` 没影响），目录是 `766`。所以记住「清掉 umask 里为 1 的位」，比背减法可靠。
+
+几个容易忽略的点：
+
+- `umask` 只影响**当前 shell 及它启动的子进程**。在终端里 `umask 077` 后新开的文件是 600，但**已经存在的文件不变**；关掉终端重开，通常会回到登录时的默认值。
+- Ubuntu 的默认 022 来自登录配置（`/etc/login.defs` 的 `UMASK`、`/etc/profile` 等）。可以只读查看：
+
+  ```bash
+  grep -n -i umask /etc/login.defs /etc/profile
+  ```
+
+  预期能看到 `UMASK 022` 或 `umask 022` 这样的行（不同版本行号不同）。
+- 想让**某个目录里新建的文件**固定属于某个组，用 SGID（下一节），不是靠 umask。
+
+### 六、特殊权限：SUID、SGID、粘滞位
+
+普通权限前面还有一位「特殊权限位」，数字 4、2、1：
+
+| 数字 | 名称 | 英文原词 | 加在什么上 | 效果 |
+|---|---|---|---|---|
+| 4 | SUID | set user ID | 可执行文件 | 运行时以**文件属主**的身份执行 |
+| 2 | SGID | set group ID | 目录（最常用）、可执行文件 | 目录里新建的文件继承目录的**属组**（子目录也继承 SGID）；可执行文件上则以属组身份运行 |
+| 1 | 粘滞位 | sticky bit | 目录 | 只有文件属主、目录属主或 root 能删除/重命名里面的文件 |
+
+写法：`chmod 4755 文件`、`chmod 2770 目录`、`chmod 1777 目录`，或者 `u+s`、`g+s`、`o+t`。
+
+#### 6.1 SUID
+
+```bash
+$ ls -l /usr/bin/passwd
+-rwsr-xr-x 1 root root 68208 ... /usr/bin/passwd
+```
+
+属主那一组的 `x` 位置变成了小写 `s`，表示 SUID。`passwd` 需要写 `/etc/shadow`，普通用户没有这个权限，所以它靠 SUID 以 root 身份运行（程序内部再做限制）。
+
+- 小写 `s`：SUID 已设，且属主有 `x`。
+- 大写 `S`：SUID 已设，但属主**没有** `x`——这种文件通常有问题。
+
+查找系统里带 SUID 的程序（只读）：
+
+```bash
+find /usr/bin /usr/sbin -maxdepth 1 -type f -perm -4000
+```
+
+预期会列出 `passwd`、`su`、`mount`、`umount` 等，具体行数随系统而变。
+
+> [!warning] 不要给自己写的程序或脚本加 SUID
+> Linux 会**忽略**脚本（`#!/bin/bash` 开头）上的 SUID 位，加了也没用；给自己编译的程序加 SUID，等于给系统留了一个提权后门。SUID 只应出现在发行版维护的少数系统程序上。
+
+#### 6.2 SGID
+
+用在目录上最实用。团队共享目录设成 `2770`：
+
+```bash
+mkdir -p ~/practice/03/team
+chmod 2770 ~/practice/03/team
+ls -ld ~/practice/03/team
+```
+
+预期：
+
+```
+drwxrws--- 2 duanzekun duanzekun 4096 Nov 14 10:00 /home/duanzekun/practice/03/team
+```
+
+属组那一组的 `x` 位置变成了 `s`。效果：以后在这个目录里新建的文件，属组自动跟着目录走，不用每次 `chgrp`。想让同组的人都能读写，目录设 `2770`，再配合 umask `002`（新文件 664）比较顺。
+
+#### 6.3 粘滞位
+
+```bash
+$ ls -ld /tmp
+drwxrwxrwt 12 root root 4096 Nov 14 10:00 /tmp
+```
+
+最后一位是 `t`：任何人都能在 `/tmp` 里建文件（`rwx` 对其他人开放），但**只能删自己建的文件**，不能删别人的。没有 `t` 的话，一个公共可写目录里的文件会被任何人删掉。
+
+自己建一个投递目录：
+
+```bash
+mkdir -p ~/practice/03/site/share/inbox
+chmod 1777 ~/practice/03/site/share/inbox
+ls -ld ~/practice/03/site/share/inbox
+```
+
+预期：`drwxrwxrwt ... inbox`。
+
+> [!note] 粘滞位只限制「删除和重命名」
+> 它不限制读取或修改文件内容。要限制内容访问，还是得靠文件自己的 `r`/`w` 和目录的 `x`。
+
+### 七、遇到 Permission denied 怎么查
+
+不要一上来就 `chmod 777`。按顺序看三件事：
+
+1. **我是谁**：
+
+   ```bash
+   id
+   ```
+
+   预期输出里有 `uid=...`、`gid=...`、`groups=...`。确认自己是不是属主、在不在属组里。
+
+2. **文件本身的权限和属主**：
+
+   ```bash
+   ls -l 文件
+   stat -c '%a %U:%G %n' 文件
+   ```
+
+3. **路径上每一层目录的 `x`**（最容易被忽略）：
+
+   ```bash
+   namei -l ~/practice/03/site/share/report.txt
+   ```
+
+   预期会逐层列出每一级目录的权限，大致像这样（家目录那一行可能是 `drwxr-x---` 或 `drwxr-xr-x`，以实际为准）：
+
+   ```
+   f: /home/duanzekun/practice/03/site/share/report.txt
+   drwxr-xr-x root       root       /
+   drwxr-xr-x root       root       home
+   drwxr-x--- duanzekun  duanzekun  duanzekun
+   drwxr-xr-x duanzekun  duanzekun  practice
+   drwxr-xr-x duanzekun  duanzekun  03
+   drwxr-xr-x duanzekun  duanzekun  site
+   drwxrws--- duanzekun  duanzekun  share
+   -rw-r----- duanzekun  duanzekun  report.txt
+   ```
+
+   只要有一层目录对「你」没有 `x`，后面的文件权限再宽也进不去。这也是为什么家目录常设 `750`：别人连门都进不来。
+
+可以现场验证「父目录缺 x」的效果（`nobody` 是系统自带的低权限账号，只读演示，不改任何东西）：
+
+```bash
+mkdir -p ~/practice/03/private
+echo secret > ~/practice/03/private/secret.txt
+chmod 600 ~/practice/03/private/secret.txt
+chmod 700 ~/practice/03/private
+sudo -u nobody cat ~/practice/03/private/secret.txt
+```
+
+预期最后一条报 `Permission denied`：`secret.txt` 即使是 600，`private` 目录对其他人没有 `x`，`nobody` 也进不去。
+
+> [!warning] 读 `/etc/shadow` 报 Permission denied 是正常的
+> 它的权限是 `640 root:shadow`，普通用户本来就不该读。不要为了「能看」去改它的权限。
+
+### 八、把本课用到项目里：权限基线检查
+
+运维接手一台服务器，第一件事之一就是看关键文件和目录的权限有没有被改松。本课的项目产物 `项目/scripts/perm-audit.sh` 就是做这件事的：它只读 `stat`，把 5 个关键目标的实际权限和「应该是什么」对比，输出 `OK` 或 `WARN`。
+
+完整脚本在 [[学习/linux运维/项目/scripts/perm-audit.sh]]，不用手打。它检查的目标是：
+
+| 目标 | 期望权限 | 期望属主:属组 | 为什么 |
+|---|---|---|---|
+| `/etc/passwd` | 644 | root:root | 所有人可读，只有 root 能改 |
+| `/etc/shadow` | 640 | root:shadow | 密码哈希，只给 root 和 shadow 组读 |
+| `/etc/group` | 644 | root:root | 组信息，所有人可读 |
+| `/etc/hosts` | 644 | root:root | 本机主机名解析，所有人可读、只有 root 可写；被改松可能被塞进错误的解析记录 |
+| `/tmp` | 1777 | root:root | 公共临时目录，带粘滞位 |
+
+脚本的核心逻辑就三件事：读实际权限、读实际属主、和期望值比较。先看懂再部署：
+
+```bash
+mode=$(stat -c '%a' "$path")
+owner=$(stat -c '%U:%G' "$path")
+if [ "$mode" = "$want_mode" ] && [ "$owner" = "$want_owner" ]; then
+  printf 'OK   %-28s %s %s\n' "$path" "$mode" "$owner"
+else
+  printf 'WARN %-28s %s %s（期望 %s %s）\n' "$path" "$mode" "$owner" "$want_mode" "$want_owner"
+fi
+```
+
+- `$(...)`：命令替换，把命令的输出取出来放进变量。
+- `%-28s`：左对齐、至少 28 个字符宽，让输出列对齐。
+- `[ ... ] && [ ... ]`：两个条件都成立才走 `if` 的第一支。
+
+运行后如果出现 `WARN`，**先不要改系统文件**：把输出贴到问答里，第 06 课会按加固清单逐项处理。基线检查的价值是「发现不一致」，不是「看到 WARN 就 chmod」。
+
+### 九、命令速查
+
+| 想做什么 | 命令 | 说明 |
+|---|---|---|
+| 看权限 | `ls -l 文件`、`ls -ld 目录` | `-d` 只看目录本身 |
+| 精确看权限 | `stat -c '%a %U:%G %n' 文件` | 八进制 + 属主 + 属组 |
+| 设权限 | `chmod 750 文件` | 数字写法 |
+| 加减权限 | `chmod u+x 文件` | 符号写法 |
+| 改属主/属组 | `sudo chown 用户:组 文件` | 一般要 root |
+| 只改属组 | `sudo chgrp 组 文件` | 等价于 `chown :组` |
+| 看 umask | `umask`、`umask -S` | 八进制 / 符号 |
+| 临时改 umask | `umask 077` | 只影响当前 shell 之后新建的文件 |
+| 查路径每层权限 | `namei -l 路径` | 排 Permission denied 的利器 |
+| 查 SUID 程序 | `find /usr/bin /usr/sbin -maxdepth 1 -type f -perm -4000` | 只读 |
+
+### 参考资料
+- Ubuntu 26.04 `chmod(1)` 手册（uutils 版）：https://manpages.ubuntu.com/manpages/resolute/man1/chmod.1.html
+- Ubuntu 26.04 `chown(1)` 手册：https://manpages.ubuntu.com/manpages/resolute/man1/chown.1.html
+- Ubuntu 26.04 `umask(1)`（POSIX）：https://manpages.ubuntu.com/manpages/resolute/man1/umask.1posix.html
+- GNU Coreutils 手册 · File permissions：https://www.gnu.org/software/coreutils/manual/html_node/File-permissions.html
+- GNU Coreutils 手册 · Numeric Modes（4/2/1 特殊位）：https://www.gnu.org/software/coreutils/manual/html_node/Numeric-Modes.html
+- GNU Coreutils 手册 · Umask and Protection：https://www.gnu.org/software/coreutils/manual/html_node/Umask-and-Protection.html
+- Linux `inode(7)`（SGID 继承、粘滞位语义）：https://man7.org/linux/man-pages/man7/inode.7.html
+- Ubuntu Server 文档：https://ubuntu.com/server/docs
+
+> [!note] 版本差异
+> 按 准备.md 的记载，《鸟哥的 Linux 私房菜·基础学习篇》以 CentOS 7 为例（资料还没导入，导入后按版权页核对），本课的 `chmod`、`chown`、`umask` 语法在 Ubuntu 26.04 上完全一致，差异主要在周边：
+> - 资料用 `ls -Z` 看 SELinux 上下文、用 `chcon` 改上下文；你的 Ubuntu 26.04 用 AppArmor，默认 `ls -l` 没有这一列，本课也用不到 SELinux 命令。
+> - Ubuntu 26.04 的 coreutils 由 rust-coreutils（uutils）提供，`chmod`、`chown`、`stat` 的参数与 GNU 版基本一致，本课用到的写法都能直接跑；细节有疑问以 `man chmod` 的本地输出为准。
+> - 资料用 CentOS 的 `yum`、`firewalld`，本课不涉及软件包和防火墙，等第 09、22 课再对照。
+
+## 实操任务
+全部在服务器上做。前两个任务只改 `~/practice/03/` 下自己建的文件；第三个任务运行只读检查脚本，不改系统文件。
+
+1. 任务1：建一套受限的站点目录并设好权限。
+   依次执行：
+
+   ```bash
+   mkdir -p ~/practice/03/site/bin ~/practice/03/site/logs ~/practice/03/site/share/inbox
+   touch ~/practice/03/site/bin/deploy.sh ~/practice/03/site/share/report.txt
+   chmod 755 ~/practice/03/site
+   chmod 750 ~/practice/03/site/bin ~/practice/03/site/logs
+   chmod 750 ~/practice/03/site/bin/deploy.sh
+   chmod 640 ~/practice/03/site/share/report.txt
+   chmod 2770 ~/practice/03/site/share
+   chmod 1777 ~/practice/03/site/share/inbox
+   stat -c '%a %U:%G %n' ~/practice/03/site ~/practice/03/site/bin ~/practice/03/site/logs ~/practice/03/site/bin/deploy.sh ~/practice/03/site/share ~/practice/03/site/share/inbox ~/practice/03/site/share/report.txt
+   ```
+
+   再做一次属主练习：把 `site/share/report.txt` 临时交给 root，看 `ls -l` 的变化，再交还给自己：
+
+   ```bash
+   sudo chown root:root ~/practice/03/site/share/report.txt
+   ls -l ~/practice/03/site/share/report.txt
+   sudo chown "$(id -un):$(id -gn)" ~/practice/03/site/share/report.txt
+   stat -c '%U:%G' ~/practice/03/site/share/report.txt
+   ```
+
+   验收标准：`stat` 的 7 行依次是 `755`、`750`、`750`、`750`、`2770`、`1777`、`640`（有的 `stat` 实现只显示后三位 `770`、`777`，以 `ls -ld` 里的 `s` 和 `t` 为准）；属主和属组都是你自己的用户名；最后一条 `stat` 输出 `你的用户名:你的主组名`。
+
+2. 任务2：验证 umask 的作用，并写下你自己的解释。
+   依次执行：
+
+   ```bash
+   mkdir -p ~/practice/03/umask
+   cd ~/practice/03/umask
+   umask 022
+   touch umask022-file.txt
+   mkdir umask022-dir
+   umask 077
+   touch umask077-file.txt
+   mkdir umask077-dir
+   stat -c '%a %n' umask022-file.txt umask022-dir umask077-file.txt umask077-dir
+   umask 022
+   ```
+
+   然后建立记录文件，前两行照抄下面的格式，第三行用**你自己的话**解释「为什么文件是 644、目录是 755」，解释里要同时出现 `umask`、`666`、`777` 这三个词：
+
+   ```bash
+   printf '%s\n' 'umask=022 file=644 dir=755' 'umask=077 file=600 dir=700' > ~/practice/03/umask-record.txt
+   echo '说明：把你自己的解释写在这里' >> ~/practice/03/umask-record.txt
+   ```
+
+   把第二行 `说明：` 后面的文字换成你自己的解释再执行。`>>` 是追加，不会覆盖前两行。
+
+   验收标准：`stat` 输出依次为 `644`、`755`、`600`、`700`；`~/practice/03/umask-record.txt` 的前两行格式正确，并且有一句同时提到 `umask`、`666`、`777` 的解释。
+
+3. 任务3：把权限基线检查脚本部署到固定目录并运行。
+   在 Obsidian 里打开 [[学习/linux运维/项目/scripts/perm-audit.sh]]，全选复制。回到服务器终端，执行：
+
+   ```bash
+   mkdir -p ~/practice/project/scripts
+   cat > ~/practice/project/scripts/perm-audit.sh
+   ```
+
+   粘贴脚本内容，然后单独按一次 `Ctrl+D` 结束输入。接着：
+
+   ```bash
+   chmod 755 ~/practice/project/scripts/perm-audit.sh
+   bash -n ~/practice/project/scripts/perm-audit.sh
+   bash ~/practice/project/scripts/perm-audit.sh | tee ~/practice/03/perm-audit.out
+   ```
+
+   `bash -n` 只做语法检查，没有输出就是通过。最后一条会边显示边写入 `~/practice/03/perm-audit.out`。
+
+   验收标准：脚本位于 `~/practice/project/scripts/perm-audit.sh`，`bash -n` 无报错；运行输出至少 5 行，每行以 `OK` 或 `WARN` 开头，覆盖 `/etc/passwd`、`/etc/shadow`、`/etc/group`、`/etc/hosts`、`/tmp` 五个目标；输出已保存到 `~/practice/03/perm-audit.out`。如果出现 `WARN`，把那一行和实际 `ls -l` 结果记到「我的实操记录」，**不要改系统文件**。最后在 [[学习/linux运维/项目/里程碑/M1-基线加固]] 的 03 行把状态改成「已验收」，并写一句「OK 几项 / WARN 几项」。
+
+### 自动验收
+做完实操任务后：在 Obsidian 里按 Ctrl+Shift+S →「🧪 验收」（按「学习设置.md」的验收方式运行；粘贴方式跑完后再选「📥 粘贴验收结果」）。结果会出现在下面：
+
+![[学习/linux运维/实操/03-验收结果]]
+
+### 我的实操记录
+%% 遇到的报错、自己的发现贴在这里（用代码块）。 %%
+
+## 我的总结
+%% 学之前先在每个读前问题下写一句「我的猜测」。学完合上讲义，自己写 5 行左右。写完按 Ctrl+Shift+S →「总结写好了」。 %%
+
+## AI 反馈
+
+## 测验记录
