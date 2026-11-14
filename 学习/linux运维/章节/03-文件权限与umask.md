@@ -240,6 +240,8 @@ find ~/practice/03/site -type d -exec chmod 750 {} \;
 find ~/practice/03/site -type f -exec chmod 640 {} \;
 ```
 
+> 划线提问：[[学习/linux运维/问答/find ~ practice 03 site -type 20261114-203318|❓]]
+
 > [!warning] 不要对 `/`、`/etc`、家目录整体执行 `chmod -R`
 > `sudo chmod -R 777 /` 或 `chmod -R 700 ~` 可能让 SSH 密钥、`/etc/shadow`、系统命令的权限全部错掉，轻则服务起不来，重则再也登录不上服务器。练习只改 `~/practice/03/` 下自己建的文件；系统文件只在第 06 课按加固清单逐项处理。
 >
