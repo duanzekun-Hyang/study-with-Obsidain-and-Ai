@@ -531,10 +531,10 @@ fi
 - Ubuntu Server 文档：https://ubuntu.com/server/docs
 
 > [!note] 版本差异
-> 按 准备.md 的记载，《鸟哥的 Linux 私房菜·基础学习篇》以 CentOS 7 为例（资料还没导入，导入后按版权页核对），本课的 `chmod`、`chown`、`umask` 语法在 Ubuntu 26.04 上完全一致，差异主要在周边：
-> - 资料用 `ls -Z` 看 SELinux 上下文、用 `chcon` 改上下文；你的 Ubuntu 26.04 用 AppArmor，默认 `ls -l` 没有这一列，本课也用不到 SELinux 命令。
+> 本课不使用参考书（2026-11-14 决定不上传那两本），讲义按你的 Ubuntu 26.04 环境和官方手册编写。和其他发行版的资料对照时注意：
+> - 一些 CentOS / RHEL 资料用 `ls -Z` 看 SELinux 上下文、用 `chcon` 改上下文；你的 Ubuntu 26.04 用 AppArmor，默认 `ls -l` 没有这一列，本课也用不到 SELinux 命令。
 > - Ubuntu 26.04 的 coreutils 由 rust-coreutils（uutils）提供，`chmod`、`chown`、`stat` 的参数与 GNU 版基本一致，本课用到的写法都能直接跑；细节有疑问以 `man chmod` 的本地输出为准。
-> - 资料用 CentOS 的 `yum`、`firewalld`，本课不涉及软件包和防火墙，等第 09、22 课再对照。
+> - 那些资料里的软件包管理和防火墙命令（如 `yum`、`firewalld`）本课不涉及，等第 09、22 课再对照。
 
 ## 实操任务
 全部在服务器上做。前两个任务只改 `~/practice/03/` 下自己建的文件；第三个任务运行只读检查脚本，不改系统文件。
