@@ -266,6 +266,8 @@ $ stat -c '%a %U:%G %n' ~/practice/03/demo/deploy.sh
 750 duanzekun:duanzekun /home/duanzekun/practice/03/demo/deploy.sh
 ```
 
+> 划线提问：[[学习/linux运维/问答/stat -c ' a U G n' ~ practice 20261114-204418|❓]]
+
 `%U` 是属主名，`%G` 是属组名，`%a` 是权限。
 
 普通用户只能把属主改成自己（等于没改），把文件「送」给别人必须用 root。日常最常用的是 `sudo chown -R 用户:组 目录`，把整个站点或应用目录交还给运行它的账号。
