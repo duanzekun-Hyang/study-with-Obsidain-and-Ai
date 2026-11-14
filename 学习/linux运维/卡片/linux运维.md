@@ -24,11 +24,16 @@
 `grep -E 'WARN|ERROR' app.log` 里单引号和 `-E` 各解决什么问题？::单引号防止 shell 把 `|` 当管道拆开，`-E` 打开扩展正则让 `|` 表示「或」。 <!--SR:!2026-11-16,4,270-->
 把 errors.txt 里的 ERROR 全部替换后写入 errors_clean.txt 的命令是什么？::`sed 's/ERROR/[E]/g' errors.txt > errors_clean.txt`，`g` 表示每行全部替换，`>` 把结果写到新文件。 <!--SR:!2026-11-15,3,250-->
 为什么 `awk '{print $3}' app.log | sort | uniq -c` 不能省掉 sort？::`uniq` 只合并相邻的相同行，`sort` 先把相同级别排到一起，否则会输出多个 1 ERROR。 <!--SR:!2026-11-16,4,270-->
-`uniq -c` 输出的两列顺序是什么？::次数在前、内容在后，例如 `2 ERROR`。 <!--SR:!2026-11-14,1,230-->
+`uniq -c` 输出的两列顺序是什么？::次数在前、内容在后，例如 `2 ERROR`。 <!--SR:!2026-11-15,1,210-->
 第 01 课的三个要点是什么？::目录布局（FHS）、路径（绝对/相对、`pwd`/`..`/`~`）、文件与查找操作（`mkdir`/`cp`/`mv`/`rm` 加 `find`）。 <!--SR:!2026-11-16,3,250-->
-`/usr` 放什么，能不能手工改？::放系统自带的程序和共享数据（`/usr/bin`、`/usr/share`），基本只读，不要手工改。 <!--SR:!2026-11-14,1,230-->
+`/usr` 放什么，能不能手工改？::放系统自带的程序和共享数据（`/usr/bin`、`/usr/share`），基本只读，不要手工改。 <!--SR:!2026-11-15,1,210-->
 排障时配置、日志、数据分别先去哪个目录？::配置去 `/etc`，日志去 `/var/log`，数据去 `/var/lib`；`/home` 只放普通用户文件，没有 `/user` 目录。 <!--SR:!2026-11-16,3,250-->
 在 `/home/duanzekun` 执行 `cd scratch`，shell 实际找的是哪个路径？::相对路径拼在当前目录后面，找的是 `/home/duanzekun/scratch`。 <!--SR:!2026-11-17,4,270-->
 `find /srv/app/conf -maxdepth 1 '*.conf'` 为什么报 `paths must precede expression`？::`'*.conf'` 被当成路径（起点），不是通配符；`-maxdepth 1` 后已进入表达式，非 `-` 开头的参数被判成路径。 <!--SR:!2026-11-16,3,250-->
 不加引号的 `*.conf` 展开后，`find` 实际收到哪些参数？::`nginx.conf php.conf`，整条变成 `find /srv/app/conf -maxdepth 1 nginx.conf php.conf`，这两个名字来自当前目录，照样报错、`wc -l` 为 0。 <!--SR:!2026-11-16,3,250-->
 `echo *.conf` 和 `echo '*.conf'` 分别输出什么？::前者输出 `nginx.conf php.conf`（当前目录的文件名），后者原样输出 `*.conf`；`echo` 是 shell 内建命令。 <!--SR:!2026-11-17,4,270-->
+在 `/home/duanzekun/practice/01` 要看清 `scratch/` 里包括隐藏文件的内容，用哪条命令？::`ls -la scratch/`，`-a` 显示隐藏文件、`-l` 显示详情；只写 `ls -a` 看到的是当前目录。 <!--SR:!2026-11-17,3,250-->
+`grep ERROR '*.log'` 里 `*.log` 是模式还是文件？::是文件操作数，模式是 `ERROR`；加引号时它是字面文件名，grep 报 No such file or directory。 <!--SR:!2026-11-17,3,250-->
+不加引号写 `grep ERROR *.log`，目录里有 `a.log`、`b.log` 时 grep 实际收到什么？::shell 先展开成 `grep ERROR a.log b.log`，两个文件名都成了文件操作数。 <!--SR:!2026-11-17,3,250-->
+`awk '{print $2, $1}'` 里的单引号和逗号各起什么作用？::单引号防止 shell 展开 `$1`/`$2`，逗号让 awk 用分隔符输出两列；少逗号会拼成 `ERROR2`。 <!--SR:!2026-11-15,1,230-->
+`awk '{print $3}' app.log | uniq -c` 为什么统计不对，完整管道怎么写？::`uniq` 只合并相邻重复行，要先排序：`awk '{print $3}' app.log | sort | uniq -c`。 <!--SR:!2026-11-18,4,270-->

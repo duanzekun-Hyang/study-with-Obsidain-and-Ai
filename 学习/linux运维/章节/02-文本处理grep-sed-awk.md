@@ -538,3 +538,4 @@ flowchart TD
 - GNU Bash 手册 · 重定向：https://www.gnu.org/software/bash/manual/html_node/Redirections.html
 - GNU Bash 手册 · 管道：https://www.gnu.org/software/bash/manual/html_node/Pipelines.html
 - Ubuntu Server 文档：https://ubuntu.com/server/docs
+- 2026-11-14 复习（D+1）：[[学习/linux运维/测验/复习 20261113-2039]] 2/4
