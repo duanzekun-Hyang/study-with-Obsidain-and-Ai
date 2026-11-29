@@ -9,7 +9,7 @@
 `find` 按名字匹配文件，要用哪个选项？::`-name`，例如 `find /var/log -maxdepth 1 -name '*.log'` <!--SR:!2026-11-26,14,290-->
 不给 `*.log` 加单引号，shell 会先做什么？::先在当前目录里把 `*.log` 替换成匹配的文件名（如 `a.log b.log`），`find` 收到的就不再是名字模式 <!--SR:!2026-11-23,11,270-->
 执行 `rm -r` 之前，要先确认哪两件事？::用 `pwd` 确认当前位置，用 `ls -la` 查看要删的目录里有什么 <!--SR:!2026-11-28,16,290-->
-在 `/home/duanzekun` 下执行 `cd old` 报 `No such file or directory`，报错原因是什么？::shell 查找的是 `/home/duanzekun/old`，而 `old` 实际在 `~/practice/old`，路径不对 <!--SR:!2026-11-27,15,290-->
+在 `/home/duanzekun` 下执行 `cd old` 报 `No such file or directory`，报错原因是什么？::shell 查找的是 `/home/duanzekun/old`，而 `old` 实际在 `~/practice/old`，路径不对 <!--SR:!2027-01-28,60,310-->
 目录结构里 `/etc`、`/var`、`/home` 各放什么？::`/etc` 放系统和服务的配置文件，`/var` 放会变化的数据（日志在 `/var/log`），`/home` 放普通用户的家目录 <!--SR:!2026-11-28,16,290-->
 绝对路径和相对路径怎么区分？::以 `/` 开头的是绝对路径，从根目录算起，在哪里执行都一样；其他是相对路径，从当前所在目录算起 <!--SR:!2026-11-26,14,290-->
 在 `/var/lib/app/data` 里执行 `cd ../log`，去到哪个完整路径？::`/var/lib/app/log`，要先把 `..` 换成上一级目录再写出完整路径 <!--SR:!2026-11-27,15,290-->
@@ -28,7 +28,7 @@
 第 01 课的三个要点是什么？::目录布局（FHS）、路径（绝对/相对、`pwd`/`..`/`~`）、文件与查找操作（`mkdir`/`cp`/`mv`/`rm` 加 `find`）。 <!--SR:!2026-11-16,3,250-->
 `/usr` 放什么，能不能手工改？::放系统自带的程序和共享数据（`/usr/bin`、`/usr/share`），基本只读，不要手工改。 <!--SR:!2026-11-15,1,210-->
 排障时配置、日志、数据分别先去哪个目录？::配置去 `/etc`，日志去 `/var/log`，数据去 `/var/lib`；`/home` 只放普通用户文件，没有 `/user` 目录。 <!--SR:!2026-11-16,3,250-->
-在 `/home/duanzekun` 执行 `cd scratch`，shell 实际找的是哪个路径？::相对路径拼在当前目录后面，找的是 `/home/duanzekun/scratch`。 <!--SR:!2026-11-17,4,270-->
+在 `/home/duanzekun` 执行 `cd scratch`，shell 实际找的是哪个路径？::相对路径拼在当前目录后面，找的是 `/home/duanzekun/scratch`。 <!--SR:!2026-12-14,15,290-->
 `find /srv/app/conf -maxdepth 1 '*.conf'` 为什么报 `paths must precede expression`？::`'*.conf'` 被当成路径（起点），不是通配符；`-maxdepth 1` 后已进入表达式，非 `-` 开头的参数被判成路径。 <!--SR:!2026-11-16,3,250-->
 不加引号的 `*.conf` 展开后，`find` 实际收到哪些参数？::`nginx.conf php.conf`，整条变成 `find /srv/app/conf -maxdepth 1 nginx.conf php.conf`，这两个名字来自当前目录，照样报错、`wc -l` 为 0。 <!--SR:!2026-11-16,3,250-->
 `echo *.conf` 和 `echo '*.conf'` 分别输出什么？::前者输出 `nginx.conf php.conf`（当前目录的文件名），后者原样输出 `*.conf`；`echo` 是 shell 内建命令。 <!--SR:!2026-11-17,4,270-->
