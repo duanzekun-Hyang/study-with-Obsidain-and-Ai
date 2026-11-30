@@ -737,14 +737,28 @@ fi
    验收标准：`stat` 输出依次为 `644`、`755`、`600`、`700`；`~/practice/03/umask-record.txt` 的前两行格式正确，并且有一句同时提到 `umask`、`666`、`777` 的解释。
 
 3. 任务3：把权限基线检查脚本部署到固定目录并运行。
-   在 Obsidian 里打开 [[学习/linux运维/项目/scripts/perm-audit.sh]]，全选复制。回到服务器终端，执行：
+
+   在 Obsidian 里打开 [[学习/linux运维/项目/scripts/perm-audit.sh]]，点进正文按 `Ctrl+A` 全选、`Ctrl+C` 复制。回到服务器终端，先建目录、让 `cat` 等着接收内容：
 
    ```bash
-   mkdir -p ~/practice/project/scripts
+   mkdir -p ~/practice/project/scripts ~/practice/03
    cat > ~/practice/project/scripts/perm-audit.sh
    ```
 
-   粘贴脚本内容，然后单独按一次 `Ctrl+D` 结束输入。接着：
+   在 Workbench 里**右键粘贴**（或按 `Ctrl+Shift+V`），让整段脚本落进去；粘完**单独按一次 `Ctrl+D`** 结束输入。
+
+   > [!warning] 粘贴后先验证，再运行
+   > `cat` 不会检查你粘了什么，粘空了也会「成功」。先用下面三条只读命令确认文件真的写进去了：
+   >
+   > ```bash
+   > wc -l ~/practice/project/scripts/perm-audit.sh      # 完整脚本 50 行以上；显示 0 = 空文件，只有几行 = 没粘全
+   > head -n 1 ~/practice/project/scripts/perm-audit.sh  # 应显示 #!/usr/bin/env bash
+   > tail -n 1 ~/practice/project/scripts/perm-audit.sh  # 应显示 fi
+   > ```
+   >
+   > `wc` 是 word count（数行数、字数），`-l` 是 lines（行）；`head` 取开头、`tail` 取末尾，`-n 1` 表示只取 1 行。三条都只读，不改文件。
+
+   三项都对，再执行：
 
    ```bash
    chmod 755 ~/practice/project/scripts/perm-audit.sh
@@ -752,7 +766,28 @@ fi
    bash ~/practice/project/scripts/perm-audit.sh | tee ~/practice/03/perm-audit.out
    ```
 
-   `bash -n` 只做语法检查，没有输出就是通过。最后一条会边显示边写入 `~/practice/03/perm-audit.out`。
+   运行后应看到标题、主机/用户、5 行 `OK`/`WARN`、结尾的「检查结束」和退出码说明，例如：
+
+   ```
+   == 权限基线检查：2026-11-30 11:40:00 ==
+   主机：iZbp128c7gtbt4q4v14htmZ   执行用户：duanzekun
+
+   OK   /etc/passwd                  644 root:root
+   OK   /etc/shadow                  640 root:shadow
+   OK   /etc/group                   644 root:root
+   OK   /etc/hosts                   644 root:root
+   OK   /tmp                         1777 root:root
+
+   == 检查结束：共检查 5 项，0 项需要人工确认 ==
+   退出码 0：全部符合基线。
+   ```
+
+   > [!warning] `bash -n` 什么都不打印是正常的
+   > 它只检查语法，不运行脚本。看到它「一下就结束、没有结果」，**不代表脚本坏了，也不代表检查做完了**；真正出结果的是最后那条带 `| tee` 的命令。
+
+   > [!warning] 如果连「== 权限基线检查 ==」都没有打印
+   > 说明文件是空的或粘贴被截断了：`bash` 拿到空文件不会报错，会直接结束，看起来就像「运行完就自行结束了」，而且 `bash -n` 也照样通过。回到 `cat >` 重新粘贴，再用上面的 `wc -l` 验一次。
+   > 另外，别把整段脚本直接粘到命令提示符下执行——脚本末尾有 `exit`，会把当前终端会话一起结束。
 
    验收标准：脚本位于 `~/practice/project/scripts/perm-audit.sh`，`bash -n` 无报错；运行输出至少 5 行，每行以 `OK` 或 `WARN` 开头，覆盖 `/etc/passwd`、`/etc/shadow`、`/etc/group`、`/etc/hosts`、`/tmp` 五个目标；输出已保存到 `~/practice/03/perm-audit.out`。如果出现 `WARN`，把那一行和实际 `ls -l` 结果记到「我的实操记录」，**不要改系统文件**。最后在 [[学习/linux运维/项目/里程碑/M1-基线加固]] 的 03 行把状态改成「已验收」，并写一句「OK 几项 / WARN 几项」。
 
