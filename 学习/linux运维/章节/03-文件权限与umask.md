@@ -472,11 +472,15 @@ ls -ld ~/practice/03/site/share/inbox
    stat -c '%a %U:%G %n' 文件
    ```
 
+> 划线提问：[[学习/linux运维/问答/stat -c ' a U G n' 文件 20261130-111145|❓]]
+
 3. **路径上每一层目录的 `x`**（最容易被忽略）：
 
    ```bash
    namei -l ~/practice/03/site/share/report.txt
    ```
+
+> 划线提问：[[学习/linux运维/问答/namei -l ~ practice 03 site sh 20261130-111852|❓]]
 
    预期会逐层列出每一级目录的权限，大致像这样（家目录那一行可能是 `drwxr-x---` 或 `drwxr-xr-x`，以实际为准）：
 
