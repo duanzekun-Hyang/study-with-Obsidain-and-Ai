@@ -3,7 +3,7 @@ type: 提问
 mode: 通俗解释
 source: "[[学习/linux运维/章节/03-文件权限与umask|03-文件权限与umask]]"
 created: 2026-11-30 11:18
-reviewed: false
+reviewed: true
 ---
 ## 原文
 >  namei -l ~/practice/03/site/share/report.txt

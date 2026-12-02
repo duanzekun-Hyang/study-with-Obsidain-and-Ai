@@ -3,7 +3,7 @@ type: 提问
 mode: 通俗解释
 source: "[[学习/linux运维/章节/03-文件权限与umask|03-文件权限与umask]]"
 created: 2026-11-14 20:33
-reviewed: false
+reviewed: true
 ---
 ## 原文
 > find ~/practice/03/site -type d -exec chmod 750 {} \;
