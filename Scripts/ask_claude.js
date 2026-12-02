@@ -97,11 +97,15 @@ async function ask_claude(tp) {
   const view = app.workspace.getActiveViewOfType(tp.obsidian.MarkdownView);
   const reading = !!(view && view.getMode && view.getMode() === 'preview');
   let selection = tp.file.selection ? tp.file.selection() || '' : '';
-  if (!selection.trim() && reading && window.getSelection) {
+  // 实时预览也属于 source 模式，tp.file.selection() 有时为空；依次退回 Obsidian Editor 和 DOM 选区
+  if (!selection.trim() && view && view.editor && view.editor.getSelection) {
+    selection = view.editor.getSelection() || '';
+  }
+  if (!selection.trim() && window.getSelection) {
     selection = String(window.getSelection().toString() || '');
   }
   if (!selection || !selection.trim()) {
-    new Notice('请先选中要提问的文字（编辑模式或阅读模式都可以）');
+    new Notice('请先选中要提问的文字（实时预览、阅读视图、源码模式都可以）');
     return '';
   }
 
