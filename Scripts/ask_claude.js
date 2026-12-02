@@ -94,9 +94,14 @@ async function ask_claude(tp) {
   const app = tp.app || window.app;
   const { Notice } = tp.obsidian;
 
-  const selection = tp.file.selection();
+  const view = app.workspace.getActiveViewOfType(tp.obsidian.MarkdownView);
+  const reading = !!(view && view.getMode && view.getMode() === 'preview');
+  let selection = tp.file.selection ? tp.file.selection() || '' : '';
+  if (!selection.trim() && reading && window.getSelection) {
+    selection = String(window.getSelection().toString() || '');
+  }
   if (!selection || !selection.trim()) {
-    new Notice('请先选中要提问的文字（需要在编辑模式或实时预览下）');
+    new Notice('请先选中要提问的文字（编辑模式或阅读模式都可以）');
     return '';
   }
 
@@ -158,7 +163,8 @@ async function ask_claude(tp) {
     .then(async (answer) => {
       await fill(answer);
       const brief = String(answer).replace(/^#{1,6}\s*/gm, '').replace(/\s+/g, ' ').trim().slice(0, 120);
-      new Notice(`✅ 已回答：${brief}${brief.length >= 120 ? '…' : ''}\n全文在「${filePath.replace(/\.md$/, '')}」`, 12000);
+      const extra = reading ? '\n（阅读模式：原文不会改动；切到编辑模式提问才会把原文变成链接）' : '';
+      new Notice(`✅ 已回答：${brief}${brief.length >= 120 ? '…' : ''}\n全文在「${filePath.replace(/\.md$/, '')}」${extra}`, 12000);
     })
     .catch(async (e) => {
       const msg = [`> [!error] 调用 ${S.AI.label(S)} 失败`, '> ' + String(e.message).replace(/\n/g, '\n> '), '>',
@@ -167,6 +173,10 @@ async function ask_claude(tp) {
       new Notice(`❌ 调用 ${S.AI.label(S)} 失败：` + e.message, 10000);
     });
 
+  if (reading) {
+    new Notice('阅读模式下原文不会改；切到编辑模式（Ctrl+E）再提问，才会把原文变成链接', 8000);
+    return selection;
+  }
   const lead = selection.match(/^\s*/)[0];
   const trail = selection.match(/\s*$/)[0];
   const core = selection.trim();
