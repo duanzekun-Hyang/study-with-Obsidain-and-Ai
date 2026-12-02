@@ -1,3 +1,1 @@
-[
- "## 第 5 题\n> [!question] 题型：应用\n> 你在 M1 跑 `perm-audit.sh`，看到 `WARN /etc/shadow 644 root:root（期望 640 root:shadow）`。第 2 小问只写命令，不要真的执行。\n> 1. 这条 WARN 说明实际状态和基线差在哪？对安全有什么影响？\n> 2. 把权限和属主都改回基线的命令？\n> 3. 同事说「直接 `chmod 777 /etc/shadow` 就不会 Permission denied 了」，为什么不能这么做？\n\n**我的回答：**"
-]
+[]
