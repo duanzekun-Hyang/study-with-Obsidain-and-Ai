@@ -1,6 +1,4 @@
 [
- "## 第 2 题\n> [!question] 题型：命令\n> 在练习机上查看 `/etc/shadow` 的权限和属主，只写命令。\n> 1. 用一条 `stat` 命令同时输出八进制权限、属主:属组和完整路径的命令？\n> 2. 只输出 `/etc/shadow` 的 inode 号的命令？\n\n**我的回答：**",
- "## 第 3 题\n> [!question] 题型：辨析\n> 1. `/usr/bin/passwd` 的权限是 `-rwsr-xr-x`。这个 `s` 表示什么？普通用户执行 `passwd` 时，进程的 EUID 变成谁？为什么这不等于是「拿到了 root shell」？\n> 2. 把 `~/practice/03/site/bin/deploy.sh` 执行 `chmod 4755`，能让它像 `passwd` 一样以 root 身份运行吗？为什么？\n> 3. `/tmp` 的权限是 `drwxrwxrwt`。最后的 `t` 限制的是哪两种操作？谁可以删除 `/tmp` 里别人建的文件？\n\n**我的回答：**",
  "## 第 4 题\n> [!question] 题型：排障场景\n> M4 上线后，Nginx 以 `www-data` 运行，访问 `https://服务器IP:8443/report.txt` 返回 403，错误日志写 `Permission denied`。文件是 `-rw-r----- duanzekun duanzekun ... report.txt`，路径是 `/home/duanzekun/practice/03/site/share/report.txt`。\n> 1. 按顺序，你会先确认哪两件事？分别用什么信息判断？\n> 2. 一次列出这条路径上每一级目录权限的命令？\n> 3. 如果发现 `/home/duanzekun` 是 `drwxr-x---`，问题根因是什么？更安全的修法是什么？为什么不直接把整条路径 `chmod 777`？\n\n**我的回答：**",
  "## 第 5 题\n> [!question] 题型：应用\n> 你在 M1 跑 `perm-audit.sh`，看到 `WARN /etc/shadow 644 root:root（期望 640 root:shadow）`。第 2 小问只写命令，不要真的执行。\n> 1. 这条 WARN 说明实际状态和基线差在哪？对安全有什么影响？\n> 2. 把权限和属主都改回基线的命令？\n> 3. 同事说「直接 `chmod 777 /etc/shadow` 就不会 Permission denied 了」，为什么不能这么做？\n\n**我的回答：**"
 ]
