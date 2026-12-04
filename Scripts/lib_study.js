@@ -69,7 +69,7 @@ async function loadSettings(app) {
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v3.10.16';
+const VERSION = 'v3.10.17';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
 const ANSWER_RE = /\*\*我的回答[^*\n]*\*\*/g;
@@ -542,6 +542,7 @@ async function reviewCards(tp, app, Notice, projectDir, name, today) {
       const rate = (g) => done({ grade: g });
       const show = () => {
         if (shown) return; shown = true;
+        mine.blur();   // 显示答案后把焦点移出回忆框，1/2/3 直接生效
         renderMd(tp, m, box(ansWrap, '答案'), c.a, c.file.path);
         row.empty();
         const hint = row.createEl('div', { text: '对照答案，你刚才想起来了吗？（键盘 1 / 2 / 3）' });
@@ -553,12 +554,16 @@ async function reviewCards(tp, app, Notice, projectDir, name, today) {
         btn(more, '✏️ 这张卡写得不好，改一下', '', () => done({ edit: true }));
         btn(more, '⏹ 结束', '', () => done(null));
       };
-      btn(row, '👀 显示答案（Ctrl+Enter）', 'mod-cta', show);
+      btn(row, '👀 显示答案（空格 / Ctrl+Enter）', 'mod-cta', show);
       btn(row, '⏹ 结束', '', () => done(null));
+      m.scope.register([], ' ', (e) => { if (!shown && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); show(); return false; } });
       m.scope.register([], '1', (e) => { if (shown && e.target.tagName !== 'TEXTAREA') { rate('again'); return false; } });
       m.scope.register([], '2', (e) => { if (shown && e.target.tagName !== 'TEXTAREA') { rate('good'); return false; } });
       m.scope.register([], '3', (e) => { if (shown && e.target.tagName !== 'TEXTAREA') { rate('easy'); return false; } });
-      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); show(); mine.blur(); } });
+      el.addEventListener('keydown', (e) => {
+        if (e.key === ' ' && !shown && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); show(); return; }
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); show(); }
+      });
       setTimeout(() => mine.focus(), 50);
     });
     if (!r) break;
