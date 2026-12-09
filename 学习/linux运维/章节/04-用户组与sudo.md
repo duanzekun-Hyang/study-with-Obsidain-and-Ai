@@ -569,6 +569,21 @@ sudo -k                              # 清掉密码缓存
 
 ### 我的实操记录
 %% 遇到的报错、自己的发现贴在这里（用代码块）。 %%
+```bash
+duanzekun@iZbp128c7gtbt4q4v14htmZ:/home$ sudo -u opsdeploy bash -lc 'id -nG'                                                                                                                 ops adm 
+```
+```bash
+duanzekun@iZbp128c7gtbt4q4v14htmZ:/home$    sudo -u opsdeploy sudo -n /usr/bin/id                                                                                                            uid=0(root) gid=0(root) groups=0(root),983(docker)  
+```
+```bash
+duanzekun@iZbp128c7gtbt4q4v14htmZ:/home$ sudo -u opsdeploy sudo -n /usr/bin/cat /etc/shadow                                                                                                  sudo: I'm sorry opsdeploy. I'm afraid I can't do that    
+```
+```bash
+duanzekun@iZbp128c7gtbt4q4v14htmZ:/home$ sudo -u opsdeploy sudo -n /usr/bin/systemctl status nginx --no-pager                                                                                sudo: I'm sorry opsdeploy. I'm afraid I can't do that  
+```
+```bash
+duanzekun@iZbp128c7gtbt4q4v14htmZ:/home$ sudo -u opsdeploy sudo -n /usr/bin/systemctl status nginx                                                                                           ● nginx.service - A high performance web server and a reverse proxy server                                                                                                                        Loaded: loaded (/usr/lib/systemd/system/nginx.service; enabled; preset: enabled)                                                                                                             Active: active (running) since Tue 2026-12-08 06:52:06 CST; 1 day 14h ago                                                                                                                Invocation: 1dffe2289ff64703a13c0dbdf6a88594                                                                                                                                                       Docs: man:nginx(8)                                                                                                                                                                       Main PID: 268347 (nginx)                                                                                                                                                                        Tasks: 3 (limit: 608)                                                                                                                                                                       Memory: 1.4M (peak: 3.2M, swap: 1.8M, swap peak: 1.8M)                                                                                                                                          CPU: 32ms                                                                                                                                                                                 CGroup: /system.slice/nginx.service                                                                                                                                                                  ├─268347 "nginx: master process /usr/sbin/nginx -g daemon on; master_process on;"                                                                                                            ├─268348 "nginx: worker process"                                                                                                                                                             └─268349 "nginx: worker process"                                                                                                                                                                                                                                                                                                                                             Dec 08 06:52:06 iZbp128c7gtbt4q4v14htmZ systemd[1]: Starting nginx.service - A high performance web server and a reverse proxy server...                                                     Dec 08 06:52:06 iZbp128c7gtbt4q4v14htmZ systemd[1]: Started nginx.service - A high performance web server and a reverse proxy server. 
+```
 
 ## 我的总结
 %% 学之前先在每个读前问题下写一句「我的猜测」。学完合上讲义，自己写 5 行左右。写完按 Ctrl+Shift+S →「总结写好了」。 %%
