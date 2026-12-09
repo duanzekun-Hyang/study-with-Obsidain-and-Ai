@@ -508,9 +508,9 @@ sudo -k                              # 清掉密码缓存
    group=primary:ops supplementary:adm
    allow=/usr/bin/id
    allow=/usr/bin/systemctl status nginx
-   why=在这里写：为什么只给这两条、为什么不让它进 sudo 组
-   risk=在这里写：这两条如果被滥用，最坏能做到什么；NOPASSWD 放大了什么
-   rollback=在这里写：怎么撤销授权、怎么删账号和组、先删哪个
+   why=这是一个运维的账号，我们只需要给他相应需要的权限即可。如果给sudo权限，会导致他的权限过大，可能产生安全性问题。
+   risk=如果这两条被滥用的话，最坏的情况也不会产生什么后果，因为它只是读取相应的信息，并不会做任何改变；NOPASSWD它放大了不需要使用密码的话，也可以进行用户切换。所以当用户离职的时候，我们除了禁止使用密码登录之外,也要注意其他能够使用他账户的方式
+   rollback=删除sudoers.d的相应内容，删除其家目录，先删除组，再删除用户
    EOF
    ```
 
