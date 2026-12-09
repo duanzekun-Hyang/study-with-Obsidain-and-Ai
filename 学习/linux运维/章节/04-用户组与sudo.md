@@ -413,21 +413,21 @@ sudo -k                              # 清掉密码缓存
 
 ### 十、命令速查
 
-| 想做什么 | 命令 | 说明 |
-|---|---|---|
-| 看账号 | `id 用户` | uid、主组、全部组 |
-| 只看组名 | `id -nG 用户` | 排查组权限第一步 |
-| 查账号/组 | `getent passwd 用户`、`getent group 组` | 走 NSS，比 cat 文件全 |
-| 建组 | `sudo groupadd ops` | 组已存在会报错 |
-| 建账号 | `sudo useradd --create-home --shell /bin/bash --gid ops 用户` | 建完是锁定密码状态 |
-| 追加组 | `sudo usermod -aG adm 用户` | **`-a` 不能省** |
-| 看密码状态 | `sudo passwd -S 用户` | `P` 有密码 / `L` 锁定 / `NP` 空 |
-| 锁定账号 | `sudo usermod -L -e 1 用户` | 锁定并设过期日 |
-| 校验 sudoers | `sudo visudo -c -f /etc/sudoers.d/文件` | 必须带 `-f` 指定片段 |
-| 看自己的 sudo 权限 | `sudo -l` | 按 `listpw` 可能要输密码 |
-| 看别人的 sudo 权限 | `sudo -l -U 用户` | 需要 root |
-| 以某人身份跑 | `sudo -u 用户 命令` | 不切换 shell |
-| 清密码缓存 | `sudo -k` | 下次重新验证 |
+| 想做什么         | 命令                                                          | 说明                        |
+| ------------ | ----------------------------------------------------------- | ------------------------- |
+| 看账号          | `id 用户`                                                     | uid、主组、全部组                |
+| 只看组名         | `id -nG 用户`                                                 | 排查组权限第一步                  |
+| 查账号/组        | `getent passwd 用户`、`getent group 组`                         | 走 NSS，比 cat 文件全           |
+| 建组           | `sudo groupadd ops`                                         | 组已存在会报错                   |
+| 建账号          | `sudo useradd --create-home --shell /bin/bash --gid ops 用户` | 建完是锁定密码状态                 |
+| 追加组          | `sudo usermod -aG adm 用户`                                   | **`-a` 不能省**              |
+| 看密码状态        | `sudo passwd -S 用户`                                         | `P` 有密码 / `L` 锁定 / `NP` 空 |
+| 锁定账号         | `sudo usermod -L -e 1 用户`                                   | 锁定并设过期日                   |
+| 校验 sudoers   | `sudo visudo -c -f /etc/sudoers.d/文件`                       | 必须带 `-f` 指定片段             |
+| 看自己的 sudo 权限 | `sudo -l`                                                   | 按 `listpw` 可能要输密码         |
+| 看别人的 sudo 权限 | `sudo -l -U 用户`                                             | 需要 root                   |
+| 以某人身份跑       | `sudo -u 用户 命令`                                             | 不切换 shell                 |
+| 清密码缓存        | `sudo -k`                                                   | 下次重新验证                    |
 
 ### 参考资料
 - Ubuntu Server 文档 · 用户管理（含 sudo-rs 说明、家目录默认 0750）：https://ubuntu.com/server/docs/how-to/security/user-management/
