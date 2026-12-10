@@ -47,3 +47,7 @@ umask 077 会把已存在的 a.txt 变成 600 吗？::不会，umask 只在创�
 `/etc/shadow` 权限过宽（644 或 777）有什么后果？::644 让任何本地用户读到哈希离线爆破，777 还可写、能替换内容注入哈希提权。 <!--SR:!2026-12-20,11,270-->
 给目录设置粘滞位（1777）的完整命令是什么？::`chmod 1777 目录`；数字模式不能省，只写路径会报 missing operand。 <!--SR:!2026-12-13,4,270-->
 文件属主被 root 拿走，普通用户怎样把它改回自己？::`sudo chown 用户名:组名 文件`；改属主要 root 权限，直接 chown 会报 Operation not permitted。 <!--SR:!2026-12-10,1,230-->
+查另一个用户的 sudo 授权用哪条命令？::`sudo -l -U 用户名`（需要 root）；`sudo -l` 只列调用者自己的规则。 <!--SR:!2026-12-11,1,230-->
+能不能把 `sudo /usr/bin/systemctl status nginx` 这一整条抄进 sudoers 片段？::不能，那是执行命令；规则要写「用户 主机=(Runas) 标签: 绝对路径命令」，不能带 `sudo` 前缀。
+sudoers 里授权 `systemctl status nginx --no-pager` 时规则怎么写？::`opsdeploy ALL=(root) NOPASSWD: /usr/bin/systemctl status nginx --no-pager`，参数顺序与实际执行一致。
+`visudo -c -f` 后面为什么必须带文件？::不带文件会报缺参数；sudo-rs 的 `-c` 默认只查 `/etc/sudoers`，要检查草稿或片段必须用 `-f` 指过去。
