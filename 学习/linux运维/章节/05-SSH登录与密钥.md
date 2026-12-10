@@ -33,13 +33,20 @@ status: 读前
 
 ## 讲义
 
+> [!tip] 本课代码块怎么读：命令和输出是两回事
+> - 标着「命令」的块：只放要执行的命令，整段复制到终端。`$`、`PS>` 这类提示符不是命令的一部分；本课的命令块里不再带提示符。
+> - 标着「预期输出」的块：终端打印出来的结果，**不要复制、不要当命令执行**。里面的 `<…>` 是占位符，表示「你这里会看到类似的值」。
+> - 命令块里以 `#` 开头的是注释，解释命令在做什么；它不会被执行，也不会出现在输出里。文件内容块里的 `#` 则是文件本身的内容，要按原样写进去。
+> - 一条命令对应一段输出；多条命令分开写，避免把 A 命令的输出看成 B 命令的结果。
+> - 命令「成功时没有输出」也会写明，不要把「没反应」误当成失败。
+
 ### 一、先看一个完整例子：给第二台设备发一把新钥匙
 
 场景：你已经能从 Windows 的 PowerShell 用 `ssh duanzekun@8.154.20.146` 登录服务器（准备.md 里就是这么配的）。现在换了一台新电脑（或者要给另一台设备开权限），要**再加一把钥匙**，并且不破坏原来那把。
 
 整条流程分三段：**在本机生成钥匙对 → 把公钥送到服务器 → 用新钥匙登录并核对**。
 
-**第 1 段：在本机（Windows PowerShell）生成钥匙对。**
+**第 1 段：在本机（Windows PowerShell）生成钥匙对。** 命令：
 
 ```powershell
 ssh-keygen -t ed25519 -C "practice@2026-12" -f $env:USERPROFILE\.ssh\id_ed25519_practice
@@ -47,13 +54,13 @@ ssh-keygen -t ed25519 -C "practice@2026-12" -f $env:USERPROFILE\.ssh\id_ed25519_
 
 > [!warning] 这条命令只能在 Windows PowerShell 里跑，别粘到服务器终端
 > 它是 PowerShell 语法：`$env:USERPROFILE` 是 PowerShell 的环境变量写法（`env` = environment，环境变量），由 PowerShell 展开成 `C:\Users\duanzekun`。Linux 的 bash（或 sh）里通常没有 `env` 这个变量，`$env` 会展开成空串，反斜杠又被 shell 当成转义符吃掉，`-f` 实际收到的是相对路径 `:USERPROFILE.sshid_ed25519_practice`——`ssh-keygen` 会在**当前目录**（一般是 `/home/duanzekun`）新建一对名字很怪的钥匙，而不是写进 `~/.ssh/`。
-> 它不会碰 `~/.ssh/authorized_keys`，也不会改 `sshd_config`，所以不影响登录。它的注释同样是 `practice@2026-12`，和 Windows 那把同名，区分要看指纹、不要看注释。但如果生成时直接回车，这把私钥没有口令、又留在服务器家目录里，属于要清理的卫生问题。粘错了先确认再删：
+> 它不会碰 `~/.ssh/authorized_keys`，也不会改 `sshd_config`，所以不影响登录。它的注释同样是 `practice@2026-12`，和 Windows 那把同名，区分要看指纹、不要看注释。但如果生成时直接回车，这把私钥没有口令、又留在服务器家目录里，属于要清理的卫生问题。确认这两个文件确实是误生成的之后，再执行清理命令（删除不可逆，**只在服务器上跑，不要在 Windows 上跑**）：
 > ```bash
 > ls -l ~/:USERPROFILE*
 > rm ~/:USERPROFILE.sshid_ed25519_practice ~/:USERPROFILE.sshid_ed25519_practice.pub
 > ```
 
-预期输出（指纹和随机图案每次不同）：
+这条 `ssh-keygen` 命令的预期输出（不是上面警告框里清理命令的输出；指纹和随机图案每次不同）：
 
 ```
 Generating public/private ed25519 key pair.
@@ -87,25 +94,25 @@ The key's randomart image is:
 - `Your identification`：私钥文件，**只在本机**。
 - `Your public key`：公钥文件，可以给任何人看。
 
-**第 2 段：把公钥送到服务器。** 先在服务器上建目录（后面的证据也放这里）：
+**第 2 段：把公钥送到服务器。** 先在服务器上建目录（后面的证据也放这里）。命令（成功时没有输出）：
 
 ```bash
 ssh duanzekun@8.154.20.146 "mkdir -p ~/practice/05"
 ```
 
-从 Windows 把 `.pub` 文件传过去：
+从 Windows 把 `.pub` 文件传过去。命令：
 
 ```powershell
 scp $env:USERPROFILE\.ssh\id_ed25519_practice.pub duanzekun@8.154.20.146:~/practice/05/
 ```
 
-预期：
+预期输出（一行进度条；传输速度和时间会不同）：
 
 ```
 id_ed25519_practice.pub                    100%   99     1.5KB/s   00:00
 ```
 
-在服务器上把公钥追加进 `authorized_keys`（authorized keys，被授权的公钥），并收紧权限：
+在服务器上把公钥追加进 `authorized_keys`（authorized keys，被授权的公钥），并收紧权限。命令（成功时没有输出）：
 
 ```bash
 cat ~/practice/05/id_ed25519_practice.pub >> ~/.ssh/authorized_keys
@@ -113,34 +120,49 @@ chmod 700 ~/.ssh
 chmod 600 ~/.ssh/authorized_keys
 ```
 
-看结果：
+先看 `authorized_keys` 里现在有几把钥匙。命令（在服务器上执行）：
 
 ```bash
-$ ssh-keygen -lf ~/.ssh/authorized_keys
+ssh-keygen -lf ~/.ssh/authorized_keys
+```
+
+预期输出（每行一把钥匙，指纹值以你的机器为准）：
+
+```
 256 SHA256:AJXZVR8kQ022IXusm6eGBWa6dUHfXHsJaw88I0qT8WQ Hyang8696@gmail.com (ED25519)
 256 SHA256:<新钥匙的指纹> practice@2026-12 (ED25519)
-$ stat -c '%a %U:%G' ~/.ssh ~/.ssh/authorized_keys
+```
+
+再看权限。命令：
+
+```bash
+stat -c '%a %U:%G' ~/.ssh ~/.ssh/authorized_keys
+```
+
+预期输出（第一行对应 `~/.ssh`，第二行对应 `authorized_keys`）：
+
+```
 700 duanzekun:root
 600 duanzekun:root
 ```
 
 两行指纹 = 两把钥匙：旧那把（注释 `Hyang8696@gmail.com`）和新那把（注释 `practice@2026-12`）。`~/.ssh` 的属组显示 `root` 不是问题——**组没有写权限**就行，关键看属主和写权限位（后面第四节解释 sshd 到底检查什么）。
 
-顺带查一下有没有把同一把钥匙追加了两遍：
+顺带查一下有没有把同一把钥匙追加了两遍。命令：
 
 ```bash
 sort ~/.ssh/authorized_keys | uniq -d
 ```
 
-没有输出就是没有重复。
+预期输出：什么都没有。只有存在重复行时，它才会打印那一行。
 
-**第 3 段：只拿新钥匙登录，确认它自己就能用。**
+**第 3 段：只拿新钥匙登录，确认它自己就能用。** 命令：
 
 ```powershell
 ssh -i $env:USERPROFILE\.ssh\id_ed25519_practice -o IdentitiesOnly=yes duanzekun@8.154.20.146 whoami
 ```
 
-预期只输出一行：
+预期输出（只有一行，不提示密码）：
 
 ```
 duanzekun
@@ -240,8 +262,15 @@ sequenceDiagram
 
 **指纹（fingerprint）是什么。** 公钥太长，人和人核对时容易看错，所以 OpenSSH 把公钥数据做一次 SHA256，再 base64 编码，得到 `SHA256:xxxxxxxx` 这一串——这就是指纹。两把公钥只要有一个字节不同，指纹就完全不同。核对「本机的公钥」和「服务器上那把」是不是同一把，比对比指纹，不要肉眼比对两百个字符的 base64。
 
+命令（用 `-l` 看指纹）：
+
 ```bash
-$ ssh-keygen -lf ~/.ssh/authorized_keys
+ssh-keygen -lf ~/.ssh/authorized_keys
+```
+
+预期输出（每行一把钥匙，格式是「位数 指纹 注释 (类型)」）：
+
+```
 256 SHA256:<指纹> <注释> (ED25519)
 ```
 
@@ -285,13 +314,13 @@ Authentication refused: bad ownership or modes for directory /home/duanzekun/.ss
 
 ### 五、客户端侧：`~/.ssh/config`、`ssh -G` 和 `known_hosts`
 
-**一个完整的例子。** 每次敲 `ssh -i C:\Users\duanzekun\.ssh\id_ed25519_practice duanzekun@8.154.20.146` 太长。在 Windows 上建 `C:\Users\duanzekun\.ssh\config`：
+**一个完整的例子。** 每次敲 `ssh -i C:\Users\duanzekun\.ssh\id_ed25519_practice duanzekun@8.154.20.146` 太长。在 Windows 上建 `C:\Users\duanzekun\.ssh\config`。命令：
 
 ```powershell
 notepad $env:USERPROFILE\.ssh\config
 ```
 
-内容：
+文件内容（这是要写进 `config` 的文字，**不是命令，不要粘进终端**）：
 
 ```
 Host ops
@@ -301,13 +330,13 @@ Host ops
     IdentitiesOnly yes
 ```
 
-保存后，先确认文件真的存下来了：
+保存后，先确认文件真的存下来了。命令：
 
 ```powershell
 Test-Path $env:USERPROFILE\.ssh\config
 ```
 
-输出 `True` 才算建好。`False` 说明没保存成功，或者记事本把文件名存成了 `config.txt`。
+预期输出：`True`。`False` 说明没保存成功，或者记事本把文件名存成了 `config.txt`。
 
 再跑验证命令——**只复制下面这一行**：
 
@@ -324,13 +353,13 @@ identitiesonly yes
 identityfile ~/.ssh/id_ed25519_practice
 ```
 
-再试登录：
+再试登录。命令：
 
 ```powershell
 ssh ops whoami
 ```
 
-预期：
+预期输出：
 
 ```
 duanzekun
@@ -375,7 +404,7 @@ Are you sure you want to continue connecting (yes/no/[fingerprint])?
 
 它在确认**服务器的主机密钥**（host key）。你输入 `yes` 后，这把主机密钥被记进 `~/.ssh/known_hosts`；以后每次连接都拿服务器的密钥和记录比对。这叫 TOFU（Trust On First Use，首次使用即信任）。
 
-如果同一个 IP 的主机密钥变了，ssh 会拒绝连接并警告 `REMOTE HOST IDENTIFICATION HAS CHANGED!`。常见原因：服务器重装/重建、换了 IP、云厂商换了底层宿主机；也可能是中间人攻击。正确做法是先**通过另一条可信渠道**核对新指纹（比如阿里云控制台的 Workbench 里跑 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`），确认无误后再删旧记录：
+如果同一个 IP 的主机密钥变了，ssh 会拒绝连接并警告 `REMOTE HOST IDENTIFICATION HAS CHANGED!`。常见原因：服务器重装/重建、换了 IP、云厂商换了底层宿主机；也可能是中间人攻击。正确做法是先**通过另一条可信渠道**核对新指纹（比如阿里云控制台的 Workbench 里跑 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`），确认无误后再删旧记录。命令（`#` 后是注释）：
 
 ```bash
 ssh-keygen -R 8.154.20.146        # 删掉这个主机的旧记录
@@ -387,10 +416,17 @@ ssh-keygen -F 8.154.20.146        # 查现有记录（有则打印）
 
 ### 六、服务端：`sshd_config` 的关键项，以及「什么时候生效」
 
-**先看你这台机器的现状。** 下面是本次实际读到的值（`/etc/ssh/sshd_config`，行号以你的机器为准）：
+**先看你这台机器的现状。** 下面是本次实际读到的值（`/etc/ssh/sshd_config`，行号以你的机器为准）。
+
+命令：
 
 ```bash
-$ grep -nE '^[[:space:]]*(Include|KbdInteractive|PermitRootLogin|PasswordAuthentication|PubkeyAuthentication|AuthorizedKeysCommand|UsePAM)' /etc/ssh/sshd_config
+grep -nE '^[[:space:]]*(Include|KbdInteractive|PermitRootLogin|PasswordAuthentication|PubkeyAuthentication|AuthorizedKeysCommand|UsePAM)' /etc/ssh/sshd_config
+```
+
+预期输出（只列出匹配到的行，行号在前、内容在后）：
+
+```
 24:Include /etc/ssh/sshd_config.d/*.conf
 84:KbdInteractiveAuthentication no
 105:UsePAM yes
@@ -420,16 +456,28 @@ $ grep -nE '^[[:space:]]*(Include|KbdInteractive|PermitRootLogin|PasswordAuthent
 - 改认证类配置（`PasswordAuthentication`、`PermitRootLogin`）→ `sudo systemctl restart ssh.service` 后新连接才按新规则。
 - 已经建立的连接不受影响（这也是「留一个旧会话」能救命的原因）。
 
+先查语法。命令：
+
 ```bash
-sudo sshd -t                      # 只查语法，不输出 = 通过
+sudo sshd -t
+```
+
+预期输出：什么都没有，退出码 0。有输出（例如 `Missing argument`）就是语法错误，先别重启。
+
+再查最终生效值。命令：
+
+```bash
 sudo sshd -T | grep -Ei '^(port|permitrootlogin|passwordauthentication|pubkeyauthentication) '
+```
+
+预期输出（四行，顺序以你的机器为准）：
+
+```
 port 22
 permitrootlogin yes
 passwordauthentication yes
 pubkeyauthentication yes
 ```
-
-（`sshd -T` 的输出顺序以你的机器为准，grep 过滤后可能不是这个次序。）
 
 注意：`sshd -t` / `sshd -T` **需要 root**，因为要读主机私钥。普通用户执行会得到：
 
@@ -449,15 +497,22 @@ sshd: no hostkeys available -- exiting.
 > 5. **先不关旧窗口**，新开一个终端试登录；
 > 6. 成功后再关旧窗口。失败就从旧窗口回滚。
 
-**Ubuntu 26.04 的另一个变化：`ssh.socket`。** 你的机器上 `ssh.socket` 和 `ssh.service` 都是 `enabled` 且 `active`，监听端口由 socket 单元持有：
+**Ubuntu 26.04 的另一个变化：`ssh.socket`。** 你的机器上 `ssh.socket` 和 `ssh.service` 都是 `enabled` 且 `active`，监听端口由 socket 单元持有。
+
+命令：
 
 ```bash
-$ systemctl show ssh.socket -p Listen
+systemctl show ssh.socket -p Listen
+```
+
+预期输出（两行，分别对应 IPv4 和 IPv6）：
+
+```
 Listen=0.0.0.0:22 (Stream)
 Listen=[::]:22 (Stream)
 ```
 
-Debian/Ubuntu 的 `sshd-socket-generator` 会解析 `sshd_config`，在端口/监听地址不是默认值时生成 `ssh.socket` 的 drop-in。所以改 `Port` 或 `ListenAddress` 时，光重启 `ssh.service` 不够，要：
+Debian/Ubuntu 的 `sshd-socket-generator` 会解析 `sshd_config`，在端口/监听地址不是默认值时生成 `ssh.socket` 的 drop-in。所以改 `Port` 或 `ListenAddress` 时，光重启 `ssh.service` 不够。命令：
 
 ```bash
 sudo systemctl daemon-reload
@@ -467,7 +522,7 @@ sudo systemctl restart ssh.socket
 > [!note] 版本差异：很多教程没讲 socket 激活
 > 常见教程写「改 `Port` 后 `systemctl restart ssh` 就生效」。在 Ubuntu 26.04 上，端口由 `ssh.socket` 的 `ListenStream` 决定，生成器只在 `daemon-reload` 时重新解析配置。只重启 `ssh.service` 时，端口仍是旧值——照教程做会以为「改了没用」。本机实测：`ssh.socket` 与 `ssh.service` 同时 active，`Listen` 为 `0.0.0.0:22` 与 `[::]:22`。原始说明见本机 `/usr/share/doc/openssh-server/README.Debian.gz` 的「Socket-based activation with systemd」一节。第 06 课不改端口，但你要知道这个边界。
 
-**配置的优先级：第一个值胜出，片段优先。** `sshd_config(5)` 写明「unless noted otherwise, for each keyword, the first obtained value will be used」，而 Ubuntu 把 `Include /etc/ssh/sshd_config.d/*.conf` 放在文件**顶部**，所以片段里的值会先被看到、覆盖主文件。这也是为什么推荐把改动写成片段：
+**配置的优先级：第一个值胜出，片段优先。** `sshd_config(5)` 写明「unless noted otherwise, for each keyword, the first obtained value will be used」，而 Ubuntu 把 `Include /etc/ssh/sshd_config.d/*.conf` 放在文件**顶部**，所以片段里的值会先被看到、覆盖主文件。这也是为什么推荐把改动写成片段。命令：
 
 ```bash
 sudoedit /etc/ssh/sshd_config.d/99-practice.conf
@@ -498,7 +553,7 @@ flowchart TD
   H --> J["配置：sudo sshd -T 看最终生效值"]
 ```
 
-常用命令：
+常用命令（逐条执行；`#` 后是注释，不是输出）：
 
 ```bash
 ssh -vvv ops                       # 客户端视角：协商、递了哪把钥匙、服务器怎么回
@@ -520,6 +575,8 @@ namei -l ~/.ssh/authorized_keys           # 逐级列路径权限
 - ① 为什么存在：没有它，远程管理只能靠 telnet（明文）或跑到机器跟前；云服务器根本没法用。
 - ② 能做什么：登录远程 shell、执行单条命令（`ssh 主机 命令`）、传文件（配合 `scp`/`sftp`）、做端口转发/跳板。边界：它只负责「建立一条经过认证的加密通道」，能不能干活取决于对面的 shell 和权限。
 - ③ 运维里拿它干嘛：日常登录、批量执行命令、把本地端口转到内网服务（P02/P03 排查时会用）、写自动化脚本。
+
+常用形式（都是命令；`#` 后是注释）：
 
 ```bash
 ssh ops                              # 用 ~/.ssh/config 里的别名登录
@@ -612,17 +669,22 @@ ssh -G ops                           # 看最终生效的客户端配置，不�
 
 1. 任务1：生成练习密钥、追加到 `authorized_keys`，核对两边指纹。
 
-   在 Windows PowerShell 里生成（口令可以直接回车留空）：
+   在 Windows PowerShell 里生成（口令可以直接回车留空）。命令：
 
    ```powershell
    ssh-keygen -t ed25519 -C "practice@2026-12" -f $env:USERPROFILE\.ssh\id_ed25519_practice
-   ssh-keygen -lf $env:USERPROFILE\.ssh\id_ed25519_practice.pub
    ```
 
    > [!warning] 先看提示符：是 `PS C:\...>` 还是 `duanzekun@iZbp...:~$`
-   > 上面两条是 PowerShell 命令，只能在 Windows 上跑。粘到服务器 bash 里不会报错，但 `$env` 为空，钥匙会生成到 `:USERPROFILE.sshid_ed25519_practice` 这种相对路径里（讲义第一节有完整解释）。服务器上只需要执行下面的 `mkdir` / `cat` / `chmod`。
+   > 上面这条是 PowerShell 命令，只能在 Windows 上跑。粘到服务器 bash 里不会报错，但 `$env` 为空，钥匙会生成到 `:USERPROFILE.sshid_ed25519_practice` 这种相对路径里（讲义第一节有完整解释）。服务器上只需要执行下面的 `mkdir` / `cat` / `chmod`。
 
-   第二条的预期输出形如：
+   生成过程的预期输出见讲义第一节（`Generating public/private…` 那一大段），不用逐行核对。生成完再查这把新钥匙的指纹。命令：
+
+   ```powershell
+   ssh-keygen -lf $env:USERPROFILE\.ssh\id_ed25519_practice.pub
+   ```
+
+   预期输出（形如）：
 
    ```
    256 SHA256:<新指纹> practice@2026-12 (ED25519)
@@ -631,40 +693,79 @@ ssh -G ops                           # 看最终生效的客户端配置，不�
    > [!note] 已经生成过就不要再跑第一条
    > 先执行 `Test-Path $env:USERPROFILE\.ssh\id_ed25519_practice`；输出 `True` 说明已经生成过，直接做第二条 `ssh-keygen -lf`，不要重跑生成命令——它会提示 `Overwrite (y/n)?`，选 `y` 会换掉私钥、服务器上的旧公钥立刻作废。
 
-   在服务器上建目录：
+   在服务器上建目录。命令（成功时没有输出）：
 
    ```bash
    mkdir -p ~/practice/05
    ```
 
-   回到 PowerShell 传公钥：
+   回到 PowerShell 传公钥。命令：
 
    ```powershell
    scp $env:USERPROFILE\.ssh\id_ed25519_practice.pub duanzekun@8.154.20.146:~/practice/05/
    ```
 
-   在服务器上追加、收紧权限、查指纹：
+   预期输出（一行进度条；速度和时间会不同）：
+
+   ```
+   id_ed25519_practice.pub                    100%   99     1.5KB/s   00:00
+   ```
+
+   在服务器上追加公钥并收紧权限。命令（`cat` 和两条 `chmod` 成功时都没有输出）：
 
    ```bash
    cat ~/practice/05/id_ed25519_practice.pub >> ~/.ssh/authorized_keys
    chmod 700 ~/.ssh
    chmod 600 ~/.ssh/authorized_keys
+   ```
+
+   查钥匙数量。命令：
+
+   ```bash
    ssh-keygen -lf ~/.ssh/authorized_keys
+   ```
+
+   预期输出（两行：旧钥匙 + `practice@2026-12`）：
+
+   ```
+   256 SHA256:<旧钥匙的指纹> Hyang8696@gmail.com (ED25519)
+   256 SHA256:<新钥匙的指纹> practice@2026-12 (ED25519)
+   ```
+
+   查权限。命令：
+
+   ```bash
    stat -c '%a %U:%G' ~/.ssh ~/.ssh/authorized_keys
+   ```
+
+   预期输出（`700` 对应 `~/.ssh`，`600` 对应 `authorized_keys`）：
+
+   ```
+   700 duanzekun:root
+   600 duanzekun:root
+   ```
+
+   查有没有重复追加。命令：
+
+   ```bash
    sort ~/.ssh/authorized_keys | uniq -d
    ```
 
-   预期：`ssh-keygen -lf` 有两行（旧钥匙 + `practice@2026-12`）；`stat` 是 `700` 和 `600`；`sort … | uniq -d` 无输出。
+   预期输出：没有输出。
 
-   然后用**只带新钥匙**的方式登录一次，确认是它自己生效：
+   然后用**只带新钥匙**的方式登录一次，确认是它自己生效。命令：
 
    ```powershell
    ssh -i $env:USERPROFILE\.ssh\id_ed25519_practice -o IdentitiesOnly=yes duanzekun@8.154.20.146 whoami
    ```
 
-   预期输出 `duanzekun`（不提示密码）。
+   预期输出（只有一行，不提示密码）：
 
-   最后把两边的指纹写成证据文件（在 PowerShell 里一次收集完，不用手抄）：
+   ```
+   duanzekun
+   ```
+
+   最后把两边的指纹写成证据文件（在 PowerShell 里一次收集完，不用手抄）。命令（这段脚本执行时不会在屏幕上打印内容，文件生成成功即可；最后一条 `scp` 会显示进度条）：
 
    ```powershell
    $out = "$env:USERPROFILE\key-fingerprint.txt"
@@ -685,16 +786,18 @@ ssh -G ops                           # 看最终生效的客户端配置，不�
    notepad $env:USERPROFILE\.ssh\config
    ```
 
-   保存后先自查，输出必须是 `True`：
+   保存后先自查。命令：
 
    ```powershell
    Test-Path $env:USERPROFILE\.ssh\config
    ```
 
+   预期输出：`True`。
+
    > [!warning] 文件还没建好时先别跑 `ssh -G`
    > `False` 说明没保存成功，或者记事本存成了 `config.txt`。这时 `ssh -G ops` 不会报错，但打印的是内置默认值：`hostname ops`，`identityfile` 是一串 `id_rsa` / `id_ecdsa`…，看起来像「配置没生效」。
 
-   写进去（注意缩进用 4 个空格，不要用全角空格）：
+   写进去的内容（这是文件内容，不是命令；注意缩进用 4 个空格，不要用全角空格）：
 
    ```
    Host ops
@@ -704,27 +807,35 @@ ssh -G ops                           # 看最终生效的客户端配置，不�
        IdentitiesOnly yes
    ```
 
-   验证（**只复制命令那两行，不要连下面的预期输出一起复制**）：
+   先验证配置。命令：
 
    ```powershell
    ssh -G ops | Select-String '^(hostname|user|identityfile|identitiesonly) '
-   ssh ops whoami
    ```
 
-   预期（这是打印结果，不是命令）：
+   预期输出（四行；顺序以你的机器为准）：
 
    ```
    user duanzekun
    hostname 8.154.20.146
    identitiesonly yes
    identityfile ~/.ssh/id_ed25519_practice
+   ```
+
+   再试登录。命令：
+
+   ```powershell
+   ssh ops whoami
+   ```
+
+   预期输出（只有一行）：
+
+   ```
    duanzekun
    ```
 
-   （`ssh -G` 的行顺序以你的输出为准，四项内容和 `whoami` 结果都在就行。）
-
    > [!warning] 提示符变成 `>>`，或报「找不到接受实际参数」
-   > 说明预期输出被一起粘进了同一条命令（行尾的反引号是 PowerShell 的续行符，会把下一行接进来）。按 `Ctrl+C` 取消，回到普通提示符，只粘命令那两行。完整解释见讲义第五节的警告框。
+   > 说明预期输出被一起粘进了同一条命令（行尾的反引号是 PowerShell 的续行符，会把下一行接进来）。按 `Ctrl+C` 取消，回到普通提示符，只粘「命令」块里的内容。完整解释见讲义第五节的警告框。
 
    保存证据（在 PowerShell 里）：
 
@@ -740,7 +851,7 @@ ssh -G ops                           # 看最终生效的客户端配置，不�
 
 3. 任务3：记录 SSHD 基线（当前值与风险），为第 06 课留「改前」证据。
 
-   先读现状：
+   先读现状。命令（四条，按顺序执行）：
 
    ```bash
    grep -nE '^[[:space:]]*(Port|ListenAddress|PermitRootLogin|PasswordAuthentication|PubkeyAuthentication|KbdInteractiveAuthentication|AuthorizedKeysCommand)' /etc/ssh/sshd_config
@@ -749,9 +860,14 @@ ssh -G ops                           # 看最终生效的客户端配置，不�
    ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
    ```
 
-   预期（行号以你的机器为准）：`PermitRootLogin yes`、`PasswordAuthentication yes`、`KbdInteractiveAuthentication no`、`AuthorizedKeysCommand … ecs_config_instance_connect`；`ss` 显示 `0.0.0.0:22` 和 `[::]:22`。
+   预期输出（按上面四条命令的顺序逐条对照，行号和具体内容以你的机器为准）：
 
-   然后写记录。**值后面不要跟文字**，说明单独写成 `#` 开头的行：
+   1. `grep`：四行左右，能看到 `PermitRootLogin yes`、`PasswordAuthentication yes`、`KbdInteractiveAuthentication no`、`AuthorizedKeysCommand … ecs_config_instance_connect`。
+   2. `ls`：目录为空时只有一行 `total 0`；有片段文件时会列出文件名。
+   3. `ss`：两行，分别包含 `0.0.0.0:22` 和 `[::]:22`。
+   4. `ssh-keygen -lf`：一行，形如 `256 SHA256:<主机密钥指纹> root@<主机名> (ED25519)`。
+
+   然后写记录。**值后面不要跟文字**，说明单独写成 `#` 开头的行。下面这一整段是**一条创建文件的命令**：从 `cat >` 开始、到 `EOF` 结束；中间 `Port=`、`PermitRootLogin=` 这些是**写进文件的内容**，不是要在终端里逐条执行的命令：
 
    ```bash
    cat > ~/practice/05/sshd-baseline.txt <<'EOF'
@@ -774,22 +890,28 @@ ssh -G ops                           # 看最终生效的客户端配置，不�
 
 4. 任务4：把 SSH 基线检查脚本部署到项目固定目录并运行。
 
-   在 Obsidian 里打开 [[学习/linux运维/项目/scripts/ssh-audit.sh]]，点进正文 `Ctrl+A` 全选、`Ctrl+C` 复制。回到服务器：
+   在 Obsidian 里打开 [[学习/linux运维/项目/scripts/ssh-audit.sh]]，点进正文 `Ctrl+A` 全选、`Ctrl+C` 复制。回到服务器。命令（`mkdir` 成功时没有输出；`cat >` 会等你粘贴，直到按 `Ctrl+D`）：
 
    ```bash
    mkdir -p ~/practice/project/scripts
    cat > ~/practice/project/scripts/ssh-audit.sh
    ```
 
-   粘贴后**单独按一次 `Ctrl+D`** 结束输入。先确认真的粘进去了：
+   粘贴后**单独按一次 `Ctrl+D`** 结束输入。先确认真的粘进去了。命令：
 
    ```bash
-   wc -l ~/practice/project/scripts/ssh-audit.sh        # 应在 150 行左右；少于 100 行多半是粘贴被截断
-   head -n 1 ~/practice/project/scripts/ssh-audit.sh     # 应显示 #!/usr/bin/env bash
-   tail -n 1 ~/practice/project/scripts/ssh-audit.sh     # 应显示 fi
+   wc -l ~/practice/project/scripts/ssh-audit.sh
+   head -n 1 ~/practice/project/scripts/ssh-audit.sh
+   tail -n 1 ~/practice/project/scripts/ssh-audit.sh
    ```
 
-   三项都对再运行：
+   预期输出（三行，按顺序对应上面三条命令）：
+
+   - 第一行：一个数字，应在 150 左右；少于 100 多半是粘贴被截断；
+   - 第二行：`#!/usr/bin/env bash`；
+   - 第三行：`fi`。
+
+   三项都对再运行。命令（前两条成功时都没有输出，第三条才会打印检查结果）：
 
    ```bash
    chmod 755 ~/practice/project/scripts/ssh-audit.sh
@@ -797,7 +919,7 @@ ssh -G ops                           # 看最终生效的客户端配置，不�
    bash ~/practice/project/scripts/ssh-audit.sh | tee ~/practice/05/ssh-audit.out
    ```
 
-   预期能看到类似这样的输出（指纹、行号、告警项以你的机器为准）：
+   预期输出（第三条命令的打印结果，指纹、行号、告警项以你的机器为准）：
 
    ```
    == SSH 登录面基线检查：2026-12-10 11:00:00 ==
