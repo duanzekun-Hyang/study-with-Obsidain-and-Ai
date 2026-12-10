@@ -1,0 +1,5 @@
+[
+ "## 第 3 题\n> [!question] 题型：应用\n> 项目 M1 里要给值班账号 `opsdeploy` 看日志：你已经执行了 `sudo usermod -aG adm opsdeploy`，但在这个账号**加组之前**就登录的 shell 里，`id -nG` 仍然没有 `adm`，读 `/var/log` 下属组为 `adm` 的日志还是 Permission denied。\n> 1. `usermod -aG adm` 改的是磁盘上的哪个文件？\n> 2. 为什么已经登录的这个 shell 里 `id -nG` 还是看不到 `adm`？\n> 3. 不退出登录，立刻用新会话确认它现在有哪些组的命令？\n\n**我的回答：**",
+ "## 第 4 题\n> [!question] 题型：命令\n> 项目 M1：给 `opsdeploy` 开一条「只能免密查看 Nginx 状态」的 sudo 授权。你按讲义的做法先在家目录写草稿、校验，再装进 `/etc/sudoers.d/`。\n> 1. 草稿文件 `~/practice/04/sudoers-opsdeploy` 里那条授权规则应该怎么写？\n> 2. 装进系统前，校验这份草稿语法是否正确的命令？\n> 3. 装进 `/etc/sudoers.d/` 时，文件名应该叫什么？\n> 4. 为什么 `opsdeploy.conf` 不行？\n\n**我的回答：**",
+ "## 第 5 题\n> [!question] 题型：排障场景\n> `opsdeploy` 来找你：`sudo /usr/bin/systemctl status nginx` 能看，但 `sudo /usr/bin/systemctl status nginx --no-pager` 报「not allowed」，而它需要 `--no-pager` 才能把完整输出贴进工单。请按顺序说明你会怎么查、怎么修。\n> 1. 先看 `opsdeploy` 的 sudo 授权，用哪条命令？\n> 2. 规则里写的是 `... status nginx`，为什么多一个 `--no-pager` 就被拒？这是不是 sudo 的 bug？\n> 3. 要让它能带 `--no-pager` 运行，sudoers 那一行应该怎么写？\n> 4. 改完规则、装进系统前，还要先做什么检查？\n\n**我的回答：**"
+]
