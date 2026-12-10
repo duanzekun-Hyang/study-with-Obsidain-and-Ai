@@ -6,6 +6,7 @@
  *   deepseek = Claude Code 程序 + DeepSeek 的 Anthropic 兼容接口（按量付费 API Key）
  *              （接口地址/模型可改，所以 Kimi、智谱等提供 Anthropic 兼容接口的服务也能用）
  *   dsh      = DeepSeek Harness 命令行（dsh headless，单次任务；读 DEEPSEEK_API_KEY）
+ *   agy      = Antigravity CLI（agy，支持 Gemini 4 Neon 等模型，免 API Key 直接用已登录账号）
  * 所有后端都读同一套项目说明书 CLAUDE.md / 进度.md，笔记格式完全一样，可以随时来回切换。
  */
 const { spawn } = require('child_process');
@@ -19,6 +20,7 @@ const BACKENDS = {
   codex: { label: 'Codex', terminal: 'Codex' },
   deepseek: { label: 'DeepSeek', terminal: 'Claude Code（DeepSeek）' },
   dsh: { label: 'DSH', terminal: 'DeepSeek Harness' },
+  agy: { label: 'Gemini (AGY)', terminal: 'Antigravity CLI' },
 };
 // 设置项：中文键 → 内部名、默认值
 const AI_KEYS = {
@@ -32,9 +34,12 @@ const AI_KEYS = {
   deepseek模型: ['apiModel', 'deepseek-flash'],
   deepseek快速模型: ['apiFastModel', 'deepseek-flash'],
   dsh路径: ['dshPath', 'dsh'],
+  agy路径: ['agyPath', 'agy'],
+  agy模型: ['agyModel', 'gemini-4-neon-medium'],
+  agy快速模型: ['agyFastModel', 'gemini-4-neon-low'],
 };
 const AI_HELP = [
-  '- **AI后端**：claude / codex / deepseek / dsh 四选一，改完立即生效（不用重启 Obsidian）',
+  '- **AI后端**：claude / codex / deepseek / dsh / agy 五选一，改完立即生效（不用重启 Obsidian）',
   '- **claude路径**：claude 程序的位置（PowerShell 里运行 `where.exe claude` 可查）。可以写 `%USERPROFILE%` 这样的环境变量；找不到时会自动在常见位置找。deepseek 后端也用它',
   '- **codex路径**：codex 程序的位置，一般保持 codex 即可（`where.exe codex` 可查）',
   '- **codex模型 / codex快速模型**：留空 = Codex 默认模型；快速模型用于划线提问等轻任务',
@@ -42,6 +47,8 @@ const AI_HELP = [
   '- **deepseek密钥变量**：存 API Key 的 Windows 环境变量名（Key 本身不要写在这里，这个文件会被同步）',
   '- **deepseek模型 / deepseek快速模型**：想更强可把 deepseek模型 改成 deepseek-v4-pro（更贵）',
   '- **dsh路径**：DeepSeek Harness 命令行（`dsh.cmd`）的位置；留 `dsh` 表示在 PATH 里找（`where.exe dsh` 可查）。dsh 后端用一次性的 `dsh headless`，需要 DEEPSEEK_API_KEY 环境变量（和 deepseek 后端共用同一个变量）',
+  '- **agy路径**：Antigravity CLI（`agy.exe`）的位置；留 `agy` 表示在 PATH 里找（`where.exe agy` 可查），找不到会自动试常见安装位置',
+  '- **agy模型 / agy快速模型**：默认 `gemini-4-neon-medium` / `gemini-4-neon-low`（运行 `agy models` 查看可用模型）；快速模型用于划线提问等轻任务',
 ].join('\n');
 
 function readAISettings(fm) {
@@ -101,6 +108,11 @@ function resolveProgram(s) {
     if (p) { s.dshPath = p; return null; }
     return `找不到 DeepSeek Harness 命令行（学习设置里的 dsh路径：${s.dshPath}）。在 PowerShell 运行 where.exe dsh，把结果填进去`;
   }
+  if (s.backend === 'agy') {
+    const p = findAgy(s);
+    if (p) { s.agyPath = p; return null; }
+    return `找不到 Antigravity CLI（学习设置里的 agy路径：${s.agyPath}）。在 PowerShell 运行 where.exe agy，把结果填进去`;
+  }
   const p = findClaude(s);
   if (p) { s.claudePath = p; return null; }
   return `找不到 Claude Code 程序（学习设置里的 claude路径：${s.claudePath}）。在 PowerShell 运行 where.exe claude，把结果填进去`;
@@ -118,6 +130,33 @@ function findDsh(s) {
     const out = require('child_process').execFileSync(WIN ? 'where.exe' : 'which', ['dsh'], { encoding: 'utf8', timeout: 3000, windowsHide: true });
     return out.split(/\r?\n/).map((x) => x.trim()).find((x) => x && fs.existsSync(x)) || null;
   } catch (_) { return null; }
+}
+
+// Antigravity CLI（agy.exe）的位置：设置项优先，其次常见安装位置和 PATH
+function findAgy(s) {
+  const tried = [expandEnv(s.agyPath)];
+  if (WIN && process.env.LOCALAPPDATA) tried.push(path.join(process.env.LOCALAPPDATA, 'agy', 'bin', 'agy.exe'));
+  for (const p of tried) { try { if (p && fs.existsSync(p) && fs.statSync(p).isFile()) return p; } catch (_) {} }
+  try {
+    const out = require('child_process').execFileSync(WIN ? 'where.exe' : 'which', ['agy'], { encoding: 'utf8', timeout: 3000, windowsHide: true });
+    return out.split(/\r?\n/).map((x) => x.trim()).find((x) => x && fs.existsSync(x)) || null;
+  } catch (_) { return null; }
+}
+
+function parseAgyStream(raw) {
+  let result = null;
+  let delta = '';
+  for (const line of String(raw || '').split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t || t[0] !== '{') continue;
+    let obj;
+    try { obj = JSON.parse(t); } catch (_) { continue; }
+    if (obj.event === 'result' && obj.result) result = obj.result;
+    else if (obj.event === 'step_update' && obj.step_update && obj.step_update.step_type === 'agent_response' && obj.step_update.text_delta) {
+      delta += obj.step_update.text_delta;
+    }
+  }
+  return { result, delta };
 }
 
 // ---------- 输出清理：去掉 Claude Code「讲解型输出风格」的 Insight 块（v3.6） ----------
@@ -213,6 +252,15 @@ function quietSettingsFile() {
 }
 /** 生成一次后台调用的命令行。model 用 Claude 的叫法（haiku = 快速；空 = 默认），这里翻译成各后端自己的模型。 */
 function buildCall(s, { edit = true, model = '' } = {}) {
+  if (s.backend === 'agy') {
+    // agy 后台非交互模式：用 stream-json 走 stdin/stdout（绕开 Windows 命令行长度限制和引号转义）。
+    // edit=true 时放行文件编辑与命令；edit=false 时保持只读审批模式（允许读文件，不静默写盘）。
+    const m = FAST.test(model) ? (s.agyFastModel || s.agyModel) : CLAUDE_ALIAS.test(model) || !model ? s.agyModel : model;
+    const args = ['--input-format', 'stream-json', '--output-format', 'stream-json', '--disable-slash-commands'];
+    if (m) args.push('--model', m);
+    if (edit) args.push('--dangerously-skip-permissions');
+    return { cmd: s.agyPath || 'agy', args, env: {} };
+  }
   if (s.backend === 'dsh') {
     // dsh headless：任务从标准输入进去（参数 - 表示读 stdin），最终回答从标准输出出来。
     // 必须带 --approval-policy never，否则无人值守时会停在「要不要允许」等确认。
@@ -264,11 +312,28 @@ function run(s, prompt, cwd, opts = {}) {
     child.stderr.on('data', (d) => { err += d; if (err.length > 200000) err = err.slice(-100000); });
     child.on('error', (e) => {
       if (done) return; done = true; clearTimeout(timer);
-      const which = s.backend === 'codex' ? 'codex路径' : s.backend === 'dsh' ? 'dsh路径' : 'claude路径';
+      const which = s.backend === 'codex' ? 'codex路径' : s.backend === 'dsh' ? 'dsh路径' : s.backend === 'agy' ? 'agy路径' : 'claude路径';
       reject(new Error(e.code === 'ENOENT' ? `找不到程序 ${call.cmd}，请检查「学习设置.md」里的 ${which}` : e.message));
     });
     child.on('close', (code) => {
       if (done) return; done = true; clearTimeout(timer);
+      if (s.backend === 'agy') {
+        const { result, delta } = parseAgyStream(out);
+        if (result && result.status === 'ERROR') {
+          const msg = String(result.error || err.trim() || `${label(s)} 执行失败`);
+          return reject(quotaError(s, msg) || new Error(msg));
+        }
+        const text = ((result && result.response) || delta || '').trim();
+        if (code !== 0 && !text) {
+          const tail = err.trim().split('\n').slice(-15).join('\n');
+          return reject(quotaError(s, tail) || new Error(tail || `${label(s)} 退出码 ${code}`));
+        }
+        const q = code !== 0 ? quotaError(s, text) : text.length < 400 ? quotaError(s, text, true) : null;
+        if (q) return reject(q);
+        if (code !== 0 && text.length < 400) return reject(new Error(text));
+        if (!text) return reject(new Error(`${label(s)} 没有返回内容`));
+        return resolve(cleanOutput(text));
+      }
       const text = out.trim();
       if (code !== 0 && !text) {
         const tail = err.trim().split('\n').slice(-15).join('\n');
@@ -288,7 +353,7 @@ function run(s, prompt, cwd, opts = {}) {
       resolve(cleanOutput(text));
     });
     child.stdin.on('error', () => {});
-    child.stdin.end(prompt, 'utf8');
+    child.stdin.end(s.backend === 'agy' ? JSON.stringify({ event: 'user', message: { content: prompt } }) + '\n' : prompt, 'utf8');
   });
 
   if (s.backend !== 'dsh') return once();
@@ -317,6 +382,14 @@ function terminalLauncher(s) {
     const f = path.join(os.tmpdir(), 'study-ai-dsh.cmd');
     fs.writeFileSync(f, lines.join('\r\n') + '\r\n', 'utf8');
     return f;
+  }
+  if (s.backend === 'agy') {
+    const exe = findAgy(s) || s.agyPath || 'agy';
+    const launch = needShell(exe) ? `call "${exe}"` : `"${exe}"`;
+    lines.push(s.agyModel ? `${launch} --model ${s.agyModel}` : launch);
+    const file = path.join(os.tmpdir(), 'study-ai-agy.cmd');
+    fs.writeFileSync(file, lines.join('\r\n') + '\r\n', 'utf8');
+    return file;
   }
   let cmd;
   if (s.backend === 'codex') cmd = `"${s.codexPath || 'codex'}"`;
