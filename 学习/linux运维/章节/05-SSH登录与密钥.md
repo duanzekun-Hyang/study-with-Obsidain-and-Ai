@@ -364,7 +364,7 @@ pubkeyauthentication yes
    命令骨架（把 `____` 补成实际选项）：
 
    ```powershell
-   ssh-keygen ____ $env:USERPROFILE\.ssh\id_ed25519_practice.pub
+   ssh-keygen -lf $env:USERPROFILE\.ssh\id_ed25519_practice.pub
    ```
 
    预期输出（这是打印结果，不要复制执行）：
@@ -405,7 +405,7 @@ pubkeyauthentication yes
      命令骨架：
 
      ```bash
-     ssh-keygen ____ ~/.ssh/authorized_keys
+     ssh-keygen -lf ~/.ssh/authorized_keys
      ```
 
      预期输出分两种情况。只有旧钥匙时是一行：
