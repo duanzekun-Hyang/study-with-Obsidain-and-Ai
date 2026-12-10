@@ -381,7 +381,7 @@ duanzekun
 
 - 人记不住 IP、端口、每台机器用哪把钥匙；配置写一次，命令短、出错少。
 - `~` 在 OpenSSH 的配置里表示用户家目录，Windows 上会展开成 `C:\Users\duanzekun`，所以同一个路径写法两端通用。
-- 配置的优先级是：**命令行参数 > `~/.ssh/config` > `/etc/ssh/ssh_config` > 内置默认值**，每条指令取**第一个**出现的值（`ssh_config(5)` 原话）。所以 `ssh -i 别的钥匙 ops` 会覆盖配置文件里的 `IdentityFile`，而不是两者都用。
+- 配置的优先级是：**命令行参数 > `~/.ssh/config` > `/etc/ssh/ssh_config` > 内置默认值**，每条指令取**第一个**出现的值（`ssh_config(5)` 原话）。所以 `ssh -i 别的钥匙 ops` 会覆盖配置文件里的 `IdentityFile`，而不是两者都用。 [[学习/linux运维/问答/配置的优先级是： 命令行参数 ~ .ssh config e 20261210-151858|❓]]
 - 想确认「最终到底用了什么」，用 `ssh -G 主机`（G = dump configuration）。它**不连接**，只把解析后的配置打印出来——省得你猜是配置文件生效了、还是命令行覆盖了。
 
 **边界和坑。**
