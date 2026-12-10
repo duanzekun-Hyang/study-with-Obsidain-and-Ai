@@ -3,7 +3,9 @@ type: 章节
 lesson: "04"
 status: 读前
 ---
-所属：[[学习/linux运维/路线图]] · 本课目标：创建运维账号，加入指定组，用 `/etc/sudoers.d/` 做最小权限授权
+❌ 任务2：sudo-policy.txt 的 user/group/两条 allow 格式正确，why、risk、rollback 都有说明
+
+提示：记录文件要求：user=opsdeploy；group= 行同时含 ops 和 adm；两条 allow= 与 sudoers 片段一字不差；why=、risk=、rollback= 三行等号后要有你自己的话（不能是模板原文，也不能空着）。rollback 要写到先删 /etc/sudoers.d/opsdeploy、再 userdel、再 groupdel。所属：[[学习/linux运维/路线图]] · 本课目标：创建运维账号，加入指定组，用 `/etc/sudoers.d/` 做最小权限授权
 
 > [!info] 本课在项目中的位置
 > 里程碑 M1「上线与加固」（第 01～06 课）——本课产出：
