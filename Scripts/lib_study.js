@@ -69,7 +69,7 @@ async function loadSettings(app) {
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v3.10.17';
+const VERSION = 'v3.10.19';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
 const ANSWER_RE = /\*\*我的回答[^*\n]*\*\*/g;
@@ -560,11 +560,19 @@ async function reviewCards(tp, app, Notice, projectDir, name, today) {
       m.scope.register([], '1', (e) => { if (shown && e.target.tagName !== 'TEXTAREA') { rate('again'); return false; } });
       m.scope.register([], '2', (e) => { if (shown && e.target.tagName !== 'TEXTAREA') { rate('good'); return false; } });
       m.scope.register([], '3', (e) => { if (shown && e.target.tagName !== 'TEXTAREA') { rate('easy'); return false; } });
+      m.scope.register(['Ctrl'], 'Enter', (e) => { e.preventDefault(); show(); });
       el.addEventListener('keydown', (e) => {
         if (e.key === ' ' && !shown && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); show(); return; }
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); show(); }
       });
-      setTimeout(() => mine.focus(), 50);
+      // Modal 默认会把焦点放到第一个 textarea；这里主动 blur，打开后按空格才能显示答案
+      setTimeout(() => {
+        try {
+          const ae = document.activeElement;
+          if (ae && ae.tagName === 'TEXTAREA') ae.blur();
+          if (m.contentEl) { m.contentEl.tabIndex = -1; m.contentEl.focus(); }
+        } catch (_) {}
+      }, 80);
     });
     if (!r) break;
     if (r.edit) {
