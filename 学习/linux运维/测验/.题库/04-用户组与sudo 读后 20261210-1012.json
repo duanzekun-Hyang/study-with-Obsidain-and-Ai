@@ -1,3 +1,1 @@
-[
- "## 第 5 题\n> [!question] 题型：排障场景\n> `opsdeploy` 来找你：`sudo /usr/bin/systemctl status nginx` 能看，但 `sudo /usr/bin/systemctl status nginx --no-pager` 报「not allowed」，而它需要 `--no-pager` 才能把完整输出贴进工单。请按顺序说明你会怎么查、怎么修。\n> 1. 先看 `opsdeploy` 的 sudo 授权，用哪条命令？\n> 2. 规则里写的是 `... status nginx`，为什么多一个 `--no-pager` 就被拒？这是不是 sudo 的 bug？\n> 3. 要让它能带 `--no-pager` 运行，sudoers 那一行应该怎么写？\n> 4. 改完规则、装进系统前，还要先做什么检查？\n\n**我的回答：**"
-]
+[]
