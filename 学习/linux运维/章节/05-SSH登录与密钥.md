@@ -295,7 +295,7 @@ ssh-keygen -F 8.154.20.146        # 查现有记录（有则打印）
 
 所以顺序永远是：**另开一个 Workbench 窗口确认能登录 → 改文件 → `sudo sshd -t` 查语法 → 重启 → 先不关旧窗口，新开一个终端试登录**。改 `Port` 或 `ListenAddress` 还会涉及 socket 单元，细节见附录；第 06 课不改端口。
 
-**配置的优先级：第一个值胜出，片段优先。** `sshd_config(5)` 写明「unless noted otherwise, for each keyword, the first obtained value will be used」，而 Ubuntu 把 `Include /etc/ssh/sshd_config.d/*.conf` 放在文件**顶部**，所以片段里的值会先被看到、覆盖主文件。这也是为什么推荐把改动写成片段，而不是改主文件。
+**配置的优先级：第一个值胜出，片段优先。** `sshd_config(5)` 写明「unless noted otherwise, for each keyword, the first obtained value will be used」，而 Ubuntu 把 `Include /etc/ssh/sshd_config.d/*.conf` 放在文件**顶部**，所以片段里的值会先被看到、覆盖主文件。这也是为什么推荐把改动写成片段，而不是改主文件。 [[学习/linux运维/问答/配置的优先级：第一个值胜出，片段优先。 sshd_confi 20261210-215545|❓]]
 
 **查最终生效值。** `sshd -t` 只查语法，`sshd -T` 打印完整生效配置；两个都需要 root，因为要读主机私钥。普通用户执行会得到 `sshd: no hostkeys available -- exiting.`，这不是配置坏了，是权限不够。
 
