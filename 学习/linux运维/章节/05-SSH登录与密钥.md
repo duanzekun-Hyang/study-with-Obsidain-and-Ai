@@ -52,13 +52,7 @@ status: 读前
 ssh-keygen -t ed25519 -C "practice@2026-12" -f $env:USERPROFILE\.ssh\id_ed25519_practice
 ```
 
-> [!warning] 这条命令只能在 Windows PowerShell 里跑，别粘到服务器终端
-> 它是 PowerShell 语法：`$env:USERPROFILE` 是 PowerShell 的环境变量写法（`env` = environment，环境变量），由 PowerShell 展开成 `C:\Users\duanzekun`。Linux 的 bash（或 sh）里通常没有 `env` 这个变量，`$env` 会展开成空串，反斜杠又被 shell 当成转义符吃掉，`-f` 实际收到的是相对路径 `:USERPROFILE.sshid_ed25519_practice`——`ssh-keygen` 会在**当前目录**（一般是 `/home/duanzekun`）新建一对名字很怪的钥匙，而不是写进 `~/.ssh/`。
-> 它不会碰 `~/.ssh/authorized_keys`，也不会改 `sshd_config`，所以不影响登录。它的注释同样是 `practice@2026-12`，和 Windows 那把同名，区分要看指纹、不要看注释。但如果生成时直接回车，这把私钥没有口令、又留在服务器家目录里，属于要清理的卫生问题。确认这两个文件确实是误生成的之后，再执行清理命令（删除不可逆，**只在服务器上跑，不要在 Windows 上跑**）：
-> ```bash
-> ls -l ~/:USERPROFILE*
-> rm ~/:USERPROFILE.sshid_ed25519_practice ~/:USERPROFILE.sshid_ed25519_practice.pub
-> ```
+> [!tip] 仅在 Windows PowerShell 执行一次（若误粘到服务器或遇到 Overwrite 提示，见文末「排障与扩展附录」）。
 
 这条 `ssh-keygen` 命令的预期输出（不是上面警告框里清理命令的输出；指纹和随机图案每次不同）：
 
@@ -76,17 +70,7 @@ The key's randomart image is:
 +----[SHA256]-----+
 ```
 
-> [!warning] 这条命令只跑一次：文件已存在时它会问 `Overwrite (y/n)?`
-> 如果 `C:\Users\duanzekun\.ssh\id_ed25519_practice` 已经在了（比如同一天里按讲义重跑一次），它不会静默跳过，而是先问：
-> ```
-> C:\Users\duanzekun\.ssh\id_ed25519_practice already exists.
-> Overwrite (y/n)?
-> ```
-> 这里必须回答 `n`。回答 `y` 会用新私钥覆盖旧的，而服务器 `authorized_keys` 里还是旧公钥——两把对不上，下一次登录就是 `Permission denied`，旧私钥也找不回来。
-> 生成前先查一次，`True` 就跳过生成、直接拿现有这把继续第 2 段：
-> ```powershell
-> Test-Path $env:USERPROFILE\.ssh\id_ed25519_practice
-> ```
+
 
 三行提示在说什么：
 
@@ -381,7 +365,7 @@ duanzekun
 
 - 人记不住 IP、端口、每台机器用哪把钥匙；配置写一次，命令短、出错少。
 - `~` 在 OpenSSH 的配置里表示用户家目录，Windows 上会展开成 `C:\Users\duanzekun`，所以同一个路径写法两端通用。
-- 配置的优先级是：**命令行参数 > `~/.ssh/config` > `/etc/ssh/ssh_config` > 内置默认值**，每条指令取**第一个**出现的值（`ssh_config(5)` 原话）。所以 `ssh -i 别的钥匙 ops` 会覆盖配置文件里的 `IdentityFile`，而不是两者都用。 [[学习/linux运维/问答/配置的优先级是： 命令行参数 ~ .ssh config e 20261210-151858|❓]]
+- 配置的优先级是：**命令行参数 > `~/.ssh/config` > `/etc/ssh/ssh_config` > 内置默认值**，多数指令取**第一个**出现的值（`ssh_config(5)` 原话）。但 `IdentityFile` 是**多值累加**选项：配置文件里的钥匙仍然保留，`ssh -i 别的钥匙 ops` 只是把它**排到最前面优先尝试**，不是覆盖或删掉配置里的钥匙；`IdentitiesOnly=yes` 时只尝试这些显式指定的身份文件（配置里的 + 命令行 `-i` 的）。 [[学习/linux运维/问答/配置的优先级是： 命令行参数 ~ .ssh config e 20261210-151858|❓]]
 - 想确认「最终到底用了什么」，用 `ssh -G 主机`（G = dump configuration）。它**不连接**，只把解析后的配置打印出来——省得你猜是配置文件生效了、还是命令行覆盖了。
 
 **边界和坑。**
@@ -955,6 +939,29 @@ ssh -G ops                           # 看最终生效的客户端配置，不�
 
 ### 我的实操记录
 %% 遇到的报错、自己的发现贴在这里（用代码块）。 %%
+
+## 排障与扩展附录
+
+> [!warning]- 常见踩坑与历史排错记录（点击展开）
+> **误把 Windows PowerShell 命令粘到服务器终端**
+> 它是 PowerShell 语法：`$env:USERPROFILE` 是 PowerShell 的环境变量写法（`env` = environment，环境变量），由 PowerShell 展开成 `C:\Users\duanzekun`。Linux 的 bash（或 sh）里通常没有 `env` 这个变量，`$env` 会展开成空串，反斜杠又被 shell 当成转义符吃掉，`-f` 实际收到的是相对路径 `:USERPROFILE.sshid_ed25519_practice`——`ssh-keygen` 会在**当前目录**（一般是 `/home/duanzekun`）新建一对名字很怪的钥匙，而不是写进 `~/.ssh/`。
+> 它不会碰 `~/.ssh/authorized_keys`，也不会改 `sshd_config`，所以不影响登录。它的注释同样是 `practice@2026-12`，和 Windows 那把同名，区分要看指纹、不要看注释。但如果生成时直接回车，这把私钥没有口令、又留在服务器家目录里，属于要清理的卫生问题。确认这两个文件确实是误生成的之后，再执行清理命令（删除不可逆，**只在服务器上跑，不要在 Windows 上跑**）：
+> ```bash
+> ls -l ~/:USERPROFILE*
+> rm ~/:USERPROFILE.sshid_ed25519_practice ~/:USERPROFILE.sshid_ed25519_practice.pub
+> ```
+>
+> **`ssh-keygen` 只跑一次：文件已存在时会问 `Overwrite (y/n)?`**
+> 如果 `C:\Users\duanzekun\.ssh\id_ed25519_practice` 已经在了（比如同一天里按讲义重跑一次），它不会静默跳过，而是先问：
+> ```
+> C:\Users\duanzekun\.ssh\id_ed25519_practice already exists.
+> Overwrite (y/n)?
+> ```
+> 这里必须回答 `n`。回答 `y` 会用新私钥覆盖旧的，而服务器 `authorized_keys` 里还是旧公钥——两把对不上，下一次登录就是 `Permission denied`，旧私钥也找不回来。
+> 生成前先查一次，`True` 就跳过生成、直接拿现有这把继续第 2 段：
+> ```powershell
+> Test-Path $env:USERPROFILE\.ssh\id_ed25519_practice
+> ```
 
 ## 我的总结
 %% 学之前先在每个读前问题下写一句「我的猜测」。学完合上讲义，自己写 5 行左右。写完按 Ctrl+Shift+S →「总结写好了」。 %%

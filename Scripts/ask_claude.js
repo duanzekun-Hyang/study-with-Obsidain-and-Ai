@@ -29,12 +29,15 @@ const PROJECT_MARK = 'CLAUDE.md';
 const PLACEHOLDER = '⏳ AI 正在回答，请稍候……（完成后这里会自动替换成回答）';
 
 const MODES = [
+  { label: '✍️ 我这样理解对吗…', name: '理解校验', ask: null,
+    promptTip: '用你自己的话说说你对这段的理解（猜错也没关系，支持多行）',
+    wrap: (u) => `我对这段内容的理解是：\n「${u}」\n\n请不要把整段讲义重新背诵一遍，只针对我的理解简明回复（200 字以内）：\n1. 我哪部分理解抓对了；\n2. 哪一环理解偏了、反了或漏了关键成立条件（用一句大白话或小反例直接点破）；\n3. 用一句话给出修正后的准确结论。` },
+  { label: '💡 通俗解释这段话', name: '通俗解释',
+    ask: '请用通俗易懂的方式解释这段内容，可以用一个生活中的类比；最后用一句话概括要点。' },
   { label: '🧩 我缺哪些前置知识？', name: '前置知识',
     ask: '这段我看不懂。先不要直接解释它，请指出理解它需要哪些前置知识、我最可能缺的是哪一块，每项用一两句话说明，最后给我一个自查小问题（不给答案）。' },
   { label: '📝 给我一个完整例题', name: '例题示范',
     ask: '请围绕这段内容给一个完整的例题示范：题目（或操作场景）、逐步过程、每一步的理由；最后给一道类似的练习题（不给答案）。' },
-  { label: '💡 通俗解释这段话', name: '通俗解释',
-    ask: '请用通俗易懂的方式解释这段内容，可以用一个生活中的类比；最后用一句话概括要点。' },
   { label: '❓ 自由提问…', name: '自由提问', ask: null },
 ];
 
@@ -132,9 +135,9 @@ async function ask_claude(tp) {
   const mode = MODES[idx];
   let question = mode.ask;
   if (!question) {
-    const input = await tp.system.prompt('想问什么？', '');
+    const input = await tp.system.prompt(mode.promptTip || '想问什么？', '', false, true);
     if (input === null || input === undefined || !input.trim()) return selection;
-    question = input.trim();
+    question = mode.wrap ? mode.wrap(input.trim()) : input.trim();
   }
 
   let S;
