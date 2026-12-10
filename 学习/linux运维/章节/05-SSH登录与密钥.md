@@ -301,19 +301,50 @@ Host ops
     IdentitiesOnly yes
 ```
 
-保存后：
+保存后，先确认文件真的存下来了：
 
 ```powershell
-$ ssh -G ops | Select-String '^(hostname|user|identityfile|identitiesonly) '
+Test-Path $env:USERPROFILE\.ssh\config
+```
+
+输出 `True` 才算建好。`False` 说明没保存成功，或者记事本把文件名存成了 `config.txt`。
+
+再跑验证命令——**只复制下面这一行**：
+
+```powershell
+ssh -G ops | Select-String '^(hostname|user|identityfile|identitiesonly) '
+```
+
+预期输出（这四行是**打印结果**，不是要执行的命令）：
+
+```
 user duanzekun
 hostname 8.154.20.146
 identitiesonly yes
 identityfile ~/.ssh/id_ed25519_practice
-$ ssh ops whoami
+```
+
+再试登录：
+
+```powershell
+ssh ops whoami
+```
+
+预期：
+
+```
 duanzekun
 ```
 
 （`ssh -G` 的行顺序随版本和配置不同，按行核对内容，不要按顺序背。配置里写了 `IdentityFile` 时，`identityfile` 只列这一把。）
+
+> [!warning] 别把「预期输出」和命令一起粘进 PowerShell
+> 上面 `user duanzekun`、`hostname …` 这几行是 `ssh -G` 打印出来的结果，不是命令。一起粘进去，`Select-String` 会把 `user` 当成 `-Path` 的位置参数、`duanzekun` 当成多出来的第二个参数，报：
+> ```
+> Select-String : 找不到接受实际参数“duanzekun”的位置形式参数。
+> ```
+> 这不是 SSH 或配置文件的问题，配置本身没有被动过。命令末尾也不要留反引号：反引号是 PowerShell 的续行符，会把下一行接进同一条命令，提示符因此变成 `>>`。
+> 已经进了 `>>` 状态时，按 `Ctrl+C` 取消，回到普通提示符，再只粘命令那一行。
 
 **是什么。** `Host ops` 定义了一个别名：以后 `ssh ops` 就等于「用 `duanzekun@8.154.20.146`、只拿 `id_ed25519_practice` 这把钥匙登录」。`HostName` 真实地址、`User` 用户名、`IdentityFile` 私钥路径、`IdentitiesOnly` 只试指定的钥匙（`yes`）。
 
@@ -654,6 +685,15 @@ ssh -G ops                           # 看最终生效的客户端配置，不�
    notepad $env:USERPROFILE\.ssh\config
    ```
 
+   保存后先自查，输出必须是 `True`：
+
+   ```powershell
+   Test-Path $env:USERPROFILE\.ssh\config
+   ```
+
+   > [!warning] 文件还没建好时先别跑 `ssh -G`
+   > `False` 说明没保存成功，或者记事本存成了 `config.txt`。这时 `ssh -G ops` 不会报错，但打印的是内置默认值：`hostname ops`，`identityfile` 是一串 `id_rsa` / `id_ecdsa`…，看起来像「配置没生效」。
+
    写进去（注意缩进用 4 个空格，不要用全角空格）：
 
    ```
@@ -664,14 +704,14 @@ ssh -G ops                           # 看最终生效的客户端配置，不�
        IdentitiesOnly yes
    ```
 
-   验证：
+   验证（**只复制命令那两行，不要连下面的预期输出一起复制**）：
 
    ```powershell
    ssh -G ops | Select-String '^(hostname|user|identityfile|identitiesonly) '
    ssh ops whoami
    ```
 
-   预期：
+   预期（这是打印结果，不是命令）：
 
    ```
    user duanzekun
@@ -682,6 +722,9 @@ ssh -G ops                           # 看最终生效的客户端配置，不�
    ```
 
    （`ssh -G` 的行顺序以你的输出为准，四项内容和 `whoami` 结果都在就行。）
+
+   > [!warning] 提示符变成 `>>`，或报「找不到接受实际参数」
+   > 说明预期输出被一起粘进了同一条命令（行尾的反引号是 PowerShell 的续行符，会把下一行接进来）。按 `Ctrl+C` 取消，回到普通提示符，只粘命令那两行。完整解释见讲义第五节的警告框。
 
    保存证据（在 PowerShell 里）：
 
