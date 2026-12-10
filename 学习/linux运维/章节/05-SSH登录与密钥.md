@@ -158,7 +158,7 @@ ssh-keygen -lf 公钥文件.pub
 
 **生活类比。** 公司门禁的白名单贴在保安室墙上。保安不只检查你手里的工牌，还要检查「这张白名单有没有被无关的人改过」。如果名单谁都能往上加名字，那么工牌再真也没意义。
 
-**`authorized_keys` 是什么。** 它是「允许哪些公钥以这个用户身份登录」的白名单，一行一把，格式是 `[选项] 类型 base64 [注释]`。默认位置由 `sshd_config` 的 `AuthorizedKeysFile` 决定（默认 `.ssh/authorized_keys .ssh/authorized_keys2`）。
+**`authorized_keys` 是什么。** 它是「允许哪些公钥以这个用户身份登录」的白名单，一行一把，格式是 `[选项] 类型 base64 [注释]`。默认位置由 `sshd_config` 的 `AuthorizedKeysFile` 决定（默认 `.ssh/authorized_keys .ssh/authorized_keys2`） [[学习/linux运维/问答/authorized_keys 是什么。 它是「允许哪些公钥 20261210-211004|❓]]。
 
 **StrictModes 的因果链。** 想象 `authorized_keys` 对组可写：同组任何人（甚至被攻破的某个服务账号）往里面追加一行自己的公钥，就能以你的身份登录。所以 sshd 在**接受登录前**要做 `StrictModes`（严格模式，默认 `yes`）检查：
 
