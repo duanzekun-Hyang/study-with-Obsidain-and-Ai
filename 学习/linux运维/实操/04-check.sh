@@ -134,20 +134,28 @@ add_result "任务1：opsdeploy 存在且组正确（ops、adm，不含 sudo）�
   "逐项核对：①getent passwd opsdeploy 能查到；②id -nG opsdeploy 同时有 ops 和 adm，不能有 sudo；③家目录对其他用户不能有权限（750 或 700）；④/etc/sudoers.d/opsdeploy 存在，stat -c '%a %U:%G' 应是 440 root:root；⑤~/practice/04/visudo-check.txt 来自 sudo visudo -c -f /etc/sudoers.d/opsdeploy 2>&1 | tee …；⑥~/practice/04/sudo-l.txt 来自 sudo -l -U opsdeploy 2>&1 | tee …，且片段里没有 ALL。"
 
 # 任务 2：授权记录 sudo-policy.txt
+# 先去掉每行行首/行尾空白再比对：从 Obsidian 编号列表里的代码块复制时，
+# 行首常带 3 个空格；它不改变记录的含义，不该因此判失败。
+# 行尾空白顺带把 Windows 换行留下的 CR 也清掉。
 r=1
 REC="$BASE/sudo-policy.txt"
-if [ -f "$REC" ] \
-   && grep -qx 'user=opsdeploy' "$REC" \
-   && grep -Eq '^group=.*ops.*adm' "$REC" \
-   && grep -qx 'allow=/usr/bin/id' "$REC" \
-   && grep -qx 'allow=/usr/bin/systemctl status nginx' "$REC" \
-   && grep -Eq '^why=.{4,}' "$REC" \
-   && grep -Eq '^risk=.{4,}' "$REC" \
-   && grep -Eq '^rollback=.{4,}' "$REC"; then
-  r=0
+if [ -f "$REC" ]; then
+  rec="$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$REC")"
+  rb="$(printf '%s\n' "$rec" | sed -n 's/^rollback=//p' | head -n 1)"
+  if printf '%s\n' "$rec" | grep -qx 'user=opsdeploy' \
+     && printf '%s\n' "$rec" | grep -Eq '^group=.*ops.*adm' \
+     && printf '%s\n' "$rec" | grep -qx 'allow=/usr/bin/id' \
+     && printf '%s\n' "$rec" | grep -qx 'allow=/usr/bin/systemctl status nginx' \
+     && printf '%s\n' "$rec" | grep -Eq '^why=.{4,}' \
+     && printf '%s\n' "$rec" | grep -Eq '^risk=.{4,}' \
+     && [ -n "$rb" ]; then
+    case "$rb" in
+      *sudoers.d*userdel*groupdel*) r=0 ;;
+    esac
+  fi
 fi
 add_result "任务2：sudo-policy.txt 的 user/group/两条 allow 格式正确，why、risk、rollback 都有说明" $r \
-  "记录文件要求：user=opsdeploy；group= 行同时含 ops 和 adm；两条 allow= 与 sudoers 片段一字不差；why=、risk=、rollback= 三行等号后要有你自己的话（不能是模板原文，也不能空着）。rollback 要写到先删 /etc/sudoers.d/opsdeploy、再 userdel、再 groupdel。"
+  "记录文件要求：user=opsdeploy；group= 行同时含 ops 和 adm；两条 allow= 与 sudoers 片段一字不差；why=、risk=、rollback= 三行等号后要有你自己的话（不能是模板原文，也不能空着）。rollback 要按顺序写到先删 /etc/sudoers.d/opsdeploy、再 userdel、再 groupdel（脚本按这个顺序查）。行首/行尾多几个空格不影响判定，脚本会先去掉空白再比对。"
 
 # 任务 3：项目脚本与运行输出
 r=1

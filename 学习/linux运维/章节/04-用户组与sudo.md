@@ -3,9 +3,7 @@ type: 章节
 lesson: "04"
 status: 读前
 ---
-❌ 任务2：sudo-policy.txt 的 user/group/两条 allow 格式正确，why、risk、rollback 都有说明
-
-提示：记录文件要求：user=opsdeploy；group= 行同时含 ops 和 adm；两条 allow= 与 sudoers 片段一字不差；why=、risk=、rollback= 三行等号后要有你自己的话（不能是模板原文，也不能空着）。rollback 要写到先删 /etc/sudoers.d/opsdeploy、再 userdel、再 groupdel。所属：[[学习/linux运维/路线图]] · 本课目标：创建运维账号，加入指定组，用 `/etc/sudoers.d/` 做最小权限授权
+所属：[[学习/linux运维/路线图]] · 本课目标：创建运维账号，加入指定组，用 `/etc/sudoers.d/` 做最小权限授权
 
 > [!info] 本课在项目中的位置
 > 里程碑 M1「上线与加固」（第 01～06 课）——本课产出：
@@ -512,9 +510,14 @@ sudo -k                              # 清掉密码缓存
    allow=/usr/bin/systemctl status nginx
    why=这是一个运维的账号，我们只需要给他相应需要的权限即可。如果给sudo权限，会导致他的权限过大，可能产生安全性问题。
    risk=如果这两条被滥用的话，最坏的情况也不会产生什么后果，因为它只是读取相应的信息，并不会做任何改变；NOPASSWD它放大了不需要使用密码的话，也可以进行用户切换。所以当用户离职的时候，我们除了禁止使用密码登录之外,也要注意其他能够使用他账户的方式
-   rollback=删除sudoers.d的相应内容，删除其家目录，先删除组，再删除用户
+   rollback=先删 /etc/sudoers.d/opsdeploy，再 userdel，再 groupdel
    EOF
    ```
+
+   > [!note] 任务2 最容易踩的坑：行首多了 3 个空格
+   > 这个代码块在编号列表里。如果在**源码模式**（Ctrl+E）里选中复制，行首可能带上 3 个空格。空格是文件内容的一部分：`user=opsdeploy` 前面多 3 个空格，人眼看着差不多，但按整行匹配的检查（`grep -x`）就认不出来——记录明明写对了，验收却报格式不对。2026-12-10 那次失败就是这个原因（6 行行首各多 3 个空格），不是内容写错。
+   > 写完先自检：`grep -n '^[[:space:]]' ~/practice/04/sudo-policy.txt` 应该没有输出；有输出就执行 `sed -i 's/^[[:space:]]*//' ~/practice/04/sudo-policy.txt` 去掉行首空白，再 `cat` 看一遍。
+   > 验收脚本现在会先去掉行首行尾空白再比对，不会因此再判失败；但 shell 变量赋值、systemd unit、fstab 字段这些场景对行首空格和字段位置很敏感，这个检查习惯要留着。
 
    把三行中文换成你自己的判断后再执行（`cat >` 会覆盖，改了重跑即可）。写完 `cat ~/practice/04/sudo-policy.txt` 检查一遍。
 
@@ -589,7 +592,7 @@ duanzekun@iZbp128c7gtbt4q4v14htmZ:/home$ sudo -u opsdeploy sudo -n /usr/bin/syst
 
 ## 我的总结
 %% 学之前先在每个读前问题下写一句「我的猜测」。学完合上讲义，自己写 5 行左右。写完按 Ctrl+Shift+S →「总结写好了」。 %%
-
+嗯，这节课我主要是学习了两个方面内容第一个方面是创建一个运维账号，然后在给他权限的同时呃
 ## AI 反馈
 
 ## 测验记录
