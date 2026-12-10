@@ -73,6 +73,23 @@ function inInlineCode(editor) {
   return /`/.test(after);
 }
 
+// 选区末尾落在围栏行（``` / ~~~）或表格行上，或者选区自己把围栏打开了没关：
+// 这时直接拼「空格 + [[链接]]」会把链接粘进围栏行——闭合围栏后面跟了文字就不再算围栏，
+// 后面的行被吃进代码块（mermaid 报 Parse error）；表格行则是链接别名里的 | 被当成列分隔符。
+function fenceLines(selection) {
+  return selection.split('\n').filter((l) => /^\s*(```|~~~)/.test(l)).length;
+}
+function tailNeedsOwnLine(selection) {
+  const lines = selection.replace(/\s+$/, '').split('\n');
+  const last = lines[lines.length - 1];
+  if (/^\s*(```|~~~)/.test(last)) return true;
+  if (/^\s*\|/.test(last)) return true;
+  return fenceLines(selection) % 2 === 1;
+}
+function linkLine(filePath) {
+  return `> 划线提问：[[${filePath}|❓]]`;
+}
+
 function pickContext(content, selection, radius = 2500) {
   const i = content.indexOf(selection);
   if (i === -1) return content.slice(0, radius * 2);
@@ -103,7 +120,9 @@ async function markInSource(app, sourceFile, selection, filePath) {
     const i = c.indexOf(selection);
     if (i === -1) return c;
     replaced = true;
-    return c.slice(0, i) + selection + ' ' + link + c.slice(i + selection.length);
+    const glued = `${selection} ${link}`;
+    const own = `${selection.replace(/\s+$/, '')}\n\n${linkLine(filePath)}`;
+    return c.slice(0, i) + (tailNeedsOwnLine(selection) ? own : glued) + c.slice(i + selection.length);
   });
   if (replaced) return 'inline';
   await app.vault.process(sourceFile, (c) => c.trimEnd() + `\n\n> 划线提问：${selection.replace(/\n/g, ' ')} ${link}\n`);
@@ -232,6 +251,15 @@ async function ask_claude(tp) {
   if (editor && from && /^\s*\|/.test(editor.getLine(from.line))) {
     // 表格单元格里不要用 | 别名，否则会被当成列分隔符；保留原文并转义 |
     return `${lead}${core.replace(/\|/g, '\\|')} [[${filePath}]]${trail}`;
+  }
+  if (tailNeedsOwnLine(selection)) {
+    if (fenceLines(selection) % 2 === 1 && editor && from && !inFence(editor)) {
+      // 围栏在选区里没闭合：链接放进选区仍是代码内容，只能插到围栏结束之后
+      const end = fenceEndLine(editor, from.line);
+      editor.replaceRange(`\n\n${linkLine(filePath)}`, { line: end, ch: editor.getLine(end).length });
+      return selection;
+    }
+    return `${selection.replace(/\s+$/, '')}\n\n${linkLine(filePath)}`;
   }
   return `${selection} [[${filePath}|❓]]`;
 }
