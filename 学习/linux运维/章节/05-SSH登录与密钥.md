@@ -61,6 +61,18 @@ The key's randomart image is:
 +----[SHA256]-----+
 ```
 
+> [!warning] 这条命令只跑一次：文件已存在时它会问 `Overwrite (y/n)?`
+> 如果 `C:\Users\duanzekun\.ssh\id_ed25519_practice` 已经在了（比如同一天里按讲义重跑一次），它不会静默跳过，而是先问：
+> ```
+> C:\Users\duanzekun\.ssh\id_ed25519_practice already exists.
+> Overwrite (y/n)?
+> ```
+> 这里必须回答 `n`。回答 `y` 会用新私钥覆盖旧的，而服务器 `authorized_keys` 里还是旧公钥——两把对不上，下一次登录就是 `Permission denied`，旧私钥也找不回来。
+> 生成前先查一次，`True` 就跳过生成、直接拿现有这把继续第 2 段：
+> ```powershell
+> Test-Path $env:USERPROFILE\.ssh\id_ed25519_practice
+> ```
+
 三行提示在说什么：
 
 - `Enter passphrase`：给私钥加一个「口令」（passphrase，口令短语）。可以直接回车留空——本课为了练免密登录留空；生产环境建议加，再用 `ssh-agent` 免去每次输入。
@@ -573,6 +585,9 @@ ssh -G ops                           # 看最终生效的客户端配置，不�
    ```
    256 SHA256:<新指纹> practice@2026-12 (ED25519)
    ```
+
+   > [!note] 已经生成过就不要再跑第一条
+   > 先执行 `Test-Path $env:USERPROFILE\.ssh\id_ed25519_practice`；输出 `True` 说明已经生成过，直接做第二条 `ssh-keygen -lf`，不要重跑生成命令——它会提示 `Overwrite (y/n)?`，选 `y` 会换掉私钥、服务器上的旧公钥立刻作废。
 
    在服务器上建目录：
 
