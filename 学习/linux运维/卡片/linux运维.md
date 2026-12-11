@@ -22,10 +22,10 @@
 `grep -c` 和 `grep -n` 有什么区别？::`-c` 只输出匹配行数，`-n` 给每个匹配行加行号并输出整行。 <!--SR:!2026-12-13,3,250-->
 `grep ERROR '*.log'` 为什么会报 No such file or directory？::引号阻止 shell 展开，`*.log` 落在文件参数位被当成文件名，目录里没有这个文件就报错。 <!--SR:!2027-01-04,25,270-->
 `grep -E 'WARN|ERROR' app.log` 里单引号和 `-E` 各解决什么问题？::单引号防止 shell 把 `|` 当管道拆开，`-E` 打开扩展正则让 `|` 表示「或」。 <!--SR:!2026-12-19,15,290-->
-把 errors.txt 里的 ERROR 全部替换后写入 errors_clean.txt 的命令是什么？::`sed 's/ERROR/[E]/g' errors.txt > errors_clean.txt`，`g` 表示每行全部替换，`>` 把结果写到新文件。 <!--SR:!2026-12-11,2,210-->
+把 errors.txt 里的 ERROR 全部替换后写入 errors_clean.txt 的命令是什么？::`sed 's/ERROR/[E]/g' errors.txt > errors_clean.txt`，`g` 表示每行全部替换，`>` 把结果写到新文件。 <!--SR:!2026-12-17,6,230-->
 为什么 `awk '{print $3}' app.log | sort | uniq -c` 不能省掉 sort？::`uniq` 只合并相邻的相同行，`sort` 先把相同级别排到一起，否则会输出多个 1 ERROR。 <!--SR:!2026-12-19,15,290-->
 `uniq -c` 输出的两列顺序是什么？::次数在前、内容在后，例如 `2 ERROR`。 <!--SR:!2026-12-13,3,190-->
-第 01 课的三个要点是什么？::目录布局（FHS）、路径（绝对/相对、`pwd`/`..`/`~`）、文件与查找操作（`mkdir`/`cp`/`mv`/`rm` 加 `find`）。 <!--SR:!2026-12-11,2,230-->
+第 01 课的三个要点是什么？::目录布局（FHS）、路径（绝对/相对、`pwd`/`..`/`~`）、文件与查找操作（`mkdir`/`cp`/`mv`/`rm` 加 `find`）。 <!--SR:!2026-12-16,5,230-->
 `/usr` 放什么，能不能手工改？::放系统自带的程序和共享数据（`/usr/bin`、`/usr/share`），基本只读，不要手工改。 <!--SR:!2026-12-13,4,190-->
 排障时配置、日志、数据分别先去哪个目录？::配置去 `/etc`，日志去 `/var/log`，数据去 `/var/lib`；`/home` 只放普通用户文件，没有 `/user` 目录。 <!--SR:!2026-12-13,3,230-->
 在 `/home/duanzekun` 执行 `cd scratch`，shell 实际找的是哪个路径？::相对路径拼在当前目录后面，找的是 `/home/duanzekun/scratch`。 <!--SR:!2026-12-14,15,290-->
@@ -33,7 +33,7 @@
 不加引号的 `*.conf` 展开后，`find` 实际收到哪些参数？::`nginx.conf php.conf`，整条变成 `find /srv/app/conf -maxdepth 1 nginx.conf php.conf`，这两个名字来自当前目录，照样报错、`wc -l` 为 0。 <!--SR:!2027-01-09,30,270-->
 `echo *.conf` 和 `echo '*.conf'` 分别输出什么？::前者输出 `nginx.conf php.conf`（当前目录的文件名），后者原样输出 `*.conf`；`echo` 是 shell 内建命令。 <!--SR:!2026-12-15,11,270-->
 在 `/home/duanzekun/practice/01` 要看清 `scratch/` 里包括隐藏文件的内容，用哪条命令？::`ls -la scratch/`，`-a` 显示隐藏文件、`-l` 显示详情；只写 `ls -a` 看到的是当前目录。 <!--SR:!2026-12-12,8,250-->
-`grep ERROR '*.log'` 里 `*.log` 是模式还是文件？::是文件操作数，模式是 `ERROR`；加引号时它是字面文件名，grep 报 No such file or directory。 <!--SR:!2026-12-11,2,230-->
+`grep ERROR '*.log'` 里 `*.log` 是模式还是文件？::是文件操作数，模式是 `ERROR`；加引号时它是字面文件名，grep 报 No such file or directory。 <!--SR:!2026-12-18,7,250-->
 不加引号写 `grep ERROR *.log`，目录里有 `a.log`、`b.log` 时 grep 实际收到什么？::shell 先展开成 `grep ERROR a.log b.log`，两个文件名都成了文件操作数。 <!--SR:!2026-12-12,8,250-->
 `awk '{print $2, $1}'` 里的单引号和逗号各起什么作用？::单引号防止 shell 展开 `$1`/`$2`，逗号让 awk 用分隔符输出两列；少逗号会拼成 `ERROR2`。 <!--SR:!2026-12-11,2,210-->
 `awk '{print $3}' app.log | uniq -c` 为什么统计不对，完整管道怎么写？::`uniq` 只合并相邻重复行，要先排序：`awk '{print $3}' app.log | sort | uniq -c`。 <!--SR:!2026-12-19,15,290-->
@@ -51,3 +51,8 @@ umask 077 会把已存在的 a.txt 变成 600 吗？::不会，umask 只在创�
 能不能把 `sudo /usr/bin/systemctl status nginx` 这一整条抄进 sudoers 片段？::不能，那是执行命令；规则要写「用户 主机=(Runas) 标签: 绝对路径命令」，不能带 `sudo` 前缀。 <!--SR:!2026-12-11,1,230-->
 sudoers 里授权 `systemctl status nginx --no-pager` 时规则怎么写？::`opsdeploy ALL=(root) NOPASSWD: /usr/bin/systemctl status nginx --no-pager`，参数顺序与实际执行一致。 <!--SR:!2026-12-11,1,230-->
 `visudo -c -f` 后面为什么必须带文件？::不带文件会报缺参数；sudo-rs 的 `-c` 默认只查 `/etc/sudoers`，要检查草稿或片段必须用 `-f` 指过去。 <!--SR:!2026-12-13,3,250-->
+SSH 密码登录也走加密通道，为什么密钥登录依然比密码更安全？::密钥无法被暴力枚举或撞库，且可一设备一把，泄露时只需从 authorized_keys 删掉对应那一行即可逐把吊销。 <!--SR:!2026-12-14,3,250-->
+sshd 的 StrictModes 拒绝过宽权限的 authorized_keys，防的是什么风险？::防的是白名单被他人写入篡改（追加攻击者公钥冒用身份），而非防公钥被读取，因此严禁家目录、~/.ssh 和 authorized_keys 对组/其他人可写。 <!--SR:!2026-12-12,1,230-->
+如何让 sshd 打印合并裁决后的最终生效配置并忽略大小写筛选多个关键词？::执行 sudo sshd -T | grep -Ei '关键词1|关键词2'（大写 -T 输出最终生效值，小写 -t 只校验语法）。 <!--SR:!2026-12-12,1,230-->
+在 ~/.ssh/config 里配置 IdentitiesOnly yes 是为了防止什么问题？::防止 ssh 挨个尝试默认目录和 ssh-agent 里的所有密钥，在轮到正确私钥前就触发服务端 MaxAuthTries 上限被断开连接。 <!--SR:!2026-12-12,1,230-->
+为什么 /etc/ssh/sshd_config.d/ 里的 50-cloud-init.conf 会让 99-hardening.conf 中的同名配置失效？::因为 sshd_config.d/*.conf 按文件名字母序依次读取，且 sshd 对同一关键字遵循「第一个值胜出」原则，先读到的 50- 生效、后面的 99- 被忽略。 <!--SR:!2026-12-12,1,230-->
