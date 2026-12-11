@@ -617,8 +617,9 @@ LISTEN 0      4096                                     [::]:22            [::]:*
    PermitRootLogin=yes
    PasswordAuthentication=yes
    PubkeyAuthentication=yes
-   HostKeyFingerprint=<把 ssh-keygen -lf 输出里的 SHA256:... 抄到这里>
-   # 风险：<用你自己的话写一两句，至少十来个字>
+   HostKeyFingerprint=<256 SHA256:qCPToeP4efLG1qchCfidh5lRQE+JqZ2UiGDbXnN/lDo root@iZbp128c7gtbt4q4v14htmZ (ED25519)>
+   # 风险：<允许 root 用户以密码的形式登录，就存在 root 权限通过密码破解被其他人使用的风险。
+Passwordauthentication=yes，也就是说允许密码登录，但是密码是有被爆破的风险的。>
    EOF
    ```
 
