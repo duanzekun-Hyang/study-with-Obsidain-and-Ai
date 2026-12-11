@@ -789,6 +789,12 @@ pubkeyauthentication yes
 > **6. `sshd -t` / `sshd -T` 的两个常见误会**
 > - 普通用户执行会得到 `sshd: no hostkeys available -- exiting.`：这不是配置坏了，是权限不够（要读主机私钥），加 `sudo`。
 > - `sshd -t` 成功时什么都不打印，退出码 0；不要因为「没反应」以为它没跑。
+>
+> **7. 多行命令顺序粘反，报 `Out-File` 的 `FilePath` 是空值与 `scp` usage**
+> - 现象：第一行 `scp` 直接打印 `usage: scp ...`，后面几行连续报 `Out-File : 无法将参数绑定到参数“FilePath”，因为该参数是空值。`
+> - 根因：6 行命令被**倒序**粘进了 PowerShell，`$out = "$env:USERPROFILE\key-fingerprint.txt"` 落到了最后一行。前 5 行执行时 `$out` 尚未赋值（为空）：`scp $out 目标` 少了一个源路径参数于是打印用法，4 条 `Out-File ... $out` 因 `-FilePath` 收到空值而全部报错。
+> - 影响：不会损坏本机或服务器上的任何文件（`scp` 和 `Out-File` 在参数校验阶段就中止了）。
+> - 解决：点代码块右上角复制按钮整块复制，确认第一行是 `$out = ...`、最后一行是 `scp $out ...`，按正序重新执行即可。
 
 ### 参考资料
 
