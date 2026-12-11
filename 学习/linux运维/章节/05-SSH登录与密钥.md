@@ -529,7 +529,7 @@ pubkeyauthentication yes
    命令骨架：
 
    ```powershell
-   ssh ____ ops | Select-String '^(hostname|user|identityfile|identitiesonly) '
+   ssh -G ops | Select-String '^(hostname|user|identityfile|identitiesonly) '
    ```
 
    预期输出（四行；顺序以你的机器为准，这是打印结果，不要复制执行）：
@@ -575,7 +575,7 @@ pubkeyauthentication yes
    1) 从 `/etc/ssh/sshd_config` 找 `Port`、`ListenAddress`、`PermitRootLogin`、`PasswordAuthentication`、`PubkeyAuthentication`、`KbdInteractiveAuthentication`、`AuthorizedKeysCommand`。提示：`grep -nE`，模式用 `^[[:space:]]*(...)`。
 
       ```bash
-      # TODO: 用 grep -nE 找出这些配置行（行号 + 内容）
+      # TODO: 用 grep -nE 找出这些配置行（行号 + 内容） 我不会
       ```
 
       预期输出：能看到 `PermitRootLogin yes`、`PasswordAuthentication yes`、`KbdInteractiveAuthentication no`、`AuthorizedKeysCommand … ecs_config_instance_connect` 等行；行号以你的机器为准。
