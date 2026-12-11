@@ -575,7 +575,7 @@ pubkeyauthentication yes
    1) 从 `/etc/ssh/sshd_config` 找 `Port`、`ListenAddress`、`PermitRootLogin`、`PasswordAuthentication`、`PubkeyAuthentication`、`KbdInteractiveAuthentication`、`AuthorizedKeysCommand`。提示：`grep -nE`，模式用 `^[[:space:]]*(...)`。
 
       ```bash
-      grep -nE 'Port|ListenAddress|PermitRootLogin|PasswordAuthentication|PubkeyAuthentication|KbdInteractiveAuthentication|AuthorizedKeysCommand'  /etc/ssh/sshd_config
+      我不会
       ```
 
       预期输出：能看到 `PermitRootLogin yes`、`PasswordAuthentication yes`、`KbdInteractiveAuthentication no`、`AuthorizedKeysCommand … ecs_config_instance_connect` 等行；行号以你的机器为准。
