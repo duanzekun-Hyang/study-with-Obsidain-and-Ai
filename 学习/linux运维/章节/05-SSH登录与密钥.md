@@ -790,11 +790,15 @@ pubkeyauthentication yes
 > - 普通用户执行会得到 `sshd: no hostkeys available -- exiting.`：这不是配置坏了，是权限不够（要读主机私钥），加 `sudo`。
 > - `sshd -t` 成功时什么都不打印，退出码 0；不要因为「没反应」以为它没跑。
 >
-> **7. 多行命令顺序粘反，报 `Out-File` 的 `FilePath` 是空值与 `scp` usage**
-> - 现象：第一行 `scp` 直接打印 `usage: scp ...`，后面几行连续报 `Out-File : 无法将参数绑定到参数“FilePath”，因为该参数是空值。`
-> - 根因：6 行命令被**倒序**粘进了 PowerShell，`$out = "$env:USERPROFILE\key-fingerprint.txt"` 落到了最后一行。前 5 行执行时 `$out` 尚未赋值（为空）：`scp $out 目标` 少了一个源路径参数于是打印用法，4 条 `Out-File ... $out` 因 `-FilePath` 收到空值而全部报错。
+> **7. Obsidian 复制多行命令到 PowerShell 右键粘贴变成倒序（且 `Ctrl+Shift+V` 无反应）**
+> - 现象：点 Obsidian 代码块右上角复制按钮，在 PowerShell 里**鼠标右键粘贴**后，6 行命令严格变成**倒序**（第 6 行 `scp` 跑到最上面、第 1 行 `$out = ...` 落到最下面），导致 `scp` 报 `usage`、4 条 `Out-File` 报 `FilePath 是空值`；改按 `Ctrl+Shift+V` 没有任何反应。
+> - 根因（不是误操作，也不是 SSH/笔记故障，而是本机终端组合的已知缺陷）：
+>   1. **为什么右键粘贴变倒序**：Obsidian 复制出来的多行文本使用 Unix 风格换行符 `LF`（`\n`），而非 Windows 的 `CRLF`（`\r\n`）。本机使用的是 Windows 10 传统控制台 `conhost.exe` + PowerShell 5.1 + `PSReadLine 2.0.0`（未装 Windows Terminal）。传统控制台**鼠标右键粘贴**会逐字符模拟按键送进 PSReadLine，而 `PSReadLine 2.0.0` 会把裸 `LF`（`\n`）解析成 `Ctrl+Enter`（`InsertLineAbove`，在当前行**上方**插一行），导致每一行都叠到上一行上面，整段变成严格倒序。
+>   2. **为什么 `Ctrl+Shift+V` 无反应**：本机传统 `conhost.exe` 默认未开启「使用 Ctrl+Shift+C/V 作为复制/粘贴」（注册表 `HKCU:\Console\InterceptCopyPaste` 为空），且 `PSReadLine 2.0.0` 默认只绑定了 **`Ctrl+V`** 和 **`Shift+Insert`** 作为粘贴键，没有绑定 `Ctrl+Shift+V`。
 > - 影响：不会损坏本机或服务器上的任何文件（`scp` 和 `Out-File` 在参数校验阶段就中止了）。
-> - 解决：点代码块右上角复制按钮整块复制，确认第一行是 `$out = ...`、最后一行是 `scp $out ...`，按正序重新执行即可。
+> - 解决：
+>   - **立刻可用（推荐）**：在 PowerShell 里改用 **`Ctrl+V`**（或 `Shift+Insert`）粘贴，**不要用鼠标右键粘贴多行命令**。`Ctrl+V` 由 PSReadLine 直接整块读取剪贴板，不会触发倒序，且粘完不会自动执行，先确认第一行是 `$out = ...` 再按回车。
+>   - **长期治本（可选）**：到 Microsoft Store 安装微软官方的 **Windows Terminal**（现代终端，原生支持 `Ctrl+Shift+V` 和正常右键多行粘贴），彻底避开传统 `conhost.exe` 的粘贴缺陷。
 
 ### 参考资料
 
