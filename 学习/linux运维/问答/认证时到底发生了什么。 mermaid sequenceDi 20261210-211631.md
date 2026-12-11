@@ -3,7 +3,7 @@ type: 提问
 mode: 自由提问
 source: "[[学习/linux运维/章节/05-SSH登录与密钥|05-SSH登录与密钥]]"
 created: 2026-12-10 21:16
-reviewed: false
+reviewed: true
 ---
 ## 原文
 > **认证时到底发生了什么。**

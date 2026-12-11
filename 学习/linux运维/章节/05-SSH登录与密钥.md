@@ -14,12 +14,12 @@ status: 读前
 > 这三样是 M1 里「账号、SSH、sudo、防火墙」四项中的「SSH」那一项证据，第 06 课 P01 会直接引用：P01 要先把它们当「改前基线」跑一遍，再关 root 登录和密码登录。
 
 ## 完成标准
-- [ ] 从 Windows 用密钥免密登录成功
-- [ ] `~/.ssh` 为 700，`authorized_keys` 为 600
-- [ ] 新密钥 `id_ed25519_practice` 的公钥在 `authorized_keys` 里；`~/practice/05/key-fingerprint.txt` 记录的两边指纹一致
-- [ ] Windows 的 `~/.ssh/config` 里有 `Host ops`（`HostName` / `User` / `IdentityFile` / `IdentitiesOnly yes`），`ssh -G ops` 能读出这四项
-- [ ] `~/practice/05/sshd-baseline.txt` 记录 `Port`、`PermitRootLogin`、`PasswordAuthentication`、`PubkeyAuthentication`、主机密钥指纹，且与本机实际一致
-- [ ] 本课项目产出：`项目/scripts/ssh-audit.sh` 已部署到 `~/practice/project/scripts/`，能运行并把输出保存到 `~/practice/05/ssh-audit.out`
+- [x] 从 Windows 用密钥免密登录成功
+- [x] `~/.ssh` 为 700，`authorized_keys` 为 600
+- [x] 新密钥 `id_ed25519_practice` 的公钥在 `authorized_keys` 里；`~/practice/05/key-fingerprint.txt` 记录的两边指纹一致
+- [x] Windows 的 `~/.ssh/config` 里有 `Host ops`（`HostName` / `User` / `IdentityFile` / `IdentitiesOnly yes`），`ssh -G ops` 能读出这四项
+- [x] `~/practice/05/sshd-baseline.txt` 记录 `Port`、`PermitRootLogin`、`PasswordAuthentication`、`PubkeyAuthentication`、主机密钥指纹，且与本机实际一致
+- [x] 本课项目产出：`项目/scripts/ssh-audit.sh` 已部署到 `~/practice/project/scripts/`，能运行并把输出保存到 `~/practice/05/ssh-audit.out`
 
 ## 读前问题
 1. 用密钥登录时，私钥放在哪、公钥放在哪？服务器拿什么来验证「你就是你」？整个过程中私钥有没有被传到服务器上？这条链路比「输密码」安全在哪，又没有安全在哪？
@@ -835,4 +835,47 @@ SSH 分为三个阶段：传输层、用户认证层和连接层上。我们需�
 但是密码登录是有风险的，因为密码存在被暴力破解的可能。所以 root 用户尽量还是不要用密码去登录，因为 root 的权限非常大。
 ## AI 反馈
 
+> [!important] 最该改的 3 条
+> 1. **`StrictModes` 权限方向写反了**：总结写成「只有用户属组和 root 能修改」且担心别人「读取」公钥 → 实际 `StrictModes` 严禁**组（group）和其他人（other）有写权限**，属主只能是**登录用户本人或 root**；公钥本身可公开，真正导致冒用身份的风险是白名单被**修改**（追加他人公钥）。
+> 2. **公私钥生成时机与术语混淆**：总结写成「在建立 SSH 连接的过程中，会生成公钥和密钥」→ 实际登录用的是**公钥和私钥**，且是**提前**在本机用 `ssh-keygen` 生成好、把公钥事先写入 `authorized_keys` 的，不是每次建立连接时才生成。
+> 3. **加固目标范围写窄了**：总结只说「root 尽量不要用密码登录」→ 实际基线加固不仅要禁止 root 直接 SSH 登录（`PermitRootLogin no`），还要**全面关闭密码登录**（`PasswordAuthentication no`，并确认 `KbdInteractiveAuthentication no`），日常统一走「普通用户 + 密钥 + `sudo`」。
+
+> [!note]- 详细反馈
+> ### 🔮 猜测对照
+> - **第 1 题（密钥位置与安全性）**：猜对了「私钥在本机不上传、公钥在服务器、密码可被破解、私钥会泄露」。需要补清两点：① 验证靠的是客户端用私钥对本次会话挑战**签名**、服务器用公钥**验签**；② SSH 里的密码本身是加密传输的（不是明文），密码的弱点在于可被暴力猜解/撞库，且泄露后无法按设备逐把吊销。
+> - **第 2 题（权限 777 / 属主错为何被拒、`sudo chown`）**：猜对了权限过宽不安全会被拒、改属主需要管理员权限。需要补清：不只是 777，只要家目录、`~/.ssh`、`authorized_keys` 任一层对**组或其他人可写**，或属主不是本人/root，`StrictModes` 就会直接拒签且客户端只看到 `Permission denied (publickey)`。
+> - **第 3 题（`PermitRootLogin`/`PasswordAuthentication` 与生效时机）**：猜对了改前要验证新钥匙、留旧会话防失联。**你原来以为**「改完立刻重连就会生效」，**其实是**不会——`sshd` 在启动时把配置读进内存，必须先 `sudo sshd -t` 查语法、再 `sudo systemctl restart ssh.service`，之后的新连接才会按新规则执行（已建立的旧会话不受影响）。
+> - **第 4 题（`~/.ssh/config`、`ssh -G`、优先级）**：猜对了 `Host ops` 能封装 IP 简化登录。原来不清楚的部分：`ssh -G ops` 不连接服务器、直接打印最终解析配置用于排障；优先级是「命令行 > `~/.ssh/config` > `/etc/ssh/ssh_config` > 默认值」，单值先到先得，`IdentityFile` 则多值累加。
+> - **第 5 题（`known_hosts` 与主机密钥变化）**：原来不清楚。首次连接在确认服务器主机密钥（TOFU）；同一 IP 主机密钥变化时不能直接删记录，应先通过可信渠道（如 Workbench 查 `/etc/ssh/ssh_host_ed25519_key.pub` 指纹）核对原因，确认无误后再用 `ssh-keygen -R` 清理旧记录。
+>
+> ### ✅ 抓住的要点
+> - 记住了 SSH 分三层（传输层、用户认证层、连接层），并建立了「按报错阶段定位排障」的意识。
+> - 明确了私钥留本机不外传、公钥传服务器的基本分工。
+> - 结合本机检查结果指出了 `PermitRootLogin=yes` 和 `PasswordAuthentication=yes` 的暴力破解风险。
+>
+> ### ❌ 理解错误
+> - **把「组不可写」写成了「属组可修改」，并混淆了读与写的风险**：总结说「目录权限要设置成只有用户属组和 root 能够有权限修改……如果让其他用户组或其他人能够读取或修改，就可能导致他们冒用我们的身份进行登录」。讲义第三节明确写着：`StrictModes` 要求「家目录、`~/.ssh`、`authorized_keys` **不能被组或其他用户写**」「属主必须是**登录用户本人或 root**」。公钥本身可以公开，别人读到公钥推不出私钥；真正能冒用身份的是**写权限**（往 `authorized_keys` 里塞入自己的公钥）。
+> - **混淆了密钥对生成时机与称呼**：总结说「在建立 SSH 连接的过程中，会生成公钥和密钥」。讲义第二节讲的是「公钥和私钥」，它们是用 `ssh-keygen` 事先生成好的；建立连接时只做传输层会话加密协商与用户认证层的挑战-签名验证，不会重新生成登录公私钥对。
+> - **加固范围不完整**：总结说「root 用户尽量还是不要用密码去登录」。讲义 4.3 与 M1 验收标准要求的是 `PermitRootLogin no`（直接禁用 root SSH 登录）且 `PasswordAuthentication no`（普通用户也不走密码），而不是只限制 root 不用密码。
+>
+> ### ⚠️ 遗漏的重要内容（按重要性排序）
+> 1. **密钥认证的挑战-签名机制**：未说明登录时客户端如何用私钥对会话挑战签名、服务端用公钥验签（私钥不离本机、签名绑定会话防重放）。
+> 2. **客户端配置 `~/.ssh/config` 与 `ssh -G`**：未总结 `Host` 别名、`IdentitiesOnly yes`（防乱递钥匙触发 `MaxAuthTries`）、配置四层优先级与 `Host *` 放最后，以及用 `ssh -G` 不连接排查配置。
+> 3. **`sshd_config` 的生效机制、优先级与安全修改流程**：未总结 `sshd` 启动时读入内存（改后须 `sudo sshd -t` + `systemctl restart ssh.service` 才对新连接生效、旧会话不受影响），以及「第一个值胜出、`sshd_config.d/` 片段优先于主文件」的规则。
+> 4. **主机密钥与 `known_hosts`（TOFU）**：未总结首次连接的指纹确认与主机密钥变化时的可信渠道核对流程（`ssh-keygen -lf` 核对 + `ssh-keygen -R` 删旧记录）。
+> 5. **关密码登录的联动项与备用通道**：未提 `KbdInteractiveAuthentication` 必须为 `no` 才能彻底关掉 PAM 密码路径，以及改配置前保留 Workbench / 已登录旧会话作为后路。
+>
+> ### 🛠 实操检查
+> - 对照 [[学习/linux运维/实操/05-验收结果]]，本课 **4 / 4 全部通过**，6 条「完成标准」均已达标并为你勾选为 `- [x]`。
+> - 「我的实操记录」已按任务 4 要求贴入两条预期的 `WARN` 输出。
+> - 两项顺手确认（不影响通过）：① 确认 [[学习/linux运维/项目/里程碑/M1-基线加固]] 已补录第 05 课证据；② 之前误在服务器家目录生成的 `:USERPROFILE.sshid_ed25519_practice*` 若还未清理，可按文末附录第 1 条核对后删除。
+>
+> ### 🔗 和你划线提问相关的点
+> - [[学习/linux运维/问答/authorized_keys 是什么。 它是「允许哪些公钥 20261210-211004]]：`AuthorizedKeysFile` 是路径配置项，`authorized_keys` 才是白名单文件本身，由 sshd 查权限并验签。
+> - [[学习/linux运维/问答/认证时到底发生了什么。 mermaid sequenceDi 20261210-211631]]：公私钥认证 1～6 步全在用户认证层内部，客户端只报笼统的 `Permission denied (publickey)` 是为了防探针，精确定位要看 `ssh -vvv` 和服务端日志。
+> - [[学习/linux运维/问答/生活类比。 你手里有一本通讯录，门卫室有一本值班手册。你改自 20261210-212922]]：`~/.ssh/config`（下一次连接即时生效）、`sshd_config`（重启后对新连接生效）、`known_hosts`（单方面主机指纹记录）三者分工不同。
+> - [[学习/linux运维/问答/配置的优先级是： 命令行参数 ~ .ssh config e 20261210-151858]]：客户端配置按四层从高到低「先到先得」（单值选项），但 `IdentityFile` 是多值累加，`-i` 只是插队排到最前。
+> - [[学习/linux运维/问答/配置的优先级：第一个值胜出，片段优先。 sshd_confi 20261210-215545]]：`sshd_config` 也是「第一个值胜出」，Ubuntu 把 `Include /etc/ssh/sshd_config.d/*.conf` 放在顶部，片段按字母序先读到的胜出，最终结果用 `sudo sshd -T` 确认。
+
 ## 测验记录
+- 2026-12-11 读后测验：[[学习/linux运维/测验/05-SSH登录与密钥 读后 20261211-1419]]（进行中）
