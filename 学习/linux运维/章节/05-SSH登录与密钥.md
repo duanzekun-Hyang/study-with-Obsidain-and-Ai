@@ -623,7 +623,7 @@ Passwordauthentication=yes，也就是说允许密码登录，但是密码是有
    EOF
    ```
 
-   把 `<…>` 两处换掉再执行（`HostKeyFingerprint` 必须是上面第 4 条命令打出来的那串）。写完用 `cat ~/practice/05/sshd-baseline.txt` 检查一遍。
+   把 `<…>` 两处（**连同尖括号 `<` `>` 一起**）换掉再执行：`HostKeyFingerprint=` 后面只填第 4 条命令输出的**第二列**（即 `SHA256:` 开头那一串，不要前面的 `256` 和后面的 `root@… (ED25519)`）；`# 风险：` 用你自己的话写在一行里。写完用 `cat ~/practice/05/sshd-baseline.txt` 检查一遍。
 
    > [!note] 为什么 `Port=22`、`PubkeyAuthentication=yes` 在配置里搜不到
    > 它们是**默认值**：`sshd_config` 里没写 `Port`，`sshd` 默认 22，而实际监听由 `ssh.socket` 的 `ListenStream` 决定；`PubkeyAuthentication` 默认就是 `yes`。记录里写的是「生效值」，不是「文件里有几行」——这正是 `sshd -T` 存在的意义。
