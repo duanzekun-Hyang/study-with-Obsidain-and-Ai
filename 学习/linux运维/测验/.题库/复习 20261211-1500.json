@@ -1,3 +1,0 @@
-[
- "## 第 4 题\n> [!question] 题型：排障场景\n> 同事给监控账号 `monitor` 写了一份 sudo 授权片段，直接放到了 `/etc/sudoers.d/monitor.conf`，权限是 `0440 root:root`。但 `monitor` 执行被授权的命令时仍报 `not allowed`，且没有任何语法报错提示。\n> 1. 你以管理员身份登录服务器后，先查看 `monitor` 当前实际生效的 sudo 授权，对应的命令？\n> 2. 为什么 `/etc/sudoers.d/monitor.conf` 的规则没有生效且不报错？应该怎么修复并验证？\n\n**我的回答：**"
-]

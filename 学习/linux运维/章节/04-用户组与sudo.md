@@ -649,3 +649,4 @@ duanzekun@iZbp128c7gtbt4q4v14htmZ:/home$ sudo -u opsdeploy sudo -n /usr/bin/syst
 ## 测验记录
 
 - 2026-12-10 读后测验：[[学习/linux运维/测验/04-用户组与sudo 读后 20261210-1012]]（2/4）
+- 2026-12-11 复习（D+1）：[[学习/linux运维/测验/复习 20261211-1500]] 1.5/4

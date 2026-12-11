@@ -1,6 +1,0 @@
-{
- "1": "- 不能；Linux 内核会忽略脚本上的 SUID 位（内核按 `#!` 实际加载执行的是普通解释器 `bash`，脚本仍以发起者 `opsdeploy` 的身份运行）。\n- `/usr/bin/passwd` 是内核直接加载的二进制程序，SUID 会把运行期的有效用户 ID（EUID）临时设为属主 `root`；进程退出后 EUID 随之消失（且程序内按 RUID 限定操作范围，不开启 root shell）。",
- "2": "- 规则按「用户 主机=(Runas) 标签: 绝对路径命令+参数」写成 `auditor ALL=(root) NOPASSWD: /usr/bin/journalctl -u ssh -n 50`（不能带 `sudo` 前缀，命令须用绝对路径且参数序列完全一致）。\n- 校验命令写出 `visudo -c -f ~/practice/04/sudoers-auditor`（加不加 `sudo` 均可，必须同时包含 `-c` 只检查、`-f` 和草稿文件路径）。",
- "3": "- 第一步写出 `sudo chown duanzekun:duanzekun ~/practice/03/site/logs/app.log`（或使用 `$(id -un):$(id -gn)`），必须带 `sudo` 才能从 `root` 改回属主。\n- 用 `&&` 串联 `chmod 640 ~/practice/03/site/logs/app.log`（可带 `sudo`，数字模式 `640` 不可省略）。",
- "4": "- 使用 `sudo -l -U monitor` 查看 `monitor` 的实际授权（必须带 `-U monitor`，不能只写 `sudo -l`）。\n- `sudo` 读取 `/etc/sudoers.d/` 时会静默跳过文件名中包含 `.`（或以 `~` 结尾）的文件，所以 `monitor.conf` 被忽略且不报错。\n- 修复需把文件改名为不含 `.` 的名字（如 `/etc/sudoers.d/monitor`），再用 `sudo visudo -c -f /etc/sudoers.d/monitor` 校验语法，并用 `sudo -l -U monitor`（或实际执行）验证规则已生效。"
-}
