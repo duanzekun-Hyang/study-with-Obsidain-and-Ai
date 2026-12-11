@@ -2479,7 +2479,7 @@ async function gradeQuestionInner(app, Notice, ctx, file, ph) {
   try {
     if (feynman) snapshot(app);
     // 普通测验的批改只读：结算（得分、日期、进度表、卡片）由脚本做，AI 不再改文件
-    out = await runClaude(ACTIONS.grade(ctx), cwd, { edit: feynman, minutes: 5, model: S.gradeModel });
+    out = await runClaude(ACTIONS.grade(ctx), cwd, { edit: feynman, minutes: 5, model: S.gradeModel, progressTitle: `${S.ai} · 批改第 ${ctx.qno} 题` });
   } catch (e) {
     const quota = e && e.code === 'QUOTA';
     await replaceOrAppend(app, file, ph, `> [!warning] 第 ${ctx.qno} 题这次没批改上（${quota ? 'AI 额度用完了' : '工具问题，已记进待修清单'}）\n> 不影响继续答题：${ctx.hasNext ? '直接答下一题' : '先做别的'}。之后按 Ctrl+Shift+S，菜单最上面会出现「🩺」，选它重新批改这一题。`);
@@ -2540,15 +2540,15 @@ async function runAction(app, Notice, tp, action, ctx, file) {
     const f = app.vault.getAbstractFileByPath(ctx.projectDir && p.startsWith(ctx.projectDir + '/') ? p : rel(p));
     if (f) await app.workspace.getLeaf(true).openFile(f);
   };
-  const waitNotice = new Notice(`⏳ ${S.ai} 正在${LABELS[action]}…（可以继续看别的笔记）`, 0);
+  const waitNotice = S.backend === 'agy' ? null : new Notice(`⏳ ${S.ai} 正在${LABELS[action]}…（可以继续看别的笔记）`, 0);
   const readOnly = action === 'today' || action === 'map' || action === 'resume';
   let out;
   const started = Date.now();
   try {
     if (!readOnly) snapshot(app);
-    out = await runClaude(ACTIONS[action](ctx), cwd, { edit: !readOnly, minutes: 12 });
+    out = await runClaude(ACTIONS[action](ctx), cwd, { edit: !readOnly, minutes: 25, progressTitle: `${S.ai} · ${LABELS[action]}` });
   } catch (e) {
-    waitNotice.hide();
+    if (waitNotice) waitNotice.hide();
     const fb = FALLBACK[action] ? FALLBACK[action](ctx) : '稍后再试一次';
     if (e && e.code === 'QUOTA') new Notice(`⏸ ${e.message}\n\n先这样继续：${fb}`, 20000);
     else {
@@ -2559,7 +2559,7 @@ async function runAction(app, Notice, tp, action, ctx, file) {
     if (action === 'next' || action === 'resume' || action === 'today') { const f = app.vault.getAbstractFileByPath(rel(ctx.skill ? '路线图.md' : '进度.md')); if (f) await app.workspace.getLeaf(true).openFile(f); }
     return;
   }
-  waitNotice.hide();
+  if (waitNotice) waitNotice.hide();
   if (!readOnly) await fixChangedTables(app, ctx, started);
   const { ctl, body } = parseOutput(out);
 

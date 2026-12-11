@@ -159,6 +159,196 @@ function parseAgyStream(raw) {
   return { result, delta };
 }
 
+function shortPath(p) {
+  const s = String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
+  if (!s) return '';
+  const parts = s.split('/').filter(Boolean);
+  const tail = parts.length > 2 ? parts.slice(-2).join('/') : parts.join('/');
+  return tail.length > 42 ? '…' + tail.slice(-41) : tail;
+}
+
+function shortText(t, max = 44) {
+  const s = String(t || '').replace(/\s+/g, ' ').trim();
+  return s.length > max ? s.slice(0, max - 1) + '…' : s;
+}
+
+function describeAgyTool(name, params) {
+  const n = String(name || '');
+  const p = params && typeof params === 'object' ? params : {};
+  const fp = shortPath(p.Path || p.AbsolutePath || p.TargetFile || p.File || p.DirectoryPath || p.SearchDirectory || '');
+  if (/^(read_file|view_file|view_file_outline|view_code_item)$/i.test(n)) return `📖 读取 ${fp || '文件'}`;
+  if (/^(write_file|write_to_file)$/i.test(n)) return `✏️ 写入 ${fp || '文件'}`;
+  if (/^(edit_file|replace_file_content|multi_replace_file_content|sed_file)$/i.test(n)) return `📝 修改 ${fp || '文件'}`;
+  if (/^(list_dir|find_by_name)$/i.test(n)) return `📂 查看目录 ${fp || '.'}`;
+  if (/^grep_search$/i.test(n)) return `🔎 检索笔记：${shortText(p.Query || p.Pattern || '') || '关键词'}`;
+  if (/^search_web$/i.test(n)) return `🌐 联网搜索：${shortText(p.query || p.Query || '') || '资料'}`;
+  if (/^read_url_content$/i.test(n)) return `🌐 读取网页：${shortText(p.Url || p.url || '') || '页面'}`;
+  if (/^run_command$/i.test(n)) return `💻 执行命令：${shortText(p.toolSummary || p.CommandLine || '') || '终端命令'}`;
+  if (/^update_focus$/i.test(n)) return `🎯 ${shortText(p.focus || '') || '切换阶段'}`;
+  if (/^update_steps$/i.test(n)) return '📋 更新执行步骤';
+  return `🔧 调用工具：${n || '未知'}`;
+}
+
+function parseAgyEventLine(line, state) {
+  const t = String(line || '').trim();
+  if (!t || t[0] !== '{') return null;
+  let obj;
+  try { obj = JSON.parse(t); } catch (_) { return null; }
+  if (obj.event === 'init') {
+    const m = obj.init && obj.init.model;
+    return { status: m ? `已启动（${m}），正在理解任务…` : '已启动，正在理解任务…', log: m ? `🚀 启动模型：${m}` : '🚀 已启动' };
+  }
+  if (obj.event === 'step_update' && obj.step_update) {
+    const u = obj.step_update;
+    if (u.step_type === 'tool') {
+      const name = u.tool_name || (u.tool_info && u.tool_info.name) || '';
+      const params = (u.tool_info && u.tool_info.parameters) || {};
+      const desc = describeAgyTool(name, params);
+      const key = `${u.step_index}:${name}`;
+      if (u.state === 'ERROR') {
+        return { status: `⚠️ ${desc}（失败，尝试继续）`, log: `⚠️ ${desc}（失败）` };
+      }
+      if (u.state === 'DONE') {
+        const first = !state.seenTools.has(key);
+        if (first) state.seenTools.add(key);
+        return { status: '🧠 正在思考下一步…', log: first ? desc : null };
+      }
+      if (!state.seenTools.has(key)) {
+        state.seenTools.add(key);
+        return { status: desc, log: desc };
+      }
+      return { status: desc, log: null };
+    }
+    if (u.step_type === 'agent_response') {
+      if (u.text_delta) {
+        state.textLen += u.text_delta.length;
+        const firstGen = !state.genLogged;
+        if (firstGen) state.genLogged = true;
+        return {
+          status: `✍️ 正在生成内容（已输出 ${state.textLen} 字）…`,
+          log: firstGen ? '✍️ 开始生成正文内容…' : null,
+        };
+      }
+      if (u.state === 'DONE' && state.textLen === 0) {
+        return { status: '🧠 思考完成，准备下一步操作…', log: null };
+      }
+    }
+  }
+  if (obj.event === 'result') {
+    const err = obj.result && obj.result.status === 'ERROR';
+    return { status: err ? '❌ 执行出错' : '✅ 已完成，正在整理结果…', log: err ? '❌ 执行出错' : '✅ 生成完成' };
+  }
+  return null;
+}
+
+function formatElapsed(ms) {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+/** 在 Obsidian 右下角显示实时进度浮窗（非阻塞，可折叠/关闭；无 DOM 环境自动退化为空实现）。 */
+function createProgressBox(title, { minutes = 25 } = {}) {
+  const noop = { update() {}, close() {} };
+  if (typeof document === 'undefined' || !document.body) return noop;
+  try {
+    let stack = document.getElementById('study-ai-progress-stack');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.id = 'study-ai-progress-stack';
+      stack.style.cssText = 'position:fixed;right:18px;bottom:36px;z-index:9999;display:flex;flex-direction:column;gap:8px;width:348px;max-width:calc(100vw - 36px);pointer-events:none;font-family:var(--font-interface);';
+      document.body.appendChild(stack);
+    }
+    const card = document.createElement('div');
+    card.style.cssText = 'pointer-events:auto;background:var(--background-secondary);border:1px solid var(--background-modifier-border);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,0.22);overflow:hidden;color:var(--text-normal);font-size:12px;line-height:1.45;';
+
+    const head = document.createElement('div');
+    head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;background:var(--background-secondary-alt,var(--background-primary-alt));border-bottom:1px solid var(--background-modifier-border);';
+    const titleEl = document.createElement('div');
+    titleEl.textContent = `⏳ ${title}`;
+    titleEl.style.cssText = 'font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;';
+    const right = document.createElement('div');
+    right.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;color:var(--text-muted);font-variant-numeric:tabular-nums;';
+    const timerEl = document.createElement('span');
+    timerEl.textContent = `00:00 / ${minutes}m`;
+    const toggleBtn = document.createElement('button');
+    toggleBtn.textContent = '▾';
+    toggleBtn.title = '折叠 / 展开进度详情';
+    toggleBtn.style.cssText = 'border:none;background:transparent;color:var(--text-muted);cursor:pointer;padding:0 3px;font-size:12px;line-height:1;box-shadow:none;';
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = '×';
+    closeBtn.title = '隐藏进度框（后台任务继续运行）';
+    closeBtn.style.cssText = 'border:none;background:transparent;color:var(--text-muted);cursor:pointer;padding:0 3px;font-size:14px;line-height:1;box-shadow:none;';
+    right.append(timerEl, toggleBtn, closeBtn);
+    head.append(titleEl, right);
+
+    const body = document.createElement('div');
+    body.style.cssText = 'padding:8px 10px;display:flex;flex-direction:column;gap:6px;';
+    const statusEl = document.createElement('div');
+    statusEl.textContent = '🚀 正在启动 Antigravity…';
+    statusEl.style.cssText = 'padding:5px 8px;border-radius:5px;background:var(--background-primary);border-left:3px solid var(--interactive-accent);color:var(--text-normal);word-break:break-word;user-select:text;';
+    const logEl = document.createElement('div');
+    logEl.style.cssText = 'max-height:112px;overflow-y:auto;padding:5px 7px;border-radius:5px;background:var(--background-primary-alt,var(--background-primary));color:var(--text-muted);font-family:var(--font-monospace);font-size:11px;line-height:1.45;white-space:pre-wrap;word-break:break-word;user-select:text;';
+    body.append(statusEl, logEl);
+    card.append(head, body);
+    stack.appendChild(card);
+
+    let collapsed = false;
+    toggleBtn.addEventListener('click', () => {
+      collapsed = !collapsed;
+      body.style.display = collapsed ? 'none' : 'flex';
+      toggleBtn.textContent = collapsed ? '▸' : '▾';
+    });
+
+    const startedAt = Date.now();
+    let lastActivityAt = startedAt;
+    let baseStatus = statusEl.textContent;
+    const logs = [];
+    let closed = false;
+
+    const renderStatus = () => {
+      const idleSec = Math.floor((Date.now() - lastActivityAt) / 1000);
+      statusEl.textContent = idleSec >= 25 ? `${baseStatus}（等待响应 ${idleSec}s）` : baseStatus;
+    };
+
+    const tick = setInterval(() => {
+      if (closed) return;
+      timerEl.textContent = `${formatElapsed(Date.now() - startedAt)} / ${minutes}m`;
+      renderStatus();
+    }, 1000);
+
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      clearInterval(tick);
+      try {
+        card.remove();
+        if (stack && !stack.childElementCount) stack.remove();
+      } catch (_) {}
+    };
+    closeBtn.addEventListener('click', close);
+
+    const update = (status, logLine) => {
+      if (closed) return;
+      lastActivityAt = Date.now();
+      if (status) baseStatus = status;
+      renderStatus();
+      if (logLine) {
+        const line = `[${formatElapsed(lastActivityAt - startedAt)}] ${logLine}`;
+        logs.push(line);
+        if (logs.length > 30) logs.shift();
+        logEl.textContent = logs.join('\n');
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+    };
+
+    return { update, close };
+  } catch (_) {
+    return noop;
+  }
+}
+
 // ---------- 输出清理：去掉 Claude Code「讲解型输出风格」的 Insight 块（v3.6） ----------
 function cleanOutput(text) {
   return fixTablePipes(String(text || '').replace(/^[ \t]*`?[★✶✻✦]\s*Insight[^\n]*\n[\s\S]*?\n[ \t]*`?[─━-]{8,}`?[ \t]*(?:\n|$)/gm, '').replace(/\n{3,}/g, '\n\n').trim()).text;
@@ -293,7 +483,7 @@ const q = (a) => (/[\s"&|<>^()]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a);
 
 /** 后台运行 AI：prompt 走标准输入，返回最终回答文本。 */
 function run(s, prompt, cwd, opts = {}) {
-  const { edit = true, minutes = 10, model = '' } = opts;
+  const { edit = true, minutes = 10, model = '', progressTitle = '', onProgress = null } = opts;
   const once = () => new Promise((resolve, reject) => {
     let call;
     if (s.backend !== 'codex') { const miss = resolveProgram(s); if (miss) return reject(new Error(miss)); }
@@ -306,17 +496,46 @@ function run(s, prompt, cwd, opts = {}) {
         : spawn(call.cmd, call.args, { cwd, env: { ...process.env, ...call.env }, windowsHide: true });
     } catch (e) { return reject(e); }
     let out = '', err = '', done = false;
-    const timer = setTimeout(() => { if (!done) { done = true; try { child.kill(); } catch (_) {} reject(new Error(`超过 ${minutes} 分钟没有完成，已停止`)); } }, minutes * 60 * 1000);
+    const progressBox = s.backend === 'agy' && progressTitle ? createProgressBox(progressTitle, { minutes }) : null;
+    const emitProgress = (status, logLine) => {
+      if (progressBox) progressBox.update(status, logLine);
+      if (typeof onProgress === 'function') { try { onProgress({ status, log: logLine }); } catch (_) {} }
+    };
+    const agyState = { buf: '', seenTools: new Set(), textLen: 0, genLogged: false, lastRetryLogAt: 0 };
+    const cleanup = () => { clearTimeout(timer); if (progressBox) progressBox.close(); };
+    const timer = setTimeout(() => { if (!done) { done = true; cleanup(); try { child.kill(); } catch (_) {} reject(new Error(`超过 ${minutes} 分钟没有完成，已停止`)); } }, minutes * 60 * 1000);
     child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
-    child.stdout.on('data', (d) => { out += d; });
-    child.stderr.on('data', (d) => { err += d; if (err.length > 200000) err = err.slice(-100000); });
+    child.stdout.on('data', (d) => {
+      out += d;
+      if (s.backend === 'agy' && (progressBox || onProgress)) {
+        agyState.buf += d;
+        let idx;
+        while ((idx = agyState.buf.indexOf('\n')) !== -1) {
+          const line = agyState.buf.slice(0, idx);
+          agyState.buf = agyState.buf.slice(idx + 1);
+          const ev = parseAgyEventLine(line, agyState);
+          if (ev) emitProgress(ev.status, ev.log);
+        }
+      }
+    });
+    child.stderr.on('data', (d) => {
+      err += d;
+      if (err.length > 200000) err = err.slice(-100000);
+      if (s.backend === 'agy' && (progressBox || onProgress) && /retry|timeout|deadline exceeded|EOF|reset by peer/i.test(d)) {
+        const now = Date.now();
+        if (now - agyState.lastRetryLogAt > 15000) {
+          agyState.lastRetryLogAt = now;
+          emitProgress('⚠️ 网络波动，Antigravity 正在重试…', '⚠️ 网络波动，等待重试…');
+        }
+      }
+    });
     child.on('error', (e) => {
-      if (done) return; done = true; clearTimeout(timer);
+      if (done) return; done = true; cleanup();
       const which = s.backend === 'codex' ? 'codex路径' : s.backend === 'dsh' ? 'dsh路径' : s.backend === 'agy' ? 'agy路径' : 'claude路径';
       reject(new Error(e.code === 'ENOENT' ? `找不到程序 ${call.cmd}，请检查「学习设置.md」里的 ${which}` : e.message));
     });
     child.on('close', (code) => {
-      if (done) return; done = true; clearTimeout(timer);
+      if (done) return; done = true; cleanup();
       if (s.backend === 'agy') {
         const { result, delta } = parseAgyStream(out);
         if (result && result.status === 'ERROR') {
@@ -411,5 +630,5 @@ function terminalLauncher(s) {
 
 // Templater 要求 Scripts 文件夹里每个文件都导出函数，所以导出一个函数并把工具挂在上面
 function lib_ai() { return 'lib_ai 是学习工作流的内部模块，不用直接调用'; }
-Object.assign(lib_ai, { AI_KEYS, AI_HELP, BACKENDS, readAISettings, buildCall, run, terminalLauncher, label, terminalName, resolveProgram, cleanOutput, quotaError, fixTablePipes });
+Object.assign(lib_ai, { AI_KEYS, AI_HELP, BACKENDS, readAISettings, buildCall, run, terminalLauncher, label, terminalName, resolveProgram, cleanOutput, quotaError, fixTablePipes, parseAgyEventLine, createProgressBox });
 module.exports = lib_ai;

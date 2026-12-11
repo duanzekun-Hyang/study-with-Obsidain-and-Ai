@@ -107,7 +107,7 @@ function safeName(text) {
 }
 
 function runClaude(prompt, cwd, S) {
-  return S.AI.run(S, prompt, cwd, { edit: false, minutes: TIMEOUT_MINUTES, model: S.askModel });
+  return S.AI.run(S, prompt, cwd, { edit: false, minutes: TIMEOUT_MINUTES, model: S.askModel, progressTitle: `${S.AI.label(S)} · 划线提问` });
 }
 
 // 阅读视图里没有编辑器，直接写源文件：先尝试把选中文字替换成「原文 + ❓链接」，
