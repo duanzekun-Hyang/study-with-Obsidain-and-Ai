@@ -1,7 +1,0 @@
-{
- "1": "- 客户端用本地私钥对本次会话的挑战数据签名并只发送签名，服务器用 `authorized_keys` 里的公钥验证签名；私钥全程留在本机、绝不传给服务器。\n- 密码可被公网暴力猜解/撞库且泄露后难按设备单独吊销；密钥无法被暴力枚举，泄露时只需删掉 `authorized_keys` 中对应那一行即可逐把吊销。",
- "2": "- `sshd` 默认开启 `StrictModes`，要求家目录、`~/.ssh` 和 `authorized_keys` 都不能对组或其他人有写权限，且 `authorized_keys` 属主必须是登录用户本人或 root，否则视为白名单可能被篡改而直接拒绝。\n- 只有「能修改」`authorized_keys` 才会导致冒用身份（他人可往里面追加自己的公钥登录）；单纯读到公钥无法推导出私钥，不能用来登录。",
- "3": "- 使用 `sudo sshd -T`（必须带 `sudo` 且大写 `-T`）输出服务端最终生效配置。\n- 通过管道接 `grep -Ei`（或等效忽略大小写的多关键字筛选）并用单引号包住含 `|` 的模式，正确筛出 `permitrootlogin` 与 `passwordauthentication`。",
- "4": "- `IdentitiesOnly yes` 限制只尝试显式指定的钥匙，避免把默认钥匙和 agent 里的钥匙挨个递给服务器而触发 `MaxAuthTries`（认证失败次数过多）；`Host *` 放最后是因为配置按从上到下「第一个出现的值胜出」，放前面会抢先覆盖具体主机的配置。\n- 使用 `ssh -G ops` 查看解析后的客户端最终配置。",
- "5": "- `sshd` 在启动时把配置读入内存，改磁盘文件不会自动生效；安全步骤：先保留当前已登录会话/确认 Workbench 备用通道（并提前确认密钥登录可用），再运行 `sudo sshd -t` 检查语法，通过后执行 `sudo systemctl restart ssh.service` 并新开窗口验证。\n- `sshd_config` 对同一关键字遵循「第一个值胜出」原则，`/etc/ssh/sshd_config.d/*.conf` 按文件名字母序依次读取；`50-cloud-init.conf` 排在 `99-hardening.conf` 前面被先读到，所以 `yes` 胜出、后面的 `no` 被忽略。"
-}
