@@ -692,7 +692,10 @@ Passwordauthentication=yes，也就是说允许密码登录，但是密码是有
 
 ### 我的实操记录
 %% 遇到的报错、自己的发现贴在这里（用代码块）。 %%
-
+```bash
+WARN PermitRootLogin            yes：root 可以用密码直接登录，暴力破解的目标
+WARN PasswordAuthentication     yes：允许密码登录，可被暴力破解；改 no 之前先确认密钥能登录
+```
 ## 排障与扩展附录
 
 > [!note]- 版本差异与命令速查（第一遍先不用展开，动手或查阅时按需点开）
