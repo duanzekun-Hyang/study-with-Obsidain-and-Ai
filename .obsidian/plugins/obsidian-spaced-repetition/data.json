@@ -28,7 +28,7 @@
     "reviewReminderShowNotice": true,
     "reviewReminderPlaySound": true,
     "reviewReminderBounceDock": true,
-    "enableNoteReviewPaneOnStartup": true,
+    "enableNoteReviewPaneOnStartup": false,
     "tagsToReview": [
       "#review"
     ],
@@ -52,7 +52,7 @@
     "flashcardWidthPercentage": 60.009765625,
     "flashcardHeightPercentageMobile": 100,
     "flashcardWidthPercentageMobile": 100,
-    "flashcardAgainText": "Again",
+    "flashcardAgainText": "重来",
     "flashcardEasyText": "简单",
     "flashcardGoodText": "记得",
     "flashcardHardText": "较难",

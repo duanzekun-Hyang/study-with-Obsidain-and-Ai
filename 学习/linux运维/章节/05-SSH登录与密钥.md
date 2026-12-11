@@ -3,7 +3,9 @@ type: 章节
 lesson: "05"
 status: 读前
 ---
-所属：[[学习/linux运维/路线图]] · 本课目标：生成 ed25519 密钥，配置 `authorized_keys` 和 `~/.ssh/config`，理解 `sshd_config` 关键项
+❌ 任务3：sshd-baseline.txt 里 PermitRootLogin/PasswordAuthentication/PubkeyAuthentication/Port/HostKeyFingerprint 与本机实际一致，含一行你自己的风险说明
+
+提示：记录要来自这台机器：PermitRootLogin、PasswordAuthentication、PubkeyAuthentication 从 /etc/ssh/sshd_config（和 sshd_config.d/ 片段）里读；Port 看实际监听（ss -tln），不一定是 sshd_config 里的一行；HostKeyFingerprint 用 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub 取。另起一行写 # 风险：……（你自己的话，至少十来个字）。所属：[[学习/linux运维/路线图]] · 本课目标：生成 ed25519 密钥，配置 `authorized_keys` 和 `~/.ssh/config`，理解 `sshd_config` 关键项
 
 > [!info] 本课在项目中的位置
 > 里程碑 M1「上线与加固」（第 01～06 课）——本课产出：
@@ -575,7 +577,10 @@ pubkeyauthentication yes
    1) 从 `/etc/ssh/sshd_config` 找 `Port`、`ListenAddress`、`PermitRootLogin`、`PasswordAuthentication`、`PubkeyAuthentication`、`KbdInteractiveAuthentication`、`AuthorizedKeysCommand`。提示：`grep -nE`，模式用 `^[[:space:]]*(...)`。
 
       ```bash
-      我不会
+      84:KbdInteractiveAuthentication no
+149:PasswordAuthentication yes
+151:AuthorizedKeysCommand /usr/bin/ecs_config_instance_connect --uid %U
+152:AuthorizedKeysCommandUser nobody
       ```
 
       预期输出：能看到 `PermitRootLogin yes`、`PasswordAuthentication yes`、`KbdInteractiveAuthentication no`、`AuthorizedKeysCommand … ecs_config_instance_connect` 等行；行号以你的机器为准。

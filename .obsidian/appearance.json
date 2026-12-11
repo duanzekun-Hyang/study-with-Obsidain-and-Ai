@@ -1,4 +1,7 @@
 {
   "theme": "obsidian",
-  "showRibbon": true
+  "showRibbon": true,
+  "enabledCssSnippets": [
+    "study-reading"
+  ]
 }

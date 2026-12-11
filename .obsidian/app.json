@@ -1,5 +1,7 @@
 {
   "showLineNumber": false,
   "showInlineTitle": true,
-  "readableLineLength": true
+  "readableLineLength": true,
+  "foldHeading": true,
+  "foldIndent": true
 }

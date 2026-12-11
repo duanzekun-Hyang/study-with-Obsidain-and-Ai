@@ -25,5 +25,14 @@
       ],
       "key": "S"
     }
+  ],
+  "study-panel:toggle-chapter-nav": [
+    {
+      "modifiers": [
+        "Mod",
+        "Shift"
+      ],
+      "key": "O"
+    }
   ]
 }
