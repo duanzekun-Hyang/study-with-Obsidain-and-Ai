@@ -575,7 +575,7 @@ pubkeyauthentication yes
    1) 从 `/etc/ssh/sshd_config` 找 `Port`、`ListenAddress`、`PermitRootLogin`、`PasswordAuthentication`、`PubkeyAuthentication`、`KbdInteractiveAuthentication`、`AuthorizedKeysCommand`。提示：`grep -nE`，模式用 `^[[:space:]]*(...)`。
 
       ```bash
-      # TODO: 用 grep -nE 找出这些配置行（行号 + 内容） 我不会
+      grep -nE 'Port|ListenAddress|PermitRootLogin|PasswordAuthentication|PubkeyAuthentication|KbdInteractiveAuthentication|AuthorizedKeysCommand'  /etc/ssh/sshd_config
       ```
 
       预期输出：能看到 `PermitRootLogin yes`、`PasswordAuthentication yes`、`KbdInteractiveAuthentication no`、`AuthorizedKeysCommand … ecs_config_instance_connect` 等行；行号以你的机器为准。
@@ -583,7 +583,7 @@ pubkeyauthentication yes
    2) 看 `/etc/ssh/sshd_config.d/` 里有没有片段。提示：`ls -l`。
 
       ```bash
-      # TODO: 列出 sshd_config.d 里的文件
+      -rw-r--r-- 1 root root 62 Dec 10 15:39 99-practice.conf
       ```
 
       预期输出：目录为空时只有 `total 0`；有片段时会列出文件名。
@@ -591,7 +591,8 @@ pubkeyauthentication yes
    3) 看 22 端口有没有在监听。提示：`ss -tln`，再过滤 `:22 `。
 
       ```bash
-      # TODO: 只保留包含 :22 的监听行
+      LISTEN 0      4096                                  0.0.0.0:22         0.0.0.0:*
+LISTEN 0      4096                                     [::]:22            [::]:*
       ```
 
       预期输出：两行，分别包含 `0.0.0.0:22` 和 `[::]:22`。
@@ -599,7 +600,7 @@ pubkeyauthentication yes
    4) 看服务器主机密钥指纹。提示：`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`。
 
       ```bash
-      # TODO: 打印主机密钥的指纹
+     256 SHA256:qCPToeP4efLG1qchCfidh5lRQE+JqZ2UiGDbXnN/lDo root@iZbp128c7gtbt4q4v14htmZ (ED25519)
       ```
 
       预期输出：一行，形如 `256 SHA256:<指纹> root@<主机名> (ED25519)`。
