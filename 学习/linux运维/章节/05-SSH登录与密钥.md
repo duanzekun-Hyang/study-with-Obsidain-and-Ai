@@ -423,7 +423,7 @@ pubkeyauthentication yes
    - 看权限和属主。提示：`stat -c` 的格式串用 `%a %U:%G`，对象是 `~/.ssh` 和 `~/.ssh/authorized_keys`。
 
      ```bash
-     # TODO: 用 stat 打印这两个对象的八进制权限和“属主:属组”
+     stat -c '%a %U:%G' ~/.ssh ~/.ssh/authorized_keys
      ```
 
      预期输出（第一行 `~/.ssh`，第二行 `authorized_keys`）：
