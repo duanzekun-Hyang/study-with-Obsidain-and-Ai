@@ -436,7 +436,7 @@ pubkeyauthentication yes
    - 查有没有重复行。提示：先 `sort` 排序，再交给 `uniq -d`。
 
      ```bash
-     # TODO: 找出 authorized_keys 里的重复行
+     stat -c '%a %U:%G' ~/.ssh ~/.ssh/authorized_keys | sort |uniq -d   
      ```
 
      预期输出：没有输出。只有存在重复行时才会打印。
@@ -461,7 +461,7 @@ pubkeyauthentication yes
 
    **第 7 步：验证（只读，自己拼命令）。**
 
-   - 指纹：命令骨架 `ssh-keygen ____ ~/.ssh/authorized_keys`。预期输出两行——旧钥匙 + `practice@2026-12`：
+   - 指纹：命令骨架 `ssh-keygen -lf ~/.ssh/authorized_keys`。预期输出两行——旧钥匙 + `practice@2026-12`：
 
      ```
      256 SHA256:AJXZVR8kQ022IXusm6eGBWa6dUHfXHsJaw88I0qT8WQ Hyang8696@gmail.com (ED25519)
