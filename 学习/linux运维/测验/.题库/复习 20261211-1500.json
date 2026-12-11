@@ -1,0 +1,5 @@
+[
+ "## 第 2 题\n> [!question] 题型：应用\n> 项目要给审计账号 `auditor` 开一条最小 sudo 授权：允许它免密以 `root` 身份只执行 `/usr/bin/journalctl -u ssh -n 50`（不放行其他参数和命令）。你先在家目录草稿 `~/practice/04/sudoers-auditor` 里写规则。\n> 1. 这份草稿文件里那一行 sudoers 规则应该怎么写？\n> 2. 装进 `/etc/sudoers.d/` 之前，在 Ubuntu 26.04 上只检查这份草稿语法是否正确的命令？\n\n**我的回答：**",
+ "## 第 3 题\n> [!question] 题型：命令\n> 你不小心用 `sudo` 跑了一次脚本，导致 `~/practice/03/site/logs/app.log` 的属主和属组变成了 `root:root`，权限是 `600`。请以普通用户 `duanzekun` 的身份，写出一条用 `&&` 串联的命令（前一步成功才做后一步）：先把属主和属组改回 `duanzekun:duanzekun`，再把权限设为 `640` 的命令？\n\n**我的回答：**",
+ "## 第 4 题\n> [!question] 题型：排障场景\n> 同事给监控账号 `monitor` 写了一份 sudo 授权片段，直接放到了 `/etc/sudoers.d/monitor.conf`，权限是 `0440 root:root`。但 `monitor` 执行被授权的命令时仍报 `not allowed`，且没有任何语法报错提示。\n> 1. 你以管理员身份登录服务器后，先查看 `monitor` 当前实际生效的 sudo 授权，对应的命令？\n> 2. 为什么 `/etc/sudoers.d/monitor.conf` 的规则没有生效且不报错？应该怎么修复并验证？\n\n**我的回答：**"
+]
