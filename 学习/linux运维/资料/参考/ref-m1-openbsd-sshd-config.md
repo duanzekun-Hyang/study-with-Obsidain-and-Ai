@@ -17,7 +17,6 @@ fetched: 2026-12-11
 > - **信源评级**：🏛️ 一手官方/标准源 · **提取引擎**：`bs4+pandoc` · **抓取日期**：2026-12-11
 > - **绑定课程**：05、06
 > - **参考用途**：核对 sshd_config 第一匹配胜出规则与各项认证开关的权威语义和默认值
-> - **⚠️ 质量体检提醒**：代码块丢失告警（原网页含 8 个 <pre>，转换后围栏为 0）
 > - **裁决纪律**：若本文与本项目的 `准备.md` 环境实测或验收约束冲突，一律以环境实测与项目约束为准。
 
 ## [NAME](#NAME)
@@ -107,15 +106,17 @@ The contents of the specified file are sent to the remote user before authentica
 [`CASignatureAlgorithms`](#CASignatureAlgorithms)
 Specifies which algorithms are allowed for signing of certificates by certificate authorities (CAs). The default is:
 
-    ssh-ed25519,ecdsa-sha2-nistp256,
-    ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
-    sk-ssh-ed25519@openssh.com,
-    sk-ecdsa-sha2-nistp384@openssh.com,
-    sk-ecdsa-sha2-nistp256@openssh.com,
-    webauthn-sk-ecdsa-sha2-nistp384@openssh.com,
-    webauthn-sk-ecdsa-sha2-nistp256@openssh.com,
-    rsa-sha2-512,rsa-sha2-256,
-    ssh-mldsa44-ed25519
+```text
+ssh-ed25519,ecdsa-sha2-nistp256,
+ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
+sk-ssh-ed25519@openssh.com,
+sk-ecdsa-sha2-nistp384@openssh.com,
+sk-ecdsa-sha2-nistp256@openssh.com,
+webauthn-sk-ecdsa-sha2-nistp384@openssh.com,
+webauthn-sk-ecdsa-sha2-nistp256@openssh.com,
+rsa-sha2-512,rsa-sha2-256,
+ssh-mldsa44-ed25519
+```
 
 If the specified list begins with a ‘+’ character, then the specified algorithms will be appended to the default set instead of replacing them. If the specified list begins with a ‘-’ character, then the specified algorithms (including wildcards) will be removed from the default set instead of replacing them.
 
@@ -181,9 +182,11 @@ The supported ciphers are:
 
 The default is:
 
-    chacha20-poly1305@openssh.com,
-    aes128-gcm@openssh.com,aes256-gcm@openssh.com,
-    aes128-ctr,aes192-ctr,aes256-ctr
+```text
+chacha20-poly1305@openssh.com,
+aes128-gcm@openssh.com,aes256-gcm@openssh.com,
+aes128-ctr,aes192-ctr,aes256-ctr
+```
 
 The list of available ciphers may also be obtained using "ssh -Q cipher".
 
@@ -242,27 +245,29 @@ Determines whether to be strict about the identity of the GSSAPI acceptor a clie
 [`HostbasedAcceptedAlgorithms`](#HostbasedAcceptedAlgorithms)
 Specifies the signature algorithms that will be accepted for hostbased authentication as a list of comma-separated patterns. Alternately if the specified list begins with a ‘+’ character, then the specified signature algorithms will be appended to the default set instead of replacing them. If the specified list begins with a ‘-’ character, then the specified signature algorithms (including wildcards) will be removed from the default set instead of replacing them. If the specified list begins with a ‘^’ character, then the specified signature algorithms will be placed at the head of the default set. The default for this option is:
 
-    ssh-ed25519-cert-v01@openssh.com,
-    ecdsa-sha2-nistp256-cert-v01@openssh.com,
-    ecdsa-sha2-nistp384-cert-v01@openssh.com,
-    ecdsa-sha2-nistp521-cert-v01@openssh.com,
-    sk-ssh-ed25519-cert-v01@openssh.com,
-    sk-ecdsa-sha2-nistp384-cert-v01@openssh.com,
-    sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
-    webauthn-sk-ecdsa-sha2-nistp384-cert-v01@openssh.com,
-    webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
-    rsa-sha2-512-cert-v01@openssh.com,
-    rsa-sha2-256-cert-v01@openssh.com,
-    ssh-mldsa44-ed25519-cert,
-    ssh-ed25519,
-    ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
-    sk-ssh-ed25519@openssh.com,
-    sk-ecdsa-sha2-nistp384@openssh.com,
-    sk-ecdsa-sha2-nistp256@openssh.com,
-    webauthn-sk-ecdsa-sha2-nistp384@openssh.com,
-    webauthn-sk-ecdsa-sha2-nistp256@openssh.com,
-    rsa-sha2-512,rsa-sha2-256,
-    ssh-mldsa44-ed25519
+```text
+ssh-ed25519-cert-v01@openssh.com,
+ecdsa-sha2-nistp256-cert-v01@openssh.com,
+ecdsa-sha2-nistp384-cert-v01@openssh.com,
+ecdsa-sha2-nistp521-cert-v01@openssh.com,
+sk-ssh-ed25519-cert-v01@openssh.com,
+sk-ecdsa-sha2-nistp384-cert-v01@openssh.com,
+sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
+webauthn-sk-ecdsa-sha2-nistp384-cert-v01@openssh.com,
+webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
+rsa-sha2-512-cert-v01@openssh.com,
+rsa-sha2-256-cert-v01@openssh.com,
+ssh-mldsa44-ed25519-cert,
+ssh-ed25519,
+ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
+sk-ssh-ed25519@openssh.com,
+sk-ecdsa-sha2-nistp384@openssh.com,
+sk-ecdsa-sha2-nistp256@openssh.com,
+webauthn-sk-ecdsa-sha2-nistp384@openssh.com,
+webauthn-sk-ecdsa-sha2-nistp256@openssh.com,
+rsa-sha2-512,rsa-sha2-256,
+ssh-mldsa44-ed25519
+```
 
 The list of available signature algorithms may also be obtained using "ssh -Q HostbasedAcceptedAlgorithms". This was formerly named HostbasedAcceptedKeyTypes.
 
@@ -288,27 +293,29 @@ Identifies the UNIX-domain socket used to communicate with an agent that has acc
 [`HostKeyAlgorithms`](#HostKeyAlgorithms)
 Specifies the host key signature algorithms that the server offers. The default for this option is:
 
-    ssh-ed25519-cert-v01@openssh.com,
-    ecdsa-sha2-nistp256-cert-v01@openssh.com,
-    ecdsa-sha2-nistp384-cert-v01@openssh.com,
-    ecdsa-sha2-nistp521-cert-v01@openssh.com,
-    sk-ssh-ed25519-cert-v01@openssh.com,
-    sk-ecdsa-sha2-nistp384-cert-v01@openssh.com,
-    sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
-    webauthn-sk-ecdsa-sha2-nistp384-cert-v01@openssh.com,
-    webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
-    rsa-sha2-512-cert-v01@openssh.com,
-    rsa-sha2-256-cert-v01@openssh.com,
-    ssh-mldsa44-ed25519-cert,
-    ssh-ed25519,
-    ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
-    sk-ssh-ed25519@openssh.com,
-    sk-ecdsa-sha2-nistp384@openssh.com,
-    sk-ecdsa-sha2-nistp256@openssh.com,
-    webauthn-sk-ecdsa-sha2-nistp384@openssh.com,
-    webauthn-sk-ecdsa-sha2-nistp256@openssh.com,
-    rsa-sha2-512,rsa-sha2-256,
-    ssh-mldsa44-ed25519
+```text
+ssh-ed25519-cert-v01@openssh.com,
+ecdsa-sha2-nistp256-cert-v01@openssh.com,
+ecdsa-sha2-nistp384-cert-v01@openssh.com,
+ecdsa-sha2-nistp521-cert-v01@openssh.com,
+sk-ssh-ed25519-cert-v01@openssh.com,
+sk-ecdsa-sha2-nistp384-cert-v01@openssh.com,
+sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
+webauthn-sk-ecdsa-sha2-nistp384-cert-v01@openssh.com,
+webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
+rsa-sha2-512-cert-v01@openssh.com,
+rsa-sha2-256-cert-v01@openssh.com,
+ssh-mldsa44-ed25519-cert,
+ssh-ed25519,
+ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
+sk-ssh-ed25519@openssh.com,
+sk-ecdsa-sha2-nistp384@openssh.com,
+sk-ecdsa-sha2-nistp256@openssh.com,
+webauthn-sk-ecdsa-sha2-nistp384@openssh.com,
+webauthn-sk-ecdsa-sha2-nistp256@openssh.com,
+rsa-sha2-512,rsa-sha2-256,
+ssh-mldsa44-ed25519
+```
 
 The list of available signature algorithms may also be obtained using "ssh -Q HostKeyAlgorithms".
 
@@ -367,10 +374,12 @@ The supported algorithms are:
 
 The default is:
 
-    mlkem768x25519-sha256,
-    sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,
-    curve25519-sha256,curve25519-sha256@libssh.org,
-    ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521
+```text
+mlkem768x25519-sha256,
+sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,
+curve25519-sha256,curve25519-sha256@libssh.org,
+ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521
+```
 
 The list of supported key exchange algorithms may also be obtained using "ssh -Q KexAlgorithms".
 
@@ -393,7 +402,9 @@ Gives the verbosity level that is used when logging messages from [sshd(8)](/ssh
 [`LogVerbose`](#LogVerbose)
 Specify one or more overrides to `LogLevel`. An override consists of one or more pattern lists that matches the source file, function and line number to force detailed logging for. For example, an override pattern of:
 
-    kex.c:*:1000,*:kex_exchange_identification():*,packet.c:*
+```text
+kex.c:*:1000,*:kex_exchange_identification():*,packet.c:*
+```
 
 would enable detailed logging for line 1000 of kex.c, everything in the [`kex_exchange_identification`](#kex_exchange_identification)() function, and all code in the packet.c file. This option is intended for debugging and no overrides are enabled by default.
 
@@ -421,11 +432,13 @@ The algorithms that contain "-etm" calculate the MAC after encryption (encrypt-t
 
 The default is:
 
-    umac-64-etm@openssh.com,umac-128-etm@openssh.com,
-    hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,
-    hmac-sha1-etm@openssh.com,
-    umac-64@openssh.com,umac-128@openssh.com,
-    hmac-sha2-256,hmac-sha2-512,hmac-sha1
+```text
+umac-64-etm@openssh.com,umac-128-etm@openssh.com,
+hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,
+hmac-sha1-etm@openssh.com,
+umac-64@openssh.com,umac-128@openssh.com,
+hmac-sha2-256,hmac-sha2-512,hmac-sha1
+```
 
 The list of available MAC algorithms may also be obtained using "ssh -Q mac".
 
@@ -566,27 +579,29 @@ Specifies whether [sshd(8)](/sshd.8) should print /etc/motd when a user logs in 
 [`PubkeyAcceptedAlgorithms`](#PubkeyAcceptedAlgorithms)
 Specifies the signature algorithms that will be accepted for public key authentication as a list of comma-separated patterns. Alternately if the specified list begins with a ‘+’ character, then the specified algorithms will be appended to the default set instead of replacing them. If the specified list begins with a ‘-’ character, then the specified algorithms (including wildcards) will be removed from the default set instead of replacing them. If the specified list begins with a ‘^’ character, then the specified algorithms will be placed at the head of the default set. The default for this option is:
 
-    ssh-ed25519-cert-v01@openssh.com,
-    ecdsa-sha2-nistp256-cert-v01@openssh.com,
-    ecdsa-sha2-nistp384-cert-v01@openssh.com,
-    ecdsa-sha2-nistp521-cert-v01@openssh.com,
-    sk-ssh-ed25519-cert-v01@openssh.com,
-    sk-ecdsa-sha2-nistp384-cert-v01@openssh.com,
-    sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
-    webauthn-sk-ecdsa-sha2-nistp384-cert-v01@openssh.com,
-    webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
-    rsa-sha2-512-cert-v01@openssh.com,
-    rsa-sha2-256-cert-v01@openssh.com,
-    ssh-mldsa44-ed25519-cert,
-    ssh-ed25519,
-    ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
-    sk-ssh-ed25519@openssh.com,
-    sk-ecdsa-sha2-nistp384@openssh.com,
-    sk-ecdsa-sha2-nistp256@openssh.com,
-    webauthn-sk-ecdsa-sha2-nistp384@openssh.com,
-    webauthn-sk-ecdsa-sha2-nistp256@openssh.com,
-    rsa-sha2-512,rsa-sha2-256,
-    ssh-mldsa44-ed25519
+```text
+ssh-ed25519-cert-v01@openssh.com,
+ecdsa-sha2-nistp256-cert-v01@openssh.com,
+ecdsa-sha2-nistp384-cert-v01@openssh.com,
+ecdsa-sha2-nistp521-cert-v01@openssh.com,
+sk-ssh-ed25519-cert-v01@openssh.com,
+sk-ecdsa-sha2-nistp384-cert-v01@openssh.com,
+sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
+webauthn-sk-ecdsa-sha2-nistp384-cert-v01@openssh.com,
+webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
+rsa-sha2-512-cert-v01@openssh.com,
+rsa-sha2-256-cert-v01@openssh.com,
+ssh-mldsa44-ed25519-cert,
+ssh-ed25519,
+ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
+sk-ssh-ed25519@openssh.com,
+sk-ecdsa-sha2-nistp384@openssh.com,
+sk-ecdsa-sha2-nistp256@openssh.com,
+webauthn-sk-ecdsa-sha2-nistp384@openssh.com,
+webauthn-sk-ecdsa-sha2-nistp256@openssh.com,
+rsa-sha2-512,rsa-sha2-256,
+ssh-mldsa44-ed25519
+```
 
 The list of available signature algorithms may also be obtained using "ssh -Q PubkeyAcceptedAlgorithms".
 

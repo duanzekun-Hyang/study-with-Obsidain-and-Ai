@@ -56,3 +56,4 @@ sshd 的 StrictModes 拒绝过宽权限的 authorized_keys，防的是什么风�
 如何让 sshd 打印合并裁决后的最终生效配置并忽略大小写筛选多个关键词？::执行 sudo sshd -T | grep -Ei '关键词1|关键词2'（大写 -T 输出最终生效值，小写 -t 只校验语法）。 <!--SR:!2026-12-12,1,230-->
 在 ~/.ssh/config 里配置 IdentitiesOnly yes 是为了防止什么问题？::防止 ssh 挨个尝试默认目录和 ssh-agent 里的所有密钥，在轮到正确私钥前就触发服务端 MaxAuthTries 上限被断开连接。 <!--SR:!2026-12-12,1,230-->
 为什么 /etc/ssh/sshd_config.d/ 里的 50-cloud-init.conf 会让 99-hardening.conf 中的同名配置失效？::因为 sshd_config.d/*.conf 按文件名字母序依次读取，且 sshd 对同一关键字遵循「第一个值胜出」原则，先读到的 50- 生效、后面的 99- 被忽略。 <!--SR:!2026-12-12,1,230-->
+为什么放到 /etc/sudoers.d/monitor.conf 的授权规则既不生效也不报错？::sudo 加载 /etc/sudoers.d/ 时会静默跳过文件名包含 . 或以 ~ 结尾的文件，去掉后缀改名后需用 visudo -c -f 验语法并用 sudo -l -U 验证生效。 <!--SR:!2026-12-14,3,250-->

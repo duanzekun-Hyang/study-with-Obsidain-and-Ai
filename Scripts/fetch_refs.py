@@ -373,6 +373,15 @@ def extract_with_bs4_pandoc(html: str, pandoc_path: str) -> tuple[str, int]:
         for el in container.select(sel):
             el.decompose()
 
+    # 合并相邻的 <code> 标签（如 Ubuntu 文档把单条命令按词拆成多个相邻 <code>）
+    for code in list(container.find_all("code")):
+        if code.parent is None or code.find_parent("pre") is not None:
+            continue
+        while code.next_sibling is not None and getattr(code.next_sibling, "name", None) == "code":
+            nxt = code.next_sibling
+            code.string = code.get_text() + nxt.get_text()
+            nxt.decompose()
+
     # 规范化 <pre> 代码块，防止 Prism/Pygments 嵌套 <span> 导致 Pandoc 输出脏 HTML 或丢换行
     pres = container.find_all("pre")
     raw_pre_count = len(pres)
@@ -394,8 +403,8 @@ def extract_with_bs4_pandoc(html: str, pandoc_path: str) -> tuple[str, int]:
         raw_code = pre.get_text()
         pre.clear()
         new_code = soup.new_tag("code")
-        if lang:
-            new_code["class"] = [f"language-{lang}"]
+        # 始终带 language-* 类，确保 Pandoc GFM 输出标准 ``` 围栏代码块而非 4 空格缩进
+        new_code["class"] = [f"language-{lang or 'text'}"]
         new_code.string = raw_code
         pre.append(new_code)
 

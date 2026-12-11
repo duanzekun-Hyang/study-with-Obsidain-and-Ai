@@ -17,7 +17,6 @@ fetched: 2026-12-11
 > - **信源评级**：🏛️ 一手官方/标准源 · **提取引擎**：`bs4+pandoc` · **抓取日期**：2026-12-11
 > - **绑定课程**：05、06
 > - **参考用途**：核对 Ubuntu 下 OpenSSH 配置片段目录、服务重启与官方安全配置约定
-> - **⚠️ 质量体检提醒**：代码块丢失告警（原网页含 6 个 <pre>，转换后围栏为 0）
 > - **裁决纪律**：若本文与本项目的 `准备.md` 环境实测或验收约束冲突，一律以环境实测与项目约束为准。
 
 # OpenSSH server
@@ -60,7 +59,9 @@ For information about the configuration directives, refer to the online *[sshd_c
 
 Let’s take a look at an example of a configuration directive change. To make your OpenSSH server display the contents of the `/etc/issue.net` file as a pre-login banner, you can add or modify this line in the `/etc/ssh/sshd_config` or in a snippet file in `/etc/ssh/sshd_config.d/`:
 
-    Banner /etc/issue.net
+```text
+Banner /etc/issue.net
+```
 
 Since losing an SSH server might mean losing your way to reach a server, check the configuration after changing it and before restarting the server:
 
@@ -80,19 +81,25 @@ When a client establishes a TCP connection with the OpenSSH server, the server r
 
 This banner is returned before the client authenticates to the service:
 
-    nc -nv 127.0.0.1 22
-    Connection to 127.0.0.1 22 port [tcp/*] succeeded!
-    SSH-2.0-OpenSSH_10.2p1 Ubuntu-2ubuntu1
+```text
+nc -nv 127.0.0.1 22
+Connection to 127.0.0.1 22 port [tcp/*] succeeded!
+SSH-2.0-OpenSSH_10.2p1 Ubuntu-2ubuntu1
+```
 
 The OS related information can be suppressed from that banner through the `DebianBanner` configuration directive in the `/etc/ssh/sshd_config` or in a snippet file in `/etc/ssh/sshd_config.d/`:
 
-    DebianBanner no
+```text
+DebianBanner no
+```
 
 As shown in the previous example, restart the `sshd` server and verify that the banner no longer contains the snippet announcing the OS related data:
 
-    nc -nv 127.0.0.1 22
-    Connection to 127.0.0.1 22 port [tcp/*] succeeded!
-    SSH-2.0-OpenSSH_10.2p1
+```text
+nc -nv 127.0.0.1 22
+Connection to 127.0.0.1 22 port [tcp/*] succeeded!
+SSH-2.0-OpenSSH_10.2p1
+```
 
 Warning
 
@@ -154,12 +161,16 @@ To reduce connection setup times, multiple SSH sessions to the same `target_mach
 
 Configuration to activate multiplexing in `~/.ssh/config`:
 
-    ControlMaster auto
-    ControlPath %d/.ssh/ssh_mux_%u@%l_%r@%h:%p
+```text
+ControlMaster auto
+ControlPath %d/.ssh/ssh_mux_%u@%l_%r@%h:%p
+```
 
 Optionally, if you want the session to still be re-usable `1` second after disconnecting, set:
 
-    ControlPersist 1
+```text
+ControlPersist 1
+```
 
 ## Import keys from public keyservers
 
