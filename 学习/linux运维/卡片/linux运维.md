@@ -35,7 +35,7 @@
 在 `/home/duanzekun/practice/01` 要看清 `scratch/` 里包括隐藏文件的内容，用哪条命令？::`ls -la scratch/`，`-a` 显示隐藏文件、`-l` 显示详情；只写 `ls -a` 看到的是当前目录。 <!--SR:!2026-12-12,8,250-->
 `grep ERROR '*.log'` 里 `*.log` 是模式还是文件？::是文件操作数，模式是 `ERROR`；加引号时它是字面文件名，grep 报 No such file or directory。 <!--SR:!2026-12-18,7,250-->
 不加引号写 `grep ERROR *.log`，目录里有 `a.log`、`b.log` 时 grep 实际收到什么？::shell 先展开成 `grep ERROR a.log b.log`，两个文件名都成了文件操作数。 <!--SR:!2026-12-12,8,250-->
-`awk '{print $2, $1}'` 里的单引号和逗号各起什么作用？::单引号防止 shell 展开 `$1`/`$2`，逗号让 awk 用分隔符输出两列；少逗号会拼成 `ERROR2`。 <!--SR:!2026-12-11,2,210-->
+`awk '{print $2, $1}'` 里的单引号和逗号各起什么作用？::单引号防止 shell 展开 `$1`/`$2`，逗号让 awk 用分隔符输出两列；少逗号会拼成 `ERROR2`。 <!--SR:!2026-12-15,4,210-->
 `awk '{print $3}' app.log | uniq -c` 为什么统计不对，完整管道怎么写？::`uniq` 只合并相邻重复行，要先排序：`awk '{print $3}' app.log | sort | uniq -c`。 <!--SR:!2026-12-19,15,290-->
 新建普通文件的基准权限为什么是 666 而不是 777？::文件内容来源不可控，默认不给执行位，需要执行时再用 chmod +x 显式授权。 <!--SR:!2026-12-20,11,270-->
 `stat` 的 `%a` 和 `%i` 分别输出什么？::`%a` 输出八进制权限，`%i` 输出 inode 号。 <!--SR:!2026-12-14,4,270-->
@@ -47,9 +47,9 @@ umask 077 会把已存在的 a.txt 变成 600 吗？::不会，umask 只在创�
 `/etc/shadow` 权限过宽（644 或 777）有什么后果？::644 让任何本地用户读到哈希离线爆破，777 还可写、能替换内容注入哈希提权。 <!--SR:!2026-12-20,11,270-->
 给目录设置粘滞位（1777）的完整命令是什么？::`chmod 1777 目录`；数字模式不能省，只写路径会报 missing operand。 <!--SR:!2026-12-13,4,270-->
 文件属主被 root 拿走，普通用户怎样把它改回自己？::`sudo chown 用户名:组名 文件`；改属主要 root 权限，直接 chown 会报 Operation not permitted。 <!--SR:!2026-12-12,2,230-->
-查另一个用户的 sudo 授权用哪条命令？::`sudo -l -U 用户名`（需要 root）；`sudo -l` 只列调用者自己的规则。 <!--SR:!2026-12-11,1,230-->
-能不能把 `sudo /usr/bin/systemctl status nginx` 这一整条抄进 sudoers 片段？::不能，那是执行命令；规则要写「用户 主机=(Runas) 标签: 绝对路径命令」，不能带 `sudo` 前缀。 <!--SR:!2026-12-11,1,230-->
-sudoers 里授权 `systemctl status nginx --no-pager` 时规则怎么写？::`opsdeploy ALL=(root) NOPASSWD: /usr/bin/systemctl status nginx --no-pager`，参数顺序与实际执行一致。 <!--SR:!2026-12-11,1,230-->
+查另一个用户的 sudo 授权用哪条命令？::`sudo -l -U 用户名`（需要 root）；`sudo -l` 只列调用者自己的规则。 <!--SR:!2026-12-13,2,230-->
+能不能把 `sudo /usr/bin/systemctl status nginx` 这一整条抄进 sudoers 片段？::不能，那是执行命令；规则要写「用户 主机=(Runas) 标签: 绝对路径命令」，不能带 `sudo` 前缀。 <!--SR:!2026-12-13,2,230-->
+sudoers 里授权 `systemctl status nginx --no-pager` 时规则怎么写？::`opsdeploy ALL=(root) NOPASSWD: /usr/bin/systemctl status nginx --no-pager`，参数顺序与实际执行一致。 <!--SR:!2026-12-13,2,230-->
 `visudo -c -f` 后面为什么必须带文件？::不带文件会报缺参数；sudo-rs 的 `-c` 默认只查 `/etc/sudoers`，要检查草稿或片段必须用 `-f` 指过去。 <!--SR:!2026-12-13,3,250-->
 SSH 密码登录也走加密通道，为什么密钥登录依然比密码更安全？::密钥无法被暴力枚举或撞库，且可一设备一把，泄露时只需从 authorized_keys 删掉对应那一行即可逐把吊销。 <!--SR:!2026-12-14,3,250-->
 sshd 的 StrictModes 拒绝过宽权限的 authorized_keys，防的是什么风险？::防的是白名单被他人写入篡改（追加攻击者公钥冒用身份），而非防公钥被读取，因此严禁家目录、~/.ssh 和 authorized_keys 对组/其他人可写。 <!--SR:!2026-12-12,1,230-->
