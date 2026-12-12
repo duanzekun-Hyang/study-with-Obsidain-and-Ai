@@ -1,5 +1,4 @@
 [
- "## 第 2 题\n> [!question] 题型：概念解释\n> 在 Ubuntu 这类默认开启 `UsePAM yes` 的服务器上做 SSH 加固时，为什么只配 `PasswordAuthentication no` 还不够，必须同时在 `/etc/ssh/sshd_config.d/10-hardening.conf` 里显式写上 `KbdInteractiveAuthentication no`（哪怕本机改前默认已经是 `no`）？\n\n**我的回答：**",
  "## 第 3 题\n> [!question] 题型：命令\n> 你在 Ubuntu 26.04 服务器上刚写完 `/etc/ssh/sshd_config.d/10-hardening.conf`，请写出接下来两步的完整命令：\n> 1. 离线检查 `sshd` 配置语法是否正确的命令？\n> 2. 语法通过后，重启 SSH 服务让新配置生效的命令？\n\n**我的回答：**",
  "## 第 4 题\n> [!question] 题型：应用\n> 完成 P01 加固（`PermitRootLogin no` 与 `PasswordAuthentication no` 均已生效）后，你用 `duanzekun` 账号加密钥成功 SSH 登录服务器，接着在终端里执行 `su root` 并输入密码切换成了 `root`。\n> 1. 这说明 P01 的 SSH 加固失败了吗？为什么？\n> 2. 实际运维中，团队成员登录后需要执行管理员操作时，更推荐用什么方式替代直接 `su root`（并说明理由）？\n\n**我的回答：**",
  "## 第 5 题\n> [!question] 题型：排障场景\n> 同事在 Ubuntu 服务器上把 `PasswordAuthentication no` 加到了 `/etc/ssh/sshd_config` 文件最末尾，做完语法检查没报错并重启了 SSH 服务，此时当前终端窗口依然能正常敲命令，他便认为加固已经成功生效。\n> 1. 为什么当前 SSH 窗口没有断开，不能证明新配置没问题？正确的验证动作是什么？\n> 2. 如果他新开窗口测试发现密码仍然能登录，应该用哪条命令排查最终生效值？最可能是什么原因导致的？\n\n**我的回答：**"
