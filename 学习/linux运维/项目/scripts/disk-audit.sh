@@ -17,7 +17,9 @@ echo ""
 # 1. 根分区容量使用率（去掉末尾 % 的纯数字）
 # TODO: 用 df -P / 配合 awk 提取第 2 行第 5 列，并去掉末尾 %，赋值给 ROOT_DISK_USE
 # 提示：awk 'NR==2 {gsub(/%/, "", $5); print $5}'
-ROOT_DISK_USE=""
+ROOT_DISK_USE="df -P | awk 'NR==2 {gsub(/%/, "", $5); print $5}'"
+
+
 
 if [[ "$ROOT_DISK_USE" =~ ^[0-9]+$ ]]; then
   echo "ROOT_DISK_USE=${ROOT_DISK_USE}%"
@@ -35,7 +37,7 @@ fi
 
 # 2. 根分区 inode 使用率（去掉末尾 % 的纯数字）
 # TODO: 用 df -Pi / 配合 awk 提取第 2 行第 5 列，并去掉末尾 %，赋值给 ROOT_INODE_USE
-ROOT_INODE_USE=""
+ROOT_INODE_USE="df -Pi | awk 'NR==2 {gsub(/%/, "", $5); print $5}'"
 
 if [[ "$ROOT_INODE_USE" =~ ^[0-9]+$ ]]; then
   echo "ROOT_INODE_USE=${ROOT_INODE_USE}%"
