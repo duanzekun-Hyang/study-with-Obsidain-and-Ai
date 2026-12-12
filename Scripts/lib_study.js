@@ -14,17 +14,27 @@ const { Buffer } = require('buffer');
 // 个人设置在库根目录的「学习设置.md」（第一次运行时自动生成，升级套件不会覆盖它）
 const SETTINGS_FILE = '学习设置.md';
 const os = require('os');
-const CORE = (() => {
-  const file = path.join(__dirname, 'lib_core.js');
-  try { delete require.cache[require.resolve(file)]; } catch (_) {}
-  return require(file);
-})();
-const {
-  JUDGE, JUDGE_SCORE, isNone, isEmpty, notShellEnv, addDays, daysBetween, fmtScore,
+let CORE = null;
+let JUDGE, JUDGE_SCORE, isNone, isEmpty, notShellEnv, addDays, daysBetween, fmtScore,
   parseFrontmatter, getMode, isSkillMode, getBookMeta, extractRubric, judgeOf,
   parseQuizResults, scoreOf, parseEndSections, settleProgressText, parseProgressRows,
-  parseBlueprintRows, targetUnitNo, dueReviews, summaryWritten, decideNext,
-} = CORE;
+  parseBlueprintRows, targetUnitNo, dueReviews, summaryWritten, decideNext;
+function loadCore(app) {
+  const tpl = app && app.plugins && app.plugins.plugins && app.plugins.plugins['templater-obsidian'];
+  const folder = (tpl && tpl.settings && tpl.settings.user_scripts_folder) || 'Scripts';
+  const base = app && app.vault && app.vault.adapter ? app.vault.adapter.getBasePath() : null;
+  const file = base ? path.join(base, folder, 'lib_core.js') : path.join(__dirname, 'lib_core.js');
+  try { delete require.cache[require.resolve(file)]; } catch (_) {}
+  CORE = require(file);
+  ({
+    JUDGE, JUDGE_SCORE, isNone, isEmpty, notShellEnv, addDays, daysBetween, fmtScore,
+    parseFrontmatter, getMode, isSkillMode, getBookMeta, extractRubric, judgeOf,
+    parseQuizResults, scoreOf, parseEndSections, settleProgressText, parseProgressRows,
+    parseBlueprintRows, targetUnitNo, dueReviews, summaryWritten, decideNext,
+  } = CORE);
+  return CORE;
+}
+if (typeof __dirname !== 'undefined') { try { loadCore(null); } catch (_) {} }
 const DEFAULTS = { studyRoot: '学习', quizQuestions: 5, gradeModel: '', askModel: 'haiku', autoSnapshot: true, checkMode: '粘贴', sshHost: '', checkShell: 'bash', reviewCap: 6, resumeDays: 3, auditBatch: 8, lastProject: '' };
 const KEYS = { 项目文件夹: 'studyRoot', 测验题数: 'quizQuestions', 批改模型: 'gradeModel', 划线提问模型: 'askModel', 自动快照: 'autoSnapshot', 验收方式: 'checkMode', SSH主机: 'sshHost', 每日复习上限: 'reviewCap', 中断提醒天数: 'resumeDays', 审卡每批: 'auditBatch', 上次项目: 'lastProject' };
 const S = { ...DEFAULTS };
@@ -55,6 +65,7 @@ function normCheckMode(v) {
 }
 const yamlLine = (k, v) => `${k}: ${typeof v === 'string' ? JSON.stringify(v) : v}`;
 async function loadSettings(app) {
+  loadCore(app);
   AI = loadAI(app);
   const all = [...Object.entries(AI.AI_KEYS).map(([k, [, d]]) => [k, d]), ...Object.entries(KEYS).map(([k, v]) => [k, DEFAULTS[v]])];
   let f = app.vault.getAbstractFileByPath(SETTINGS_FILE);
