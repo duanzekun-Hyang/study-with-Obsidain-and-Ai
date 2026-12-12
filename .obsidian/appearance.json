@@ -2,6 +2,7 @@
   "theme": "obsidian",
   "showRibbon": true,
   "enabledCssSnippets": [
-    "study-reading"
+    "study-reading",
+    "study-mode"
   ]
 }

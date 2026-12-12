@@ -1,3 +1,11 @@
+---
+type: 学习项目
+schema_version: 2
+mode: book
+book_profile: humanities
+source_language: en
+reading_language: zh
+---
 # 学习项目：读书-《共智 co-intelligence》
 
 > 本文件是这个学习项目的说明书（学习工作流 v3.12.1）。AI 助手（Claude Code / Codex / DeepSeek / DeepSeek Harness / Antigravity 等）每次在本文件夹运行时都会先读它。
