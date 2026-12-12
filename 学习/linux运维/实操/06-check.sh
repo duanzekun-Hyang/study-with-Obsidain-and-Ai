@@ -146,24 +146,35 @@ add_result "任务2：/etc/ssh/sshd_config.d/10-hardening.conf 生效（4 项开
 r=1
 PORTS="$BASE/ports-baseline.txt"
 RB="$BASE/rollback-plan.txt"
-if [ -f "$PORTS" ] && [ -f "$RB" ]; then
-  r=0
-  grep -qE ':22[[:space:]]' "$PORTS" || r=1
-  grep -qE ':80[[:space:]]' "$PORTS" || r=1
-  grep -qE ':8080[[:space:]]' "$PORTS" || r=1
-  ss -tln 2>/dev/null | grep -qE ':80[[:space:]]' || r=1
-  ss -tln 2>/dev/null | grep -qE ':8080[[:space:]]' || r=1
-  # 回滚与风险说明需有实质内容，不能保留未填占位符
-  grep -qi 'PermitRootLogin' "$RB" || r=1
-  grep -qiE 'PasswordAuthentication|密码' "$RB" || r=1
-  grep -q '风险' "$RB" || r=1
-  grep -q '回滚' "$RB" || r=1
-  grep -q 'TODO' "$RB" && r=1
-  rb_chars="$(wc -m < "$RB" 2>/dev/null)"
-  [ "${rb_chars:-0}" -ge 80 ] || r=1
+t3_reasons=""
+if [ ! -f "$PORTS" ]; then
+  t3_reasons="${t3_reasons}缺少 $PORTS；"
+else
+  grep -qE ':22[[:space:]]' "$PORTS" || t3_reasons="${t3_reasons}ports-baseline.txt 缺少 :22；"
+  grep -qE ':80[[:space:]]' "$PORTS" || t3_reasons="${t3_reasons}ports-baseline.txt 缺少 :80；"
+  grep -qE ':8080[[:space:]]' "$PORTS" || t3_reasons="${t3_reasons}ports-baseline.txt 缺少 :8080；"
 fi
+ss -tln 2>/dev/null | grep -qE ':80[[:space:]]' || t3_reasons="${t3_reasons}当前未检测到 80 端口监听；"
+ss -tln 2>/dev/null | grep -qE ':8080[[:space:]]' || t3_reasons="${t3_reasons}当前未检测到 8080 端口监听；"
+if [ ! -f "$RB" ]; then
+  t3_reasons="${t3_reasons}缺少 $RB；"
+else
+  rb_chars="$(wc -m < "$RB" 2>/dev/null)"
+  rb_chars="${rb_chars:-0}"
+  if [ "$rb_chars" -eq 0 ]; then
+    t3_reasons="${t3_reasons}服务器上的 rollback-plan.txt 是空文件（0 字，需把清单内容写入服务器文件，不能只写在 Obsidian 笔记里）；"
+  else
+    grep -qi 'PermitRootLogin' "$RB" || t3_reasons="${t3_reasons}rollback-plan.txt 未提及 PermitRootLogin；"
+    grep -qiE 'PasswordAuthentication|密码' "$RB" || t3_reasons="${t3_reasons}rollback-plan.txt 未提及 PasswordAuthentication/密码；"
+    grep -q '风险' "$RB" || t3_reasons="${t3_reasons}rollback-plan.txt 未写清「风险」；"
+    grep -q '回滚' "$RB" || t3_reasons="${t3_reasons}rollback-plan.txt 未写清「回滚」；"
+    grep -q 'TODO' "$RB" && t3_reasons="${t3_reasons}rollback-plan.txt 仍残留未删的 TODO；"
+    [ "$rb_chars" -ge 80 ] || t3_reasons="${t3_reasons}rollback-plan.txt 当前仅 ${rb_chars} 字（需不少于 80 字）；"
+  fi
+fi
+if [ -z "$t3_reasons" ]; then r=0; fi
 add_result "任务3：ports-baseline.txt 含 22/80/8080 监听记录且既有服务未被改动；rollback-plan.txt 已写清风险与回滚方法" $r \
-  "确认三点：①~/practice/06/ports-baseline.txt 来自 ss -tln，包含 22、80、8080；②Apache(80) 和 Nginx(8080) 仍在监听；③~/practice/06/rollback-plan.txt 用你自己的话写清了 PermitRootLogin 和密码登录的风险与回滚方法（删掉占位 TODO，总字数不少于 80 字）。"
+  "${t3_reasons}请按以上缺失项补齐后重跑验收。"
 
 # 任务 4：综合基线脚本补全 TODO、语法通过，且加固后运行输出 0 WARN
 r=1
