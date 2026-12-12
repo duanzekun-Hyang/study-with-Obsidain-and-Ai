@@ -95,7 +95,12 @@ fi
 
 # TODO 1：仿照上面的写法，用 conf_val 读取 KbdInteractiveAuthentication（转小写，默认值 yes），
 #         为 no 时调用 ok，否则调用 warn。补全后删掉下面这行占位 warn。
-warn "KbdInteractiveAuthentication" "TODO 1 尚未补全：请按注释补全检查逻辑"
+pwa="$(conf_val KbdInteractiveAuthentication | tr 'A-Z' 'a-z')"; pwa="${pwa:-yes}"
+if [ "$pwa" = "no" ]; then
+  ok "KbdInteractiveAuthentication" "no（已禁用密码登录）"
+else
+  warn "KbdInteractiveAuthentication" "$pwa：P01 基线要求为 no"
+fi
 
 # ---- 四、监听端口与既有服务保护 ----
 if ss -tln 2>/dev/null | grep -qE ':22[[:space:]]'; then
@@ -112,7 +117,11 @@ fi
 
 # TODO 2：仿照上面 Apache (80) 的写法，检查 127.0.0.1:8080（既有 Nginx 服务）是否仍在监听，
 #         监听时调用 ok "既有服务 Nginx (8080)" "..."，否则调用 warn。补全后删掉下面这行占位 warn。
-warn "既有服务 Nginx (8080)" "TODO 2 尚未补全：请按注释补全检查逻辑"
+if ss -tln 2>/dev/null | grep -qE ':8080[[:space:]]'; then
+  ok "既有服务 Nginx (8080)" "仍在监听（未被误停）"
+else
+  warn "既有服务 Nginx (8080)" "未监听，检查是否被误操作停止"
+fi
 
 info "端口全览提示" "完整监听列表请对照 ~/practice/06/ports-baseline.txt"
 
