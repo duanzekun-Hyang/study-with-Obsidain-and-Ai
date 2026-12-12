@@ -1,0 +1,4 @@
+{
+ "1": "- 使用 `sudo sshd -T`（必须带 `sudo` 且为大写 `-T`，打印合并裁决后的最终生效配置）\n- 通过管道接 `grep -Ei`（或 `-E -i`）并用单引号包裹含 `|` 的正则模式筛选这三个关键词（如 `'port|pubkeyauthentication|kbdinteractiveauthentication'`，带 `^` 行首锚定亦可）",
+ "2": "- `sshd` 的 `StrictModes` 会同时检查家目录、`~/.ssh` 和 `authorized_keys` 整条路径，要求均不得对组或其他人有写权限，以防登录白名单被他人篡改或替换来冒用身份\n- 家目录 `775` 对属组开放了写权限，不满足安全要求，因此触发 `sshd` 拒登\n- 逐级查看整条路径权限和属主的命令为 `namei -l ~/.ssh/authorized_keys`（写等价路径 `/home/duanzekun/.ssh/authorized_keys` 亦可）"
+}

@@ -1,0 +1,3 @@
+[
+ "## 第 2 题\n> [!question] 题型：排障场景\n> 你用密钥登录服务器时终端报错 `Permission denied (publickey)`。排查后发现：`~/.ssh` 权限是 `700`、`~/.ssh/authorized_keys` 权限是 `600`、属主都是本人且公钥指纹完全正确，但服务端日志提示 `bad ownership or modes`，进一步查看发现你的家目录 `/home/duanzekun` 权限被改成了 `775`。\n> 1. 为什么 `~/.ssh` 和 `authorized_keys` 权限都达标，仅家目录变成 `775` 仍会被 `sshd` 拒绝登录？\n> 2. 以后遇到这类报错，一次性逐级查看从 `/` 到 `~/.ssh/authorized_keys` 整条路径权限和属主的命令？\n\n**我的回答：**"
+]
