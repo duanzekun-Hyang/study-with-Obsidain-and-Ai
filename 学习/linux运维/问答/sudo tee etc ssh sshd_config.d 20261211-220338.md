@@ -3,7 +3,7 @@ type: 提问
 mode: 自由提问
 source: "[[学习/linux运维/章节/06-综合实战P01服务器基线加固|06-综合实战P01服务器基线加固]]"
 created: 2026-12-11 22:03
-reviewed: false
+reviewed: true
 ---
 ## 原文
 > sudo tee /etc/ssh/sshd_config.d/10-hardening.conf >/dev/null <<'EOF'

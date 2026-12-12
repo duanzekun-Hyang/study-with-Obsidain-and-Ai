@@ -1,0 +1,7 @@
+{
+ "1": "- 说明 `127.0.0.1` 是本地环回地址，只接受本机内部访问、外部网络无法直接连接；`0.0.0.0`（或 `*` / `[::]`）表示监听所有网卡，只要安全组放行外部就能连入。\n- 说明 80 和 8080 是服务器上既有的运行服务，属于本项目环境约束红线，P01 只做只读盘点与记录，不可停止或修改。",
+ "2": "- 说明在 `UsePAM yes` 环境下，如果 `KbdInteractiveAuthentication` 为 `yes`，PAM 仍可能通过键盘交互通道向用户询问系统密码，从而绕过 `PasswordAuthentication no`。\n- 说明显式写入配置片段是为了保证基线自包含，不依赖不同发行版或上游版本的默认值（上游 OpenBSD 默认为 `yes`）。",
+ "3": "- 语法检查命令为 `sudo sshd -t`（必须是服务端 `sshd` 而非客户端 `ssh`，且带 `sudo`）。\n- 重启服务命令为 `sudo systemctl restart ssh.service`（或 `sudo systemctl restart ssh`，Ubuntu 上服务名为 `ssh` / `ssh.service` 而非 `sshd`）。",
+ "4": "- 没有失败；`sshd` 配置只管控通过网络远程登录 22 端口这一步（禁止外部直接 `ssh root@IP` 和 SSH 密码登录），而 `su root` 是登录进服务器后的本地身份切换（走本地 `/etc/shadow` 认证），不受 `sshd` 限制。\n- 推荐使用普通账号配合 `sudo` 临时提权，因为可以按命令精细授权并留下操作审计日志，方便团队溯源。",
+ "5": "- 重启 SSH 服务只重启主监听进程，已建立的旧会话由独立子进程维持不会被踢断；正确做法是在不关闭旧窗口的前提下，新开一个终端窗口做双向验证（密钥登录成功、强制密码登录被拒）。\n- 用 `sudo sshd -T`（可配合 `grep -i passwordauthentication`）查看合并裁决后的最终生效值。\n- 最可能的原因是 `sshd` 遵循「第一匹配胜出」，前面 `Include` 的 `/etc/ssh/sshd_config.d/*.conf` 片段或主文件更靠前的行里已写了 `PasswordAuthentication yes`，导致末尾的 `no` 被忽略。"
+}
