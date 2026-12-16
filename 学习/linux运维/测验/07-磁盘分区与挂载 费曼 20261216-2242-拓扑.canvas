@@ -1,0 +1,22 @@
+{
+	"nodes":[
+		{"id":"concept-3","type":"text","text":"### 二、容量排查双刃剑：`df`、`du` 与 inode 耗尽\n\n（一句话直觉：……）","x":640,"y":0,"width":230,"height":110,"color":"5"},
+		{"id":"concept-4","type":"text","text":"### 三、开机自动挂载蓝图：`/etc/fstab` 与稳定标识（`UUID` / `PARTUUID`）\n\n（一句话直觉：……）","x":0,"y":190,"width":230,"height":110,"color":"5"},
+		{"id":"concept-5","type":"text","text":"### 四、Swap 交换空间：小内存云服务器的「应急缓冲区」\n\n（一句话直觉：……）","x":320,"y":190,"width":230,"height":110,"color":"5"},
+		{"id":"concept-6","type":"text","text":"### 实操任务\n\n（一句话直觉：……）","x":640,"y":190,"width":230,"height":110,"color":"5"},
+		{"id":"concept-7","type":"text","text":"### 自动验收\n\n（一句话直觉：……）","x":0,"y":380,"width":230,"height":110,"color":"5"},
+		{"id":"concept-2","type":"text","text":"### 一、块设备、分区、文件系统与挂载树（为什么 Linux 没有 C 盘 D 盘）\n\n（一句话直觉：……）","x":260,"y":0,"width":230,"height":110,"color":"5"},
+		{"id":"concept-8","type":"text","text":"### 我的实操记录\n\n（一句话直觉：……）","x":320,"y":380,"width":230,"height":110,"color":"5"},
+		{"id":"feynman-guide","type":"text","text":"# 🧠 费曼拓扑白板 · linux运维（07-磁盘分区与挂载）\n请不看原文，拖动下方节点边缘互相连线，并**双击连线**写上它们的关系（因果 / 前提 / 对比 / 反例）。\n连完后再回到费曼笔记，用大白话讲给新手听！","x":0,"y":-280,"width":680,"height":120,"color":"6"},
+		{"id":"concept-1","type":"text","text":"### 讲义\n\n（一句话直觉：……）","x":-80,"y":0,"width":195,"height":110,"color":"5"}
+	],
+	"edges":[
+		{"id":"4a3f163eeb83a774","fromNode":"concept-2","fromSide":"right","toNode":"concept-3","toSide":"left"},
+		{"id":"ad99c0f1f4c450a5","fromNode":"concept-3","fromSide":"bottom","toNode":"concept-4","toSide":"top"},
+		{"id":"35f2c57728ed09ea","fromNode":"concept-4","fromSide":"right","toNode":"concept-5","toSide":"left"},
+		{"id":"cd2e9b7721d111cc","fromNode":"concept-1","fromSide":"right","toNode":"concept-2","toSide":"left"},
+		{"id":"310292efb14bba14","fromNode":"concept-5","fromSide":"right","toNode":"concept-6","toSide":"left"},
+		{"id":"110d25c38a0fc01e","fromNode":"concept-6","fromSide":"bottom","toNode":"concept-7","toSide":"top"},
+		{"id":"d9ce2c1b64c149c7","fromNode":"concept-7","fromSide":"right","toNode":"concept-8","toSide":"left"}
+	]
+}

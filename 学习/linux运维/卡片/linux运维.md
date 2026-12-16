@@ -60,3 +60,11 @@ sshd 的 StrictModes 拒绝过宽权限的 authorized_keys，防的是什么风�
 做服务器基线加固时，对机上既有运行的服务（如 80、8080）应遵循什么边界？::只做只读盘点与记录，不可随意停止或修改，防止破坏既有业务。 <!--SR:!2026-12-15,3,250-->
 在 UsePAM yes 的服务器上，为何本机默认已是 no 仍要在 SSH 加固片段里显式写 KbdInteractiveAuthentication no？::既防止 PAM 通过键盘交互认证绕过密码禁用，又保证加固基线自包含、不依赖发行版或上游默认值。 <!--SR:!2026-12-15,3,250-->
 重启 ssh.service 后旧窗口没断，如何正确验证 SSH 加固已生效？::保持旧会话不关作为回滚退路，另开新终端做双向实测，确认密钥登录成功且密码登录被拒。 <!--SR:!2026-12-15,3,250-->
+一次性逐级查看从 `/` 到 `~/.ssh/authorized_keys` 整条路径权限和属主的命令是什么？::`namei -l ~/.ssh/authorized_keys`（`namei` 逐级解析路径，`-l` 显示每级权限与属主）。 <!--SR:!2026-12-17,1,230-->
+第 07 课实操任务1（disk-inventory.txt 完整记录了磁盘、容量、inode、）易错点是什么？::以下字段缺失或仍保留了尖括号占位符： RootDevice RootFS RootUsePct  ||| [L07-任务1] 实操验收要求：disk-inventory.txt 完整记录了磁盘、容量、inode、Swap 与目录用量。上次报错提示：以下字段缺失或仍保留了尖括号占位符： RootDevice RootFS RootUsePct RootInodeUsePct HasDataDisk SwapType SwapSize PracticeTopDir。
+第 07 课实操任务2（findmnt --verify 校验通过且 fstab-notes.t）易错点是什么？::findmnt-verify.out 未包含 0 parse errors / 0 errors ||| [L07-任务2] 实操验收要求：findmnt --verify 校验通过且 fstab-notes.txt 5 项解读准确。上次报错提示：findmnt-verify.out 未包含 0 parse errors / 0 errors（记得用 2>&1 把 stderr 一并写入）； SwapSource 应为 /swapfile；
+第 07 课实操任务3（项目脚本 disk-audit.sh 已补全可执行且 disk-audi）易错点是什么？::脚本里仍有未完成的 TODO 标记，请补全并删除 TODO 注释； disk-audit.out ||| [L07-任务3] 实操验收要求：项目脚本 disk-audit.sh 已补全可执行且 disk-audit.out 巡检输出完整。上次报错提示：脚本里仍有未完成的 TODO 标记，请补全并删除 TODO 注释； disk-audit.out 缺少有效的 ROOT_DISK_USE=数字%； disk-audit.out 缺少有效的 ROOT_INODE_USE=数字%； disk-audit.out 缺少 SWAP_ACTIVE=yes； disk-audit.out 缺少 FSTAB_VERIFY=PASS； disk-audit.out 缺少「检查结束」汇总行；
+为什么 `df -h` 看不到刚挂载的新空白云盘，应改用什么命令查看？::`df` 只统计已挂载的文件系统容量，未分区挂载的底层块设备必须用 `lsblk` 查看。
+为什么 `/etc/fstab` 推荐用 `UUID=` 而非 `/dev/vdb1`，修改后重启前用什么命令校验？::`/dev/vdb1` 由内核按开机探测顺序动态分配可能漂移，而 `UUID` 稳定唯一，修改后须用 `findmnt --verify` 做只读校验。
+查看 `/var/log` 下一级子目录体积并按从大到小排序的完整命令是什么？::`du -h -d 1 /var/log | sort -hr`（`du` 本身不排序且没有 `-r` 选项，须通过管道交给 `sort -hr`）。
+`df` 显示磁盘已满但 `du` 统计总体积远小于已用空间，最常见的原因和释放方法是什么？::大文件已被删除但仍有进程持有文件句柄导致内核 `i_count` 未归零，用 `sudo lsof +L1` 定位并重启对应进程即可释放数据块。
