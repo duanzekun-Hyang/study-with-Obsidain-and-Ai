@@ -1,0 +1,156 @@
+---
+type: 章节
+lesson: "12"
+status: 未开始
+round: 1
+---
+所属：[[学习/linux运维/路线图]] · 本课目标：掌握 `#!/usr/bin/env bash` 与 Ubuntu `dash` 差异、变量引用双引号铁律、`if [[ ]]` 条件判断与 `for` 循环，用 `bash -n` 做静态语法体检
+
+> [!info] 本课在项目中的位置
+> 里程碑 M3「自动化巡检」（第 12～17 课）开篇！从今天起，你不再靠手工敲十条命令体检，而是把重复动作写进防翻车的 Bash 脚本。本课在 `~/practice/12/` 打好变量、条件与循环底座，为第 17 课 `health-check.sh` 铺路，建档到 [[学习/linux运维/项目/里程碑/M3-自动化巡检]]。
+
+## 完成标准
+- [ ] 能解释为什么 Ubuntu 上必须写 `#!/usr/bin/env bash` 而不能随便写 `#!/bin/sh`（`dash` 差异）
+- [ ] 能写出带变量双引号、`if [[ ]]` / `(( ))` 条件与 `for` 循环的巡检脚本，并通过 `bash -n` 校验
+- [ ] `~/practice/12/` 下的演练脚本与输出通过自动验收
+
+## 读前问题
+1. 我们在 `准备.md` 里探测过，Ubuntu 的 `/bin/sh` 实际指向 `/usr/bin/dash`。如果你的脚本里用了 `[[ ]]` 或 `set -o pipefail`，首行却写了 `#!/bin/sh`，运行会发生什么？
+   - 我的猜测：
+2. 运维脚本里有一个变量 `DIR="/home/duanzekun/my logs"`（路径带空格），如果不加双引号直接写 `ls $DIR`，Shell 会怎么拆它？
+   - 我的猜测：
+3. 在 Bash 里比较两个整数大小（比如磁盘使用率 `85` 是否大于等于阈值 `80`），用 `[ "$usage" > 80 ]` 为什么会出大错（把 `>` 当成输出重定向甚至按字符串字典序比较）？正确写法是什么？
+   - 我的猜测：
+
+## 讲义
+
+### 一、脚本本质与 Shebang 首行铁律（`#!/usr/bin/env bash`）
+
+**生活类比**：脚本文件本身只是一张写满指令的纯文本便签；首行 `#!`（Shebang）就像便签最顶上的“指定翻译官”——告诉 Linux 内核“这张便签必须交给 `bash` 翻译官来读，不能交给精简版 `dash`”。
+
+**为什么存在与内部因果机制**：
+- **Ubuntu `/bin/sh -> dash` 陷阱**：为了加快开机速度，Ubuntu 把 `/bin/sh` 软链到了极简的 `dash`；`dash` **不支持** Bash 的 `[[ ]]`、`(( ))`、数组和 `set -o pipefail`！因此现代 Linux 运维脚本首行统一写 **`#!/usr/bin/env bash`**（通过 `env` 动态在 `PATH` 中定位 `bash`，跨 Ubuntu / Rocky / macOS 通用）。
+- **主角命令一：`bash -n`（syntax check，静态语法体检）**
+  - **它为什么存在**：线上脚本如果漏写了一个 `fi` 或少闭合一个引号，直接运行可能会先执行完前半段删除/修改动作才在半路崩溃！
+  - **它能做什么**：`-n`（noexec）只解析语法树、**绝对不执行任何一行命令**；语法无误时**静默无输出且退出码为 `0`**，有错直接报出行号。
+  - **运维里拿它干什么**：所有 Shell 脚本改完后、上线或放进 `cron` 前的强制安检动作。
+
+命令（对比语法检查静默通过 vs 缺引号报错）：
+```bash
+bash -n ~/practice/project/scripts/disk-audit.sh
+```
+
+预期输出（这是打印结果，语法正确时**无任何输出**，属正常现象）：
+```text
+（无输出，执行 echo $? 返回 0）
+```
+
+> [!question]- ⏸ 停一下自测：你刚写好脚本，敲了 `chmod u+x a.sh` 并跑了 `bash -n a.sh`，屏幕一片空白什么都没打印，是不是脚本坏了没跑起来？（先想再展开）
+> 不是！`bash -n` 是“只查语法不执行”的静态检查模式，屏幕无输出且 `echo $?` 为 `0` 正是语法 100% 通过的好消息；要真正运行脚本应执行 `./a.sh` 或 `bash a.sh`。
+
+---
+
+### 二、变量双引号、条件判断 `[[ ]] / (( ))` 与 `for` 循环
+
+**核心避坑因果链**：
+1. **变量赋值等号两边绝不能有空格**：`PORT=9000` 正确；写成 `PORT = 9000` 会让 Shell 以为你想运行一个名叫 `PORT` 的命令！
+2. **变量引用一律套双引号 `"$VAR"`**：防止变量值含空格（如 `"my file.log"`）或为空时被 Shell 拆成多个参数引发语法报错或误删。
+3. **两套判断各司其职**：
+   - **字符串、文件与正则判断用 `[[ ... ]]`**（比老式 `[ ... ]` 更安全，不会因空变量报错）：`[[ -f "$FILE" ]]`（文件存在）、`[[ "$SVC" == "nginx" ]]`（字符串相等）；
+   - **纯整数大小比较用双小括号 `(( ... ))`**（像 C/Python 一样直接写 `>=`、`>`、`==`，绝不会把 `>` 误当成文件重定向！）：`if (( usage >= 80 )); then ... fi`。
+4. **`for` 循环批量巡检**：把要检查的多个服务名、目录或端口放进列表，一行代码统一处理，告别复制粘贴 10 遍重复命令。
+
+命令（最小可运行条件 + 循环示范）：
+```bash
+for port in 22 80 8080; do
+  if ss -tln | awk '{print $4}' | grep -qE ":${port}$"; then
+    echo "PORT_${port}=OPEN"
+  else
+    echo "PORT_${port}=CLOSED"
+  fi
+done
+```
+
+预期输出（这是打印结果，不要复制执行）：
+```text
+PORT_22=OPEN
+PORT_80=OPEN
+PORT_8080=OPEN
+```
+
+> [!question]- ⏸ 停一下自测：为什么检查监听端口时，正则里要在端口号后面加一个 `$`（`:${port}$`），而不直接写 `grep ":80"`？（先想再展开）
+> 如果只写 `grep ":80"`，当 80 端口其实没开、但 8080 或 8081 开着时，`grep ":80"` 会错误地匹配到 `:8080` 造成假阳性漏报！加上行尾锚点 `$` 后，`:80$` 只精准匹配真正的 80 端口。
+
+---
+
+## 实操任务
+
+> [!warning] 本课安全边界
+> 全部脚本写在 `~/practice/12/` 下，只做只读端口与路径检查，不修改任何系统服务。
+
+1. **任务 1：编写多端口与目录巡检脚本 `~/practice/12/loop-check.sh`**
+   - 创建 `~/practice/12`，编写 `~/practice/12/loop-check.sh`（首行 `#!/usr/bin/env bash`）：
+     1. 定义变量 `DISK_THRESHOLD=80`，用 `df -P / | awk 'NR==2 {gsub(/%/, "", $5); print $5}'` 拿到整数 `USAGE`，用 `(( USAGE >= DISK_THRESHOLD ))` 判断并输出 `DISK_STATUS=WARN` 或 `DISK_STATUS=OK`；
+     2. 用 `for port in 22 80 8080 3306; do ... done` 遍历本机既有 4 个核心端口，按 `ss -tln` 检测结果输出 `PORT_22=OPEN` 等 4 行；
+     3. 用 `for dir in /etc /var/log "$HOME/practice"; do ... done` 检查目录是否存在（`[[ -d "$dir" ]]`），输出 `DIR_OK=<目录>`。
+   - 执行 `chmod u+x` 与 `bash -n` 静态校验，运行并将结果保存到 `~/practice/12/loop-check.out`。
+   - 验收标准：脚本首行为 `#!/usr/bin/env bash`、有 `+x` 权限、`bash -n` 通过、含 `for` 与 `if`；`loop-check.out` 含 `DISK_STATUS=`、`PORT_22=OPEN`、`PORT_80=OPEN`、`PORT_8080=OPEN`、`PORT_3306=OPEN` 与 3 行 `DIR_OK=`。
+
+> [!example]- 🔑 标准答案与逐行解析（建议先自己写脚本、卡住或验收报错后再展开）
+> ```bash
+> mkdir -p ~/practice/12
+> cat > ~/practice/12/loop-check.sh <<'EOF'
+> #!/usr/bin/env bash
+> set -u
+>
+> DISK_THRESHOLD=80
+> USAGE="$(df -P / | awk 'NR==2 {gsub(/%/, "", $5); print $5}')"
+> if (( USAGE >= DISK_THRESHOLD )); then
+>   echo "DISK_STATUS=WARN (${USAGE}%)"
+> else
+>   echo "DISK_STATUS=OK (${USAGE}%)"
+> fi
+>
+> for port in 22 80 8080 3306; do
+>   if ss -tln | awk '{print $4}' | grep -qE ":${port}$"; then
+>     echo "PORT_${port}=OPEN"
+>   else
+>     echo "PORT_${port}=CLOSED"
+>   fi
+> done
+>
+> for dir in /etc /var/log "$HOME/practice"; do
+>   if [[ -d "$dir" ]]; then
+>     echo "DIR_OK=${dir}"
+>   else
+>     echo "DIR_MISSING=${dir}"
+>   fi
+> done
+> EOF
+> chmod u+x ~/practice/12/loop-check.sh
+> bash -n ~/practice/12/loop-check.sh
+> ~/practice/12/loop-check.sh | tee ~/practice/12/loop-check.out
+> ```
+
+### 自动验收
+![[学习/linux运维/实操/12-验收结果]]
+
+### 我的实操记录
+%% 遇到的报错、自己的发现贴在这里（用代码块）。 %%
+
+## 排障与扩展附录
+
+> [!note]- Bash 条件判断高频操作符速查
+> | 场景 | 推荐写法 | 含义 |
+> | :--- | :--- | :--- |
+> | 文件/目录存在 | `[[ -f "$f" ]]` / `[[ -d "$d" ]]` | 普通文件存在 / 目录存在 |
+> | 文件非空 / 可执行 | `[[ -s "$f" ]]` / `[[ -x "$f" ]]` | 体积 > 0 字节 / 有执行权限 |
+> | 字符串非空 / 相等 | `[[ -n "$s" ]]` / `[[ "$a" == "$b" ]]` | 长度 > 0 / 字符串完全相等 |
+> | 整数比较 | `(( a >= b ))` / `(( a == 0 ))` | 算术比较，绝不与重定向 `>` 混淆 |
+
+## 我的总结
+%% 学完合上讲义，用自己的话写 5 行左右。写完按 Ctrl+Shift+S →「📝 总结写好了」。 %%
+
+## AI 反馈
+
+## 测验记录

@@ -409,7 +409,7 @@ async function unlockPoolCards(app, projectDir, name, lessonNo, today) {
   const poolFile = app.vault.getAbstractFileByPath(P.pool);
   if (!poolFile) return 0;
   const raw = (await app.vault.read(poolFile)).replace(/\r/g, '');
-  const re = new RegExp(`(^###\\s+第\\s*${nn}\\s*课[^\\n]*\\n)([\\s\\S]*?)(?=\\n###\\s+第\\s*\\d+\\s*课|$)`, 'm');
+  const re = new RegExp(`(^###\\s+第\\s*${nn}\\s*课[^\\n]*\\n)([\\s\\S]*?)(?=\\n###\\s+第\\s*\\d+\\s*课|$(?![\\s\\S]))`, 'm');
   const m = raw.match(re);
   if (!m) return 0;
   const cards = m[2].split('\n').map((l) => l.trim()).filter((l) => !!parseCardLine(l));
