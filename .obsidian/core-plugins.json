@@ -2,9 +2,7 @@
   "file-explorer": true,
   "global-search": true,
   "switcher": true,
-  "graph": false,
   "backlink": true,
-  "canvas": false,
   "outgoing-link": true,
   "tag-pane": true,
   "footnotes": false,
@@ -27,6 +25,8 @@
   "file-recovery": true,
   "publish": false,
   "sync": false,
-  "bases": false,
-  "webviewer": false
+  "bases": true,
+  "graph": true,
+  "canvas": true,
+  "webviewer": true
 }

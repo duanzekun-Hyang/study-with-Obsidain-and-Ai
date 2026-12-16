@@ -3,6 +3,9 @@ type: 章节
 lesson: "25"
 status: 未开始
 round: 1
+project: "linux运维"
+mode: "skill"
+unit: "25"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：编写规范分层非 `root` `Dockerfile`（依赖前置复用缓存，严禁在容器启动 `command` 里运行时 `pip install`），掌握 Docker Compose 插件版（本机实测 `v5.5.0`，无需顶层 `version:`）、`.env` 密钥分离与 `depends_on + healthcheck` 就绪编排
 

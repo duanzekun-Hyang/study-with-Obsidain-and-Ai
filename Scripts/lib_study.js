@@ -15,6 +15,7 @@ const { Buffer } = require('buffer');
 const SETTINGS_FILE = '学习设置.md';
 const os = require('os');
 let CORE = null;
+let LINT = null;
 let JUDGE, JUDGE_SCORE, isNone, isEmpty, notShellEnv, addDays, daysBetween, fmtScore,
   parseFrontmatter, getMode, isSkillMode, getBookMeta, extractRubric, judgeOf,
   parseQuizResults, scoreOf, parseEndSections, parseReviewDays, settleProgressText,
@@ -38,7 +39,16 @@ function loadCore(app) {
   } = CORE);
   return CORE;
 }
-if (typeof __dirname !== 'undefined') { try { loadCore(null); } catch (_) {} }
+function loadLint(app) {
+  const tpl = app && app.plugins && app.plugins.plugins && app.plugins.plugins['templater-obsidian'];
+  const folder = (tpl && tpl.settings && tpl.settings.user_scripts_folder) || 'Scripts';
+  const base = app && app.vault && app.vault.adapter ? app.vault.adapter.getBasePath() : null;
+  const file = base ? path.join(base, folder, 'lib_lint.js') : path.join(__dirname, 'lib_lint.js');
+  try { delete require.cache[require.resolve(file)]; } catch (_) {}
+  LINT = require(file);
+  return LINT;
+}
+if (typeof __dirname !== 'undefined') { try { loadCore(null); loadLint(null); } catch (_) {} }
 const DEFAULTS = { studyRoot: '学习', quizQuestions: 5, gradeModel: '', askModel: 'haiku', autoSnapshot: true, checkMode: '粘贴', sshHost: '', checkShell: 'bash', reviewCap: 6, reviewIntervals: '3,14,30', resumeDays: 3, auditBatch: 8, lastProject: '' };
 const KEYS = { 项目文件夹: 'studyRoot', 测验题数: 'quizQuestions', 批改模型: 'gradeModel', 划线提问模型: 'askModel', 自动快照: 'autoSnapshot', 验收方式: 'checkMode', SSH主机: 'sshHost', 每日复习上限: 'reviewCap', 复习周期: 'reviewIntervals', 中断提醒天数: 'resumeDays', 审卡每批: 'auditBatch', 上次项目: 'lastProject' };
 const S = { ...DEFAULTS };
@@ -70,6 +80,7 @@ function normCheckMode(v) {
 const yamlLine = (k, v) => `${k}: ${typeof v === 'string' ? JSON.stringify(v) : v}`;
 async function loadSettings(app) {
   loadCore(app);
+  try { loadLint(app); } catch (_) {}
   AI = loadAI(app);
   const all = [...Object.entries(AI.AI_KEYS).map(([k, [, d]]) => [k, d]), ...Object.entries(KEYS).map(([k, v]) => [k, DEFAULTS[v]])];
   let f = app.vault.getAbstractFileByPath(SETTINGS_FILE);
@@ -95,7 +106,7 @@ async function loadSettings(app) {
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v3.15.0';
+const VERSION = 'v3.16.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
 const ANSWER_RE = /\*\*我的回答[^*\n]*\*\*/g;
@@ -832,7 +843,26 @@ async function settleQuiz(app, ctx, file, aiBody) {
   ].filter((x) => x !== null).join('\n');
   await appendToFile(app, file, `\n\n${summary}\n`);
   await flushEditors(app, file);
-  await app.fileManager.processFrontMatter(file, (f) => { f.status = '已完成'; f.score = sc.text; f.settled = today; });
+  await app.fileManager.processFrontMatter(file, (f) => {
+    f.status = '已完成';
+    f.score = sc.text;
+    f.settled = today;
+    f.project = ctx.name || (ctx.projectDir || '').split('/').pop();
+    f.high_conf_wrong = hiWrong.length;
+  });
+  if (kind === '读后' && chapter) {
+    const note = app.vault.getAbstractFileByPath(chapter + '.md');
+    if (note) {
+      await app.fileManager.processFrontMatter(note, (f) => {
+        f.project = f.project || ctx.name || (ctx.projectDir || '').split('/').pop();
+        f.mode = f.mode || (ctx.skill ? 'skill' : 'book');
+        f.status = '已测验';
+        f.quiz_score = sc.text;
+        f.weak_count = end.weak.length;
+        if (reviewDays.length) f.next_review = addDays(today, reviewDays[0]);
+      }).catch(() => {});
+    }
+  }
   await app.vault.adapter.remove(bankPath(file.path)).catch(() => {});
   await app.vault.adapter.remove(rubricPath(file.path)).catch(() => {});
   await appendLearningLog(app, ctx.projectDir, `${today} · ${kind}测验完成：[[${quizLink}]] 得分 ${sc.text}${end.weak.length ? `，新薄弱点 ${end.weak.length} 个` : ''}${end.cards.length ? `，待审卡片 ${end.cards.length} 张` : ''}（脚本结算）`);
@@ -1648,6 +1678,9 @@ const BOOK_PROFILES = {
 const bookProfileInfo = (p) => BOOK_PROFILES[p] || BOOK_PROFILES.humanities;
 const chapterTemplateBook = (profile = 'humanities', bilingual = false, skim = false) => `---
 type: 章节
+project: "<项目名>"
+mode: book
+unit: "<两位序号>"
 source: "[[<原文完整路径>]]"
 status: 读前
 ---
@@ -1671,6 +1704,9 @@ const CHAPTER_TEMPLATE_BOOK = chapterTemplateBook('humanities', false, false);
 
 const CHAPTER_TEMPLATE_SKILL = `---
 type: 章节
+project: "<项目名>"
+mode: skill
+unit: "<序号>"
 lesson: "<序号>"
 status: 读前
 ---
@@ -1849,6 +1885,14 @@ ${ctx.moduleSection || '（请直接阅读 路线图.md 找到目标模块）'}
 \`\`\`
 5. 只修改 \`资料/参考/清单.json\`，不要修改 章节/、进度.md 或 准备.md。
 输出：用简洁列表汇报本模块新增/更新了几篇轨 A 事实源和几篇轨 B 教学源（每条写清 id、绑定课号、来源域名/仓库和用途），最后一行不要写 OPEN（脚本会自动接管执行 0-Token 本地抓取并打开目录）。`,
+
+  lintFix: (ctx) => header('质检定向修补', ctx) + `刚刚生成的文件 ${ctx.targetPath} 未通过本地 0-Token 质检门禁，发现以下硬性违规：
+${ctx.lintErrors}
+
+严格要求：
+1. **只做最小局部修补**，解决上面列出的违规项，严禁重写全文、严禁删除或改动我手写的任何内容（如「我的猜测」「我的总结」「我的实操记录」）。
+2. 直接修改文件 ${ctx.targetPath}。
+输出：1～2 行说明修补了哪些项。`,
 
   blueprint: (ctx) => header('生成阅读蓝图', ctx) + `下面由脚本本地统计出的各章字数与小节（##）数（0 Token 统计，以实际文件为准）：
 """
@@ -2986,6 +3030,13 @@ async function runAction(app, Notice, tp, action, ctx, file) {
     let intro = '', rawQuestions = parts;
     if (parts.length && !/^## 第/.test(parts[0])) { intro = parts[0]; rawQuestions = parts.slice(1); }
     if (!rawQuestions.length) { rawQuestions = [intro]; intro = ''; }   // 没按格式分隔：整段当作第 1 题
+    if (LINT && LINT.lintQuizBank) {
+      const qLint = LINT.lintQuizBank(rawQuestions);
+      if (!qLint.ok || qLint.warnings.length) {
+        await log(app, ctx, `${LABELS[action]} · 质检报告`, LINT.formatLintReport(qLint));
+        if (!qLint.ok) new Notice(`⚠️ 测验题库质检提醒：${qLint.errors[0]}（详情见助手消息）`, 8000);
+      }
+    }
     const rubrics = {};
     const questions = rawQuestions.map((q, idx) => {
       const ex = extractRubric(q, idx + 1);
@@ -3024,6 +3075,47 @@ async function runAction(app, Notice, tp, action, ctx, file) {
     new Notice('✅ 探路清单已写入 资料/参考/清单.json，正在自动执行本地 0-Token 抓取与体检…', 6000);
     await runFetchRefs(app, Notice, ctx, { module: ctx.targetModule || '' });
     return;
+  }
+  if (ctl.OPEN && LINT && (action === 'next' || action === 'bilingual')) {
+    const targetRel = ctx.projectDir && ctl.OPEN.startsWith(ctx.projectDir + '/') ? ctl.OPEN : rel(ctl.OPEN);
+    const lintOnce = async () => {
+      const md = await app.vault.adapter.read(targetRel).catch(() => null);
+      if (md === null) return null;
+      const vaultPaths = new Set();
+      for (const f of app.vault.getFiles()) {
+        vaultPaths.add(f.path.replace(/\.md$/i, ''));
+        vaultPaths.add(f.basename);
+      }
+      if (action === 'bilingual') {
+        const enRel = targetRel.replace(/-双语\.md$/i, '.md');
+        const enMd = await app.vault.adapter.read(enRel).catch(() => '');
+        return enMd ? LINT.lintBilingual(enMd, md) : null;
+      }
+      if (ctx.skill) return LINT.lintSkillLesson(md, { vaultPaths });
+      return LINT.lintBookChapter(md, { vaultPaths, isSkim: ctx.nextPlan === '略读' });
+    };
+    let lr = await lintOnce();
+    if (lr && !lr.ok) {
+      new Notice(`🔍 发现 ${lr.errors.length} 项质检违规，正在自动定向修补（最多 1 次）…`, 6000);
+      try {
+        await AI.run(runSettings, ACTIONS.lintFix({
+          ...ctx, targetPath: targetRel, lintErrors: lr.errors.map((e, i) => `${i + 1}. ${e}`).join('\n'),
+        }), cwd, { edit: true, minutes: 8, model: '', progressTitle: `${runLabel} · 质检定向修补` });
+        await fixChangedTables(app, ctx, Date.now() - 60000);
+        lr = await lintOnce();
+      } catch (e) {
+        await logIssue(app, ctx, '质检定向修补', e, '已保留原生成文件，可手动补齐');
+      }
+    }
+    if (lr) {
+      if (!lr.ok) {
+        await log(app, ctx, `${LABELS[action]} · 质检未通过`, LINT.formatLintReport(lr));
+        await logIssue(app, ctx, `${LABELS[action]} 质检门禁`, new Error(lr.errors.join('；')), '文件已生成，可按助手消息补齐');
+        new Notice(`⚠️ 质检仍有 ${lr.errors.length} 项未过（已记入助手消息与待修清单，不阻塞学习）`, 9000);
+      } else if (lr.warnings.length) {
+        await log(app, ctx, `${LABELS[action]} · 质检通过（含提醒）`, LINT.formatLintReport(lr));
+      }
+    }
   }
   new Notice(`✅ ${LABELS[action]}完成` + (body ? '：' + body.split('\n')[0].slice(0, 60) : ''), 8000);
   if (ctl.OPEN) await open(ctl.OPEN);

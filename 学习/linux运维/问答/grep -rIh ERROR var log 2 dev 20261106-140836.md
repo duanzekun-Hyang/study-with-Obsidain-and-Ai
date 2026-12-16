@@ -4,6 +4,8 @@ mode: 前置知识
 source: "[[学习/linux运维/章节/02-文本处理grep-sed-awk|02-文本处理grep-sed-awk]]"
 created: 2026-11-06 14:08
 reviewed: true
+project: "linux运维"
+unit: "02"
 ---
 ## 原文
 > grep -rIh ERROR /var/log 2>/dev/null | wc -l

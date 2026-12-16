@@ -3,6 +3,9 @@ type: 章节
 lesson: "15"
 status: 未开始
 round: 1
+project: "linux运维"
+mode: "skill"
+unit: "15"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：用 `journalctl -u / --since / -p` 精准检索服务日志；彻底吃透 `logrotate` 两种轮转策略（`create+postrotate` 换新 `inode` vs `copytruncate` 保旧 `inode`）并学会用 `-d` 预演
 

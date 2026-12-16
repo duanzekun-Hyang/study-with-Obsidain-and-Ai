@@ -2,6 +2,11 @@
 type: 章节
 lesson: "05"
 status: 读前
+project: "linux运维"
+mode: "skill"
+unit: "05"
+quiz_score: "2/5"
+next_review: "2026-12-14"
 ---
 ❌ 任务3：sshd-baseline.txt 里 PermitRootLogin/PasswordAuthentication/PubkeyAuthentication/Port/HostKeyFingerprint 与本机实际一致，含一行你自己的风险说明
 

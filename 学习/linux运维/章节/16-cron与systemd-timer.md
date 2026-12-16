@@ -3,6 +3,9 @@ type: 章节
 lesson: "16"
 status: 未开始
 round: 1
+project: "linux运维"
+mode: "skill"
+unit: "16"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：掌握 `crontab` 五字段语法、`cron` 四大生产短板、`flock -n` 内核排他锁防重入（锁放 `~/practice/` 避开 `/tmp tmpfs`），以及 `systemd.timer`（`Persistent=true` 与 `systemd-analyze calendar` 校验）
 

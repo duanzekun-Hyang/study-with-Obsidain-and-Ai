@@ -3,6 +3,9 @@ type: 章节
 lesson: "21"
 status: 未开始
 round: 1
+project: "linux运维"
+mode: "skill"
+unit: "21"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：理解 HTTPS/TLS 非对称+对称混合加密原理、现代客户端强制校验 **SAN（Subject Alternative Name）** 的边界，用 `openssl` 签发带 IP SAN 的自签证书并熟练核验有效期与 SAN 清单
 

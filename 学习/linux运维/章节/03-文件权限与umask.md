@@ -2,6 +2,11 @@
 type: 章节
 lesson: "03"
 status: 读前
+project: "linux运维"
+mode: "skill"
+unit: "03"
+quiz_score: "2/4"
+next_review: "2026-12-15"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：读懂 `ls -l`，掌握 chmod / chown / umask，理解 SUID、SGID、粘滞位
 

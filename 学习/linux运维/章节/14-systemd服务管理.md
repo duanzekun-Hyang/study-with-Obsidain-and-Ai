@@ -3,6 +3,9 @@ type: 章节
 lesson: "14"
 status: 未开始
 round: 1
+project: "linux运维"
+mode: "skill"
+unit: "14"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：掌握 `systemd`（PID 1）与 `cgroup` 进程组托管原理、五种 `Type=`、三层配置优先级与 Drop-in、`limits.conf` 失效真相及 `SIGHUP` 陷阱，亲手托管一个 `127.0.0.1:9000` 练习服务
 

@@ -3,6 +3,9 @@ type: 章节
 lesson: "20"
 status: 未开始
 round: 1
+project: "linux运维"
+mode: "skill"
+unit: "20"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：吃透 Nginx Master-Worker + `epoll` 零掉线重载、`location` 四级匹配优先级、**`proxy_pass` 末尾斜杠 `/` 剥离铁律**、`upstream keepalive`（HTTP/1.1）与 `404/502/504` 三态速判
 

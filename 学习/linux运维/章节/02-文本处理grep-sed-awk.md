@@ -2,6 +2,11 @@
 type: 章节
 lesson: "02"
 status: 读前
+project: "linux运维"
+mode: "skill"
+unit: "02"
+quiz_score: "2/4"
+next_review: "2026-12-13"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：用管道和重定向从日志里筛选、统计、替换文本
 

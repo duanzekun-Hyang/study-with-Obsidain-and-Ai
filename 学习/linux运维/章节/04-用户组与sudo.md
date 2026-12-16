@@ -2,6 +2,11 @@
 type: 章节
 lesson: "04"
 status: 读前
+project: "linux运维"
+mode: "skill"
+unit: "04"
+quiz_score: "2/4"
+next_review: "2026-12-13"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：创建运维账号，加入指定组，用 `/etc/sudoers.d/` 做最小权限授权
 

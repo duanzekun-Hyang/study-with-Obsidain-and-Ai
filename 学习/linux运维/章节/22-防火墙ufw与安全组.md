@@ -3,6 +3,9 @@ type: 章节
 lesson: "22"
 status: 未开始
 round: 1
+project: "linux运维"
+mode: "skill"
+unit: "22"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：区分阿里云安全组与本机 `ufw`（底层 `nftables`）双道防线，彻底吃透 **Docker `-p` 经 `PREROUTING(DNAT) → FORWARD` 绕过 UFW `INPUT` 链的内核真相**，并用 `tcpdump` 一锤定音区分安全组拦还是本机防火墙拦
 

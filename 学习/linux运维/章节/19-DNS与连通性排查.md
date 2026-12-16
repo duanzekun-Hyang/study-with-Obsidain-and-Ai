@@ -3,6 +3,9 @@ type: 章节
 lesson: "19"
 status: 未开始
 round: 1
+project: "linux运维"
+mode: "skill"
+unit: "19"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：掌握 Linux DNS 解析顺序（`/etc/nsswitch.conf` → `/etc/hosts` → DNS）、`dig/nslookup/nc/curl -v/mtr` 四层到应用层排查组合，并彻底破除云网络两大排障错觉
 

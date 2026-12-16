@@ -3,6 +3,9 @@ type: 章节
 lesson: "12"
 status: 未开始
 round: 1
+project: "linux运维"
+mode: "skill"
+unit: "12"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：掌握 `#!/usr/bin/env bash` 与 Ubuntu `dash` 差异、变量引用双引号铁律、`if [[ ]]` 条件判断与 `for` 循环，用 `bash -n` 做静态语法体检
 
