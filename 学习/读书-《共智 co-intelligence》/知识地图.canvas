@@ -1,0 +1,181 @@
+{
+  "nodes": [
+    {
+      "id": "group-book",
+      "type": "group",
+      "label": "📘 读书-《共智 co-intelligence》 · 全书章节",
+      "x": 0,
+      "y": 0,
+      "width": 1422,
+      "height": 676
+    },
+    {
+      "id": "legend",
+      "type": "text",
+      "x": 0,
+      "y": -170,
+      "width": 680,
+      "height": 120,
+      "color": "6",
+      "text": "# 🗺️ 读书-《共智 co-intelligence》 · 知识地图（读书模式）\n进度：已掌握 **0** · 已测验/复习 **0** · 进行中 **1** · 总计 **11**\n颜色：🟢 已掌握 · 🟡 已测验/复习中 · 🔵 读前 · 🔴 有待巩固薄弱点 · ⚪ 未开始"
+    },
+    {
+      "id": "chap-00",
+      "type": "text",
+      "text": "### 00-Introduction Three Sleepless Nights\n状态：读前",
+      "x": 36,
+      "y": 60,
+      "width": 300,
+      "height": 160,
+      "color": "5"
+    },
+    {
+      "id": "chap-01",
+      "type": "text",
+      "text": "### 01-Creating Alien Minds\n状态：未开始",
+      "x": 386,
+      "y": 60,
+      "width": 300,
+      "height": 160
+    },
+    {
+      "id": "chap-02",
+      "type": "text",
+      "text": "### 02-Aligning the Alien\n状态：未开始",
+      "x": 736,
+      "y": 60,
+      "width": 300,
+      "height": 160
+    },
+    {
+      "id": "chap-03",
+      "type": "text",
+      "text": "### 03-Four Rules for Co-Intelligence\n状态：未开始",
+      "x": 1086,
+      "y": 60,
+      "width": 300,
+      "height": 160
+    },
+    {
+      "id": "chap-04",
+      "type": "text",
+      "text": "### 04-AI as a Person\n状态：未开始",
+      "x": 36,
+      "y": 270,
+      "width": 300,
+      "height": 160
+    },
+    {
+      "id": "chap-05",
+      "type": "text",
+      "text": "### 05-AI as a Creative\n状态：未开始",
+      "x": 386,
+      "y": 270,
+      "width": 300,
+      "height": 160
+    },
+    {
+      "id": "chap-06",
+      "type": "text",
+      "text": "### 06-AI as a Coworker\n状态：未开始",
+      "x": 736,
+      "y": 270,
+      "width": 300,
+      "height": 160
+    },
+    {
+      "id": "chap-07",
+      "type": "text",
+      "text": "### 07-AI as a Tutor\n状态：未开始",
+      "x": 1086,
+      "y": 270,
+      "width": 300,
+      "height": 160
+    },
+    {
+      "id": "chap-08",
+      "type": "text",
+      "text": "### 08-AI as a Coach\n状态：未开始",
+      "x": 36,
+      "y": 480,
+      "width": 300,
+      "height": 160
+    },
+    {
+      "id": "chap-09",
+      "type": "text",
+      "text": "### 09-AI as Our Future\n状态：未开始",
+      "x": 386,
+      "y": 480,
+      "width": 300,
+      "height": 160
+    },
+    {
+      "id": "chap-10",
+      "type": "text",
+      "text": "### 10-Epilogue AI as Us\n状态：未开始",
+      "x": 736,
+      "y": 480,
+      "width": 300,
+      "height": 160
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-chap-00-chap-01",
+      "fromNode": "chap-00",
+      "fromSide": "right",
+      "toNode": "chap-01",
+      "toSide": "left"
+    },
+    {
+      "id": "edge-chap-01-chap-02",
+      "fromNode": "chap-01",
+      "fromSide": "right",
+      "toNode": "chap-02",
+      "toSide": "left"
+    },
+    {
+      "id": "edge-chap-02-chap-03",
+      "fromNode": "chap-02",
+      "fromSide": "right",
+      "toNode": "chap-03",
+      "toSide": "left"
+    },
+    {
+      "id": "edge-chap-04-chap-05",
+      "fromNode": "chap-04",
+      "fromSide": "right",
+      "toNode": "chap-05",
+      "toSide": "left"
+    },
+    {
+      "id": "edge-chap-05-chap-06",
+      "fromNode": "chap-05",
+      "fromSide": "right",
+      "toNode": "chap-06",
+      "toSide": "left"
+    },
+    {
+      "id": "edge-chap-06-chap-07",
+      "fromNode": "chap-06",
+      "fromSide": "right",
+      "toNode": "chap-07",
+      "toSide": "left"
+    },
+    {
+      "id": "edge-chap-08-chap-09",
+      "fromNode": "chap-08",
+      "fromSide": "right",
+      "toNode": "chap-09",
+      "toSide": "left"
+    },
+    {
+      "id": "edge-chap-09-chap-10",
+      "fromNode": "chap-09",
+      "fromSide": "right",
+      "toNode": "chap-10",
+      "toSide": "left"
+    }
+  ]
+}

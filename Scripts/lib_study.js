@@ -16,6 +16,7 @@ const SETTINGS_FILE = '学习设置.md';
 const os = require('os');
 let CORE = null;
 let LINT = null;
+let CANVAS = null;
 let JUDGE, JUDGE_SCORE, isNone, isEmpty, notShellEnv, addDays, daysBetween, fmtScore,
   parseFrontmatter, getMode, isSkillMode, getBookMeta, extractRubric, judgeOf,
   parseQuizResults, scoreOf, parseEndSections, parseReviewDays, settleProgressText,
@@ -48,7 +49,16 @@ function loadLint(app) {
   LINT = require(file);
   return LINT;
 }
-if (typeof __dirname !== 'undefined') { try { loadCore(null); loadLint(null); } catch (_) {} }
+function loadCanvas(app) {
+  const tpl = app && app.plugins && app.plugins.plugins && app.plugins.plugins['templater-obsidian'];
+  const folder = (tpl && tpl.settings && tpl.settings.user_scripts_folder) || 'Scripts';
+  const base = app && app.vault && app.vault.adapter ? app.vault.adapter.getBasePath() : null;
+  const file = base ? path.join(base, folder, 'lib_canvas.js') : path.join(__dirname, 'lib_canvas.js');
+  try { delete require.cache[require.resolve(file)]; } catch (_) {}
+  CANVAS = require(file);
+  return CANVAS;
+}
+if (typeof __dirname !== 'undefined') { try { loadCore(null); loadLint(null); loadCanvas(null); } catch (_) {} }
 const DEFAULTS = { studyRoot: '学习', quizQuestions: 5, gradeModel: '', askModel: 'haiku', autoSnapshot: true, checkMode: '粘贴', sshHost: '', checkShell: 'bash', reviewCap: 6, reviewIntervals: '3,14,30', resumeDays: 3, auditBatch: 8, lastProject: '' };
 const KEYS = { 项目文件夹: 'studyRoot', 测验题数: 'quizQuestions', 批改模型: 'gradeModel', 划线提问模型: 'askModel', 自动快照: 'autoSnapshot', 验收方式: 'checkMode', SSH主机: 'sshHost', 每日复习上限: 'reviewCap', 复习周期: 'reviewIntervals', 中断提醒天数: 'resumeDays', 审卡每批: 'auditBatch', 上次项目: 'lastProject' };
 const S = { ...DEFAULTS };
@@ -81,6 +91,7 @@ const yamlLine = (k, v) => `${k}: ${typeof v === 'string' ? JSON.stringify(v) : 
 async function loadSettings(app) {
   loadCore(app);
   try { loadLint(app); } catch (_) {}
+  try { loadCanvas(app); } catch (_) {}
   AI = loadAI(app);
   const all = [...Object.entries(AI.AI_KEYS).map(([k, [, d]]) => [k, d]), ...Object.entries(KEYS).map(([k, v]) => [k, DEFAULTS[v]])];
   let f = app.vault.getAbstractFileByPath(SETTINGS_FILE);
@@ -106,7 +117,7 @@ async function loadSettings(app) {
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v3.16.0';
+const VERSION = 'v3.18.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
 const ANSWER_RE = /\*\*我的回答[^*\n]*\*\*/g;
@@ -649,6 +660,7 @@ async function reviewCards(tp, app, Notice, projectDir, name, today) {
         btn(row, '3 😎 很轻松', '', () => rate('easy'));
         const more = row.createEl('div'); more.style.marginTop = '8px';
         btn(more, '✏️ 这张卡写得不好，改一下', '', () => done({ edit: true }));
+        btn(more, '🗑 移出归档', '', () => done({ archive: true }));
         btn(more, '⏹ 结束', '', () => done(null));
         if (explain) {
           const exBox = box(explainWrap, '📖 详细讲解（不理解时往下看）');
@@ -677,6 +689,15 @@ async function reviewCards(tp, app, Notice, projectDir, name, today) {
       }, 80);
     });
     if (!r) break;
+    if (r.archive) {
+      await replaceCardLine(app, c.file, c.raw, null);
+      const archPath = `${P.dir}/归档.md`;
+      let af = app.vault.getAbstractFileByPath(archPath);
+      if (!af) af = await app.vault.create(archPath, '# 归档卡片\n\n> 已移出日常复习队列的卡片，随时可复制回正式卡库。\n\n');
+      await app.vault.process(af, (txt) => `${txt.trimEnd()}\n- ${today} ${c.raw.replace(SR_RE, '').trim()}\n`);
+      new Notice('🗑 已移出复习队列并归档到 卡片/归档.md', 4000);
+      continue;
+    }
     if (r.edit) {
       const e = await cardModal(tp, '✏️ 改这张卡', (m, done) => {
         const q = area(m.contentEl, '问题（正面）', c.q, 2);
@@ -867,6 +888,7 @@ async function settleQuiz(app, ctx, file, aiBody) {
   await app.vault.adapter.remove(rubricPath(file.path)).catch(() => {});
   await appendLearningLog(app, ctx.projectDir, `${today} · ${kind}测验完成：[[${quizLink}]] 得分 ${sc.text}${end.weak.length ? `，新薄弱点 ${end.weak.length} 个` : ''}${end.cards.length ? `，待审卡片 ${end.cards.length} 张` : ''}（脚本结算）`);
   await updateCalibration(app, ctx.projectDir).catch(() => {});
+  await generateProjectCanvas(app, null, ctx, false).catch(() => {});
   return { ...sc, newCards: end.cards.length };
 }
 
@@ -1574,6 +1596,42 @@ function milestoneLine(brief, rows, no) {
   }
   return `**${cells[0] || ''} ${cells[1] || ''}**${cnt}`;
 }
+async function generateProjectCanvas(app, Notice, ctx, openAfter) {
+  if (!CANVAS || !ctx || ctx.projectDir === null || ctx.projectDir === undefined) return null;
+  const rel = (p) => (ctx.projectDir ? `${ctx.projectDir}/${p}` : p);
+  const progress = await app.vault.adapter.read(rel('进度.md')).catch(() => '');
+  const progressRows = parseProgressRows(progress);
+  const existingFiles = new Set(app.vault.getMarkdownFiles().map((f) => f.path));
+  const weakUnits = new Set();
+  const weakSec = (progress.match(/## 薄弱点\n([\s\S]*?)(?=\n## |$)/) || [])[1] || '';
+  for (const line of weakSec.split('\n')) {
+    if (!/^\|/.test(line) || !/待巩固/.test(line)) continue;
+    const m = line.match(/\/(\d+)-/);
+    if (m) weakUnits.add(m[1].padStart(2, '0'));
+  }
+  let canvas;
+  if (ctx.skill) {
+    const roadmapText = await app.vault.adapter.read(rel('路线图.md')).catch(() => '');
+    canvas = CANVAS.buildSkillCanvas({
+      projectDir: ctx.projectDir, name: ctx.name || ctx.projectDir.split('/').pop(),
+      roadmapText, progressRows, existingFiles, weakUnits,
+    });
+  } else {
+    const bpText = await app.vault.adapter.read(rel('阅读蓝图.md')).catch(() => '');
+    const blueprintMap = parseBlueprintRows(bpText);
+    canvas = CANVAS.buildBookCanvas({
+      projectDir: ctx.projectDir, name: ctx.name || ctx.projectDir.split('/').pop(),
+      blueprintMap, progressRows, existingFiles, weakUnits,
+    });
+  }
+  const f = await writeFile(app, rel('知识地图.canvas'), JSON.stringify(canvas, null, 2));
+  if (openAfter) {
+    await app.workspace.getLeaf(true).openFile(f);
+    if (Notice) new Notice('🗺️ 知识地图已 0-Token 自动排版更新', 5000);
+  }
+  return f;
+}
+
 // 学习面板：一页看当前项目、里程碑、下一步、到期复习、薄弱点、最近问答
 async function buildPanelMd(app, ctx) {
   const { projectDir, skill, name, today } = ctx;
@@ -2374,11 +2432,13 @@ async function gatherInfo(app, ctx, filePath) {
     };
   }
   const next = rows.find((r) => r.status === '未开始' && r.no !== null);
+  const feynmanDoneStage = (progress.match(/阶段费曼/g) || []).length;
   return {
     prep: ctx.prep, skill, rows, due: dueReviews(progress, today), gapDays: ctx.gapDays || 0, resumeDays: S.resumeDays, reviewCap: S.reviewCap,
     todayHead: (await app.vault.adapter.read(rel('今日.md')).catch(() => '')).split('\n')[0], today, quizzes, books,
     hasRoadmap: await app.vault.adapter.exists(rel('路线图.md')),
     blueprint, hasBlueprint,
+    feynmanDoneStage,
     current, nextNo: next ? next.no : (rows.length ? null : 1),
     nextPlan: next && blueprint[next.no] ? blueprint[next.no].plan : '精读',
     cards: { ...(await cardCounts(app, projectDir, ctx.name, today).catch(() => ({ drafts: 0, due: 0, total: 0 }))), seen: cardsSeen(projectDir, today) },
@@ -2466,6 +2526,25 @@ async function continueLearning(tp, app, Notice, ctx, perform) {
       case 'cardAudit': return perform('cardAudit', null, { fromContinue: true });
       case 'cards': return perform('cards', null, { fromContinue: true });
       case 'recall': return perform('recall', null, { fromContinue: true });
+      case 'feynmanMilestone': {
+        const ans = await tp.system.suggester(
+          ['🧠 开始阶段费曼复述（含费曼拓扑白板，约 10 分钟）', '⏭ 本阶段先跳过（不阻塞下一课/章）'],
+          ['start', 'skip'], false, d.label,
+        );
+        if (!ans) return;
+        if (ans === 'skip') {
+          await appendLearningLog(app, ctx.projectDir, `${ctx.today} · 阶段费曼第 ${d.stage} 阶段（跳过）`);
+          new Notice('⏭ 已跳过本阶段费曼，继续推进下一课/章', 4000);
+          continue;
+        }
+        const doneRows = info.rows.filter((r) => /已测验|复习中|已掌握/.test(r.status));
+        const lastRow = doneRows[doneRows.length - 1];
+        const target = lastRow ? app.vault.getAbstractFileByPath(`${lastRow.link}.md`) : null;
+        await appendLearningLog(app, ctx.projectDir, `${ctx.today} · 阶段费曼第 ${d.stage} 阶段（开始）`);
+        if (target) return startFeynman(tp, app, Notice, ctx.projectDir, target, ctx.name);
+        new Notice('找不到最近已学章节笔记，请在章节笔记内手动触发费曼讲解', 6000);
+        return;
+      }
       case 'practice': {
         await app.workspace.getLeaf(true).openFile(d.file);
         const detail = d.check && d.check.ran && d.check.pass !== null ? `（验收 ${d.check.pass}/${d.check.total}）` : '';
@@ -2598,6 +2677,7 @@ async function study(tp, presetAction) {
     if (action === 'refs') return refsMenu(tp, app, Notice, ctx, perform);
     if (action === 'progress') { const p = app.vault.getAbstractFileByPath(rel('进度.md')); if (p) await app.workspace.getLeaf(true).openFile(p); else new Notice('找不到 进度.md'); return; }
     if (action === 'panel') { const f = await writeFile(app, rel('学习面板.md'), await buildPanelMd(app, ctx)); await app.workspace.getLeaf(true).openFile(f); return; }
+    if (action === 'map') { await generateProjectCanvas(app, Notice, ctx, true); return; }
     if (action === 'new') return newProject(tp, app, Notice);
     if (action === 'upgrade') return upgradeProject(app, Notice, projectDir, claudeMd, skill);
     if (action === 'cards') { markCardsSeen(projectDir, today, 'review'); return reviewCards(tp, app, Notice, projectDir, name, today); }
@@ -2926,8 +3006,13 @@ async function gradeQuestionInner(app, Notice, ctx, file, ph) {
     }
   }
   const end = feynman ? null : parseEndSections(body);
+  // 高把握错误（把握 ≥4 且判 ❌）：脚本确定性追加 1 句话错因归因，打断浅层浏览
+  const hiWrongNote = (!feynman && ctx.answerKind === 'normal' && judgeOf(body) === '❌' && Number(ctx.confidence) >= 4 && !body.includes('高把握错因归因'))
+    ? '\n\n> [!warning] ✍️ 高把握错因归因（用 1 句话写下，打断浅层浏览）\n> 我刚才为什么以为自己是对的？\n> - 我的错因：'
+    : '';
   // 结束时 AI 输出的「测验总结 / 薄弱点 / 卡片」不直接放进文件，由脚本整理后写入
-  await replaceOrAppend(app, file, ph, withTemplate(feynman || !finished ? body : end.feedback || (ctx.answerKind === 'end' ? '> [!info] 测验提前结束' : '（这一题没有单独的反馈）'), ctx.stuckParts));
+  const mainFeedback = (feynman || !finished ? body : end.feedback || (ctx.answerKind === 'end' ? '> [!info] 测验提前结束' : '（这一题没有单独的反馈）')) + hiWrongNote;
+  await replaceOrAppend(app, file, ph, withTemplate(mainFeedback, ctx.stuckParts));
   await flushEditors(app, file);
   if (!feynman && ctx.answerKind === 'normal') {
     const j = judgeOf(body);
@@ -3117,18 +3202,36 @@ async function runAction(app, Notice, tp, action, ctx, file) {
       }
     }
   }
+  if (action === 'next' || action === 'blueprint') {
+    await generateProjectCanvas(app, null, ctx, false).catch(() => {});
+  }
   new Notice(`✅ ${LABELS[action]}完成` + (body ? '：' + body.split('\n')[0].slice(0, 60) : ''), 8000);
   if (ctl.OPEN) await open(ctl.OPEN);
   else if (action === 'sync' || action === 'message') await open('助手消息.md');
 }
 
-async function startFeynman(tp, app, Notice, projectDir, file) {
+async function startFeynman(tp, app, Notice, projectDir, file, projectName) {
   const rel = (p) => (projectDir ? `${projectDir}/${p}` : p);
   if (!app.vault.getAbstractFileByPath(rel('测验'))) await app.vault.createFolder(rel('测验'));
-  const p = rel(`测验/${safeName(file.basename)} 费曼 ${tp.date.now('YYYYMMDD-HHmm')}.md`);
+  const stamp = tp.date.now('YYYYMMDD-HHmm');
+  const baseName = `${safeName(file.basename)} 费曼 ${stamp}`;
+  let canvasLink = '';
+  if (CANVAS && CANVAS.buildFeynmanCanvas) {
+    const srcText = await app.vault.cachedRead(file).catch(() => '');
+    const items = [...srcText.matchAll(/^#{2,3}\s+(.+)$/gm)]
+      .map((m) => m[1].trim())
+      .filter((t) => !/^(读前问题|阅读过程记录|我的总结|AI 反馈|测验记录|完成标准|排障与扩展附录|参考资料)$/.test(t))
+      .slice(0, 9);
+    const fc = CANVAS.buildFeynmanCanvas({ name: projectName || (projectDir || '').split('/').pop() || '学习', unitTitle: file.basename, items });
+    const cp = rel(`测验/${baseName}-拓扑.canvas`);
+    await writeFile(app, cp, JSON.stringify(fc, null, 2));
+    canvasLink = `> 🗺️ **费曼拓扑白板（选做，强烈推荐）**：[[${cp}]]（先不看原文把概念节点连线，再回来口述）`;
+  }
+  const p = rel(`测验/${baseName}.md`);
   const f = await app.vault.create(p, ['---', 'type: 测验', 'kind: 费曼', `chapter: "[[${file.path.replace(/\.md$/, '')}]]"`,
     `created: ${tp.date.now('YYYY-MM-DD HH:mm')}`, 'status: 进行中', '---',
     '> [!tip] 费曼讲解', `> 假设你要把 [[${file.path.replace(/\.md$/, '')}]] 讲给一个完全不懂的朋友听：不看材料，用大白话，讲清「是什么、为什么、怎么用」，可以举例子。`,
+    ...(canvasLink ? [canvasLink] : []),
     '> 写完按 **Ctrl+Shift+S → 提交回答**。AI 会扮演这个朋友追问 3 次，最后告诉你哪里没讲清。写「结束」可提前结束。',
     '', '## 我的讲解', '', '**我的回答：**', '', ''].join('\n'));
   await app.workspace.getLeaf(true).openFile(f);

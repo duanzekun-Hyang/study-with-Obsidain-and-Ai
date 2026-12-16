@@ -1,7 +1,8 @@
 filters:
   and:
-    - file.inFolder("学习")
-    - type == "测验"
+    - 'file.inFolder("学习")'
+    - 'type == "测验"'
+
 properties:
   project:
     displayName: 项目
@@ -19,12 +20,13 @@ properties:
     displayName: 结算日期
   chapter:
     displayName: 对应章节
+
 views:
   - type: table
-    name: 高把握错题雷达
+    name: "高把握错题雷达"
     filters:
       and:
-        - high_conf_wrong > 0
+        - 'high_conf_wrong > 0'
     order:
       - project
       - unit
@@ -32,8 +34,9 @@ views:
       - high_conf_wrong
       - score
       - settled
+
   - type: table
-    name: 全部测验记录
+    name: "全部测验记录"
     groupBy:
       property: project
       direction: ASC
