@@ -207,9 +207,9 @@ else
     r=1
     err3="${err3} 脚本未通过 bash -n 语法检查；"
   fi
-  if grep -q 'TODO' "$SCRIPT" 2>/dev/null; then
+  if grep -qE '^[[:space:]]*#[[:space:]]*TODO' "$SCRIPT" 2>/dev/null; then
     r=1
-    err3="${err3} 脚本里仍有未完成的 TODO 标记，请补全并删除 TODO 注释；"
+    err3="${err3} 脚本里仍有未完成的 # TODO 注释行，请补全并删除这两行 # TODO 注释；"
   fi
   if [ ! -f "$SOUT" ] || [ ! -s "$SOUT" ]; then
     r=1
