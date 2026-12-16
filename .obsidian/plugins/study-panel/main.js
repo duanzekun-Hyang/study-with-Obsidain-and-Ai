@@ -612,12 +612,17 @@ class StudyPanelPlugin extends Plugin {
     compareEl.textContent = '📖 对照';
     compareEl.title = '在右侧分屏打开对应的原文 / 章节笔记';
     compareEl.style.display = 'none';
+    const focusEl = document.createElement('span');
+    focusEl.className = 'study-nav-compare';
+    focusEl.textContent = '🎯 专注';
+    focusEl.title = '一键切换「极简专注（收起双栏）↔ 恢复双栏」';
     const progressEl = document.createElement('span');
     progressEl.className = 'study-nav-progress';
     const toggleEl = document.createElement('span');
     toggleEl.className = 'study-nav-toggle';
     toggleEl.textContent = '目录 ▾';
     rightEl.appendChild(compareEl);
+    rightEl.appendChild(focusEl);
     rightEl.appendChild(progressEl);
     rightEl.appendChild(toggleEl);
 
@@ -647,6 +652,19 @@ class StudyPanelPlugin extends Plugin {
       e.stopPropagation();
       if (st.pairedPath) {
         this.app.workspace.openLinkText(st.pairedPath, view.file ? view.file.path : '', 'split');
+      }
+    });
+
+    focusEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const ws = this.app.workspace;
+      const collapsed = ws.leftSplit && ws.leftSplit.collapsed && ws.rightSplit && ws.rightSplit.collapsed;
+      if (collapsed) {
+        this.applySceneLayout('skill');
+        focusEl.textContent = '🎯 专注';
+      } else {
+        this.applySceneLayout('focus');
+        focusEl.textContent = '↩ 恢复';
       }
     });
 
