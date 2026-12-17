@@ -1,10 +1,9 @@
 filters:
   and:
-    - 'file.inFolder("学习")'
+    - file.inFolder("学习")
     - or:
-        - 'type == "题目"'
-        - 'type == "测验"'
-
+        - type == "题目"
+        - type == "测验"
 properties:
   project:
     displayName: 项目
@@ -34,22 +33,16 @@ properties:
     displayName: 结算日期
   chapter:
     displayName: 对应章节
-
 views:
   - type: table
-    name: "❌ 全部错题与半对题（按章节）"
+    name: ❌ 全部错题与半对题（按章节）
     filters:
       and:
-        - 'type == "题目"'
-        - 'is_wrong == true'
+        - type == "题目"
+        - is_wrong == true
     groupBy:
       property: unit
       direction: ASC
-    sort:
-      - property: date
-        direction: DESC
-      - property: qno
-        direction: ASC
     order:
       - file.name
       - judge
@@ -58,16 +51,19 @@ views:
       - kind
       - date
       - project
-
-  - type: table
-    name: "🔥 高把握错题雷达"
-    filters:
-      and:
-        - 'type == "题目"'
-        - 'is_high_conf_wrong == true'
     sort:
       - property: date
         direction: DESC
+      - property: qno
+        direction: ASC
+    columnSize:
+      note.concepts: 1051
+  - type: table
+    name: 🔥 高把握错题雷达
+    filters:
+      and:
+        - type == "题目"
+        - is_high_conf_wrong == true
     order:
       - project
       - unit
@@ -75,12 +71,23 @@ views:
       - conf
       - concepts
       - date
-
+    sort:
+      - property: date
+        direction: DESC
   - type: table
-    name: "📚 全部已批改题目"
+    name: 📚 全部已批改题目
     filters:
       and:
-        - 'type == "题目"'
+        - type == "题目"
+    order:
+      - project
+      - unit
+      - file.name
+      - judge
+      - conf
+      - concepts
+      - kind
+      - date
     sort:
       - property: date
         direction: DESC
@@ -88,27 +95,14 @@ views:
         direction: ASC
       - property: qno
         direction: ASC
-    order:
-      - project
-      - unit
-      - file.name
-      - judge
-      - conf
-      - concepts
-      - kind
-      - date
-
   - type: table
-    name: "📝 整卷测验记录"
+    name: 📝 整卷测验记录
     filters:
       and:
-        - 'type == "测验"'
+        - type == "测验"
     groupBy:
       property: project
       direction: ASC
-    sort:
-      - property: settled
-        direction: DESC
     order:
       - unit
       - file.name
@@ -117,3 +111,6 @@ views:
       - high_conf_wrong
       - status
       - settled
+    sort:
+      - property: settled
+        direction: DESC

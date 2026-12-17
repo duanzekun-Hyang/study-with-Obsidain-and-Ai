@@ -1,8 +1,7 @@
 filters:
   and:
-    - 'file.inFolder("学习")'
-    - 'type == "概念"'
-
+    - file.inFolder("学习")
+    - type == "概念"
 properties:
   project:
     displayName: 项目
@@ -30,17 +29,9 @@ properties:
     displayName: 涉及章节
   definition:
     displayName: 一句话定义
-
 views:
   - type: table
-    name: "🔥 高频错题概念（按错题数排序）"
-    sort:
-      - property: wrong_count
-        direction: DESC
-      - property: high_conf_wrong
-        direction: DESC
-      - property: unit
-        direction: ASC
+    name: 🔥 高频错题概念（按错题数排序）
     order:
       - file.name
       - unit
@@ -53,17 +44,18 @@ views:
       - qa_count
       - definition
       - project
-
-  - type: table
-    name: "🔴 待巩固概念"
-    filters:
-      and:
-        - 'mastery == "待巩固"'
     sort:
       - property: wrong_count
         direction: DESC
-      - property: weak_open
+      - property: high_conf_wrong
         direction: DESC
+      - property: unit
+        direction: ASC
+  - type: table
+    name: 🔴 待巩固概念
+    filters:
+      and:
+        - mastery == "待巩固"
     order:
       - project
       - unit
@@ -73,15 +65,16 @@ views:
       - last_wrong
       - chapters
       - definition
-
+    sort:
+      - property: wrong_count
+        direction: DESC
+      - property: weak_open
+        direction: DESC
   - type: table
-    name: "📖 全部概念（按项目与主讲课）"
+    name: 📖 全部概念（按项目与主讲课）
     groupBy:
       property: project
       direction: ASC
-    sort:
-      - property: unit
-        direction: ASC
     order:
       - unit
       - file.name
@@ -91,14 +84,11 @@ views:
       - wrong_count
       - card_count
       - definition
-
-  - type: cards
-    name: "🗂️ 概念卡片墙"
     sort:
-      - property: wrong_count
-        direction: DESC
       - property: unit
         direction: ASC
+  - type: cards
+    name: 🗂️ 概念卡片墙
     order:
       - project
       - unit
@@ -106,3 +96,8 @@ views:
       - mastery
       - wrong_count
       - definition
+    sort:
+      - property: wrong_count
+        direction: DESC
+      - property: unit
+        direction: ASC
