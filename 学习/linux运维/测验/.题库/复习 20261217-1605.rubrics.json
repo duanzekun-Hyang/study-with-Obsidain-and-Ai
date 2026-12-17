@@ -1,0 +1,4 @@
+{
+ "1": "- 使用 `sudo visudo` 检查 sudoers 语法（因目标文件权限为 `0440 root:root` 须带 `sudo`，不能混淆成 `sshd -t` 等其他命令）\n- 同时带上 `-c`（只检查不编辑）和 `-f /etc/sudoers.d/backup`（显式指定要检查的片段路径）",
+ "2": "- 第 1 问使用 `sudo -l -U webops` 查看指定用户当前生效的 sudo 授权（须带 `-U webops`，不能用 `cat` 或不带 `-U` 的 `sudo -l`）\n- 第 2 问原因说明 `sudo` 读取 `/etc/sudoers.d/` 时会静默跳过文件名包含 `.`（或以 `~` 结尾）的文件且不报错，因此 `webops.bak` 被忽略\n- 第 2 问规则写出完整且不带 `sudo` 前缀的规则：`webops ALL=(root) NOPASSWD: /usr/bin/systemctl is-active nginx`（含用户、主机 `ALL`、Runas `(root)`、`NOPASSWD:` 及带完整参数的绝对路径命令）"
+}
