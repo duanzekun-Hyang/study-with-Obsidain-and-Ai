@@ -6,6 +6,13 @@ round: 1
 project: "linux运维"
 mode: "skill"
 unit: "24"
+concepts:
+  - "[[学习/linux运维/概念/FHS 目录结构]]"
+  - "[[学习/linux运维/概念/grep 文本过滤]]"
+  - "[[学习/linux运维/概念/进程状态与 top-ps 排查]]"
+  - "[[学习/linux运维/概念/管道与重定向]]"
+  - "[[学习/linux运维/概念/sort 与 uniq 去重统计]]"
+  - "[[学习/linux运维/概念/文件系统与挂载树]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：吃透容器 vs 虚拟机本质与三大 Linux 内核基石（`Namespace` / `Cgroups v2` / `OverlayFS`），亲手对比无卷容器销毁丢数据 vs `Named Volume` 持久化，以及非 root 容器安全边界
 

@@ -6,6 +6,9 @@ created: 2026-11-06 12:15
 reviewed: true
 project: "linux运维"
 unit: "02"
+concepts:
+  - "[[学习/linux运维/概念/FHS 目录结构]]"
+  - "[[学习/linux运维/概念/grep 文本过滤]]"
 ---
 ## 原文
 > grep -r ERROR /var/log

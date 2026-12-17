@@ -6,6 +6,8 @@ created: 2026-11-04 22:18
 reviewed: true
 project: "linux运维"
 unit: "02"
+concepts:
+  - "[[学习/linux运维/概念/grep 文本过滤]]"
 ---
 ## 原文
 > $ grep -E 'WARN|ERROR' app.log

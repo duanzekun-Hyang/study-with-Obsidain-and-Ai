@@ -6,6 +6,12 @@ round: 1
 project: "linux运维"
 mode: "skill"
 unit: "21"
+concepts:
+  - "[[学习/linux运维/概念/FHS 目录结构]]"
+  - "[[学习/linux运维/概念/SSH 加密通道与密钥认证]]"
+  - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
+  - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"
+  - "[[学习/linux运维/概念/文件权限与 chmod]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：理解 HTTPS/TLS 非对称+对称混合加密原理、现代客户端强制校验 **SAN（Subject Alternative Name）** 的边界，用 `openssl` 签发带 IP SAN 的自签证书并熟练核验有效期与 SAN 清单
 

@@ -6,6 +6,9 @@ created: 2026-12-10 21:16
 reviewed: true
 project: "linux运维"
 unit: "05"
+concepts:
+  - "[[学习/linux运维/概念/SSH 加密通道与密钥认证]]"
+  - "[[学习/linux运维/概念/namei 逐级路径权限排查]]"
 ---
 ## 原文
 > **认证时到底发生了什么。**

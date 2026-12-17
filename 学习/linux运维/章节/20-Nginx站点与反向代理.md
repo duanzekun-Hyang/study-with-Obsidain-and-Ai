@@ -6,6 +6,11 @@ round: 1
 project: "linux运维"
 mode: "skill"
 unit: "20"
+concepts:
+  - "[[学习/linux运维/概念/FHS 目录结构]]"
+  - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
+  - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"
+  - "[[学习/linux运维/概念/管道与重定向]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：吃透 Nginx Master-Worker + `epoll` 零掉线重载、`location` 四级匹配优先级、**`proxy_pass` 末尾斜杠 `/` 剥离铁律**、`upstream keepalive`（HTTP/1.1）与 `404/502/504` 三态速判
 

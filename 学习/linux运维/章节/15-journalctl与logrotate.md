@@ -6,6 +6,13 @@ round: 1
 project: "linux运维"
 mode: "skill"
 unit: "15"
+concepts:
+  - "[[学习/linux运维/概念/stat 与 inode 元数据]]"
+  - "[[学习/linux运维/概念/管道与重定向]]"
+  - "[[学习/linux运维/概念/FHS 目录结构]]"
+  - "[[学习/linux运维/概念/grep 文本过滤]]"
+  - "[[学习/linux运维/概念/sed 流编辑器]]"
+  - "[[学习/linux运维/概念/信号机制与 kill 优雅停服]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：用 `journalctl -u / --since / -p` 精准检索服务日志；彻底吃透 `logrotate` 两种轮转策略（`create+postrotate` 换新 `inode` vs `copytruncate` 保旧 `inode`）并学会用 `-d` 预演
 

@@ -6,6 +6,10 @@ created: 2026-11-14 20:44
 reviewed: true
 project: "linux运维"
 unit: "03"
+concepts:
+  - "[[学习/linux运维/概念/grep 文本过滤]]"
+  - "[[学习/linux运维/概念/sort 与 uniq 去重统计]]"
+  - "[[学习/linux运维/概念/stat 与 inode 元数据]]"
 ---
 ## 原文
 > stat -c '%a %U:%G %n' ~/practice/03/demo/deploy.sh

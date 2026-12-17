@@ -6,6 +6,8 @@ created: 2026-11-04 22:28
 reviewed: true
 project: "linux运维"
 unit: "02"
+concepts:
+  - "[[学习/linux运维/概念/grep 文本过滤]]"
 ---
 ## 原文
 > 任务1：在 `~/practice/02/` 下写一个 `app.log`，格式同讲义的例子（每行「日期 时间 级别 说明」），至少 8 行，其中 ERROR 至少 2 行、WARN 至少 1 行（可以自己编内容，不要求和讲义一模一样）。然后用 grep 把其中的 ERROR 行筛出来，写入 `~/practice/02/errors.txt`。

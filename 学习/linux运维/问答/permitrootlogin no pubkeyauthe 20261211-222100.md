@@ -6,6 +6,9 @@ created: 2026-12-11 22:21
 reviewed: true
 project: "linux运维"
 unit: "06"
+concepts:
+  - "[[学习/linux运维/概念/SSH 安全加固与保旧会话]]"
+  - "[[学习/linux运维/概念/SSH 加密通道与密钥认证]]"
 ---
 ## 原文
 > permitrootlogin no

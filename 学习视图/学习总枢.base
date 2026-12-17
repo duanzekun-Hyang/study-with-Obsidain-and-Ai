@@ -1,7 +1,8 @@
 filters:
   and:
-    - file.inFolder("学习")
-    - type == "章节"
+    - 'file.inFolder("学习")'
+    - 'type == "章节"'
+
 properties:
   project:
     displayName: 项目
@@ -17,36 +18,52 @@ properties:
     displayName: 下次复习
   weak_count:
     displayName: 薄弱点数
+  concepts:
+    displayName: 核心概念
+
 views:
   - type: table
-    name: 全部项目总览
+    name: "全部项目总览"
     groupBy:
       property: project
       direction: ASC
+    sort:
+      - property: unit
+        direction: ASC
     order:
       - unit
       - file.name
       - status
       - quiz_score
       - next_review
+      - concepts
       - mode
+
   - type: table
-    name: 进行中（读前）
+    name: "进行中（读前）"
     filters:
       and:
-        - status == "读前"
+        - 'status == "读前"'
+    sort:
+      - property: unit
+        direction: ASC
     order:
       - project
       - unit
       - file.name
+      - concepts
       - file.mtime
+
   - type: cards
-    name: 已测验与已掌握
+    name: "已测验与已掌握"
     filters:
       or:
-        - status == "已测验"
-        - status == "复习中"
-        - status == "已掌握"
+        - 'status == "已测验"'
+        - 'status == "复习中"'
+        - 'status == "已掌握"'
+    sort:
+      - property: unit
+        direction: ASC
     order:
       - project
       - unit

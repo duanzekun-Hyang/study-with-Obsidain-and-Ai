@@ -6,6 +6,9 @@ created: 2026-11-14 20:33
 reviewed: true
 project: "linux运维"
 unit: "03"
+concepts:
+  - "[[学习/linux运维/概念/find 文件查找]]"
+  - "[[学习/linux运维/概念/文件权限与 chmod]]"
 ---
 ## 原文
 > find ~/practice/03/site -type d -exec chmod 750 {} \;

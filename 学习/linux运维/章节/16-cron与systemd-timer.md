@@ -6,6 +6,13 @@ round: 1
 project: "linux运维"
 mode: "skill"
 unit: "16"
+concepts:
+  - "[[学习/linux运维/概念/grep 文本过滤]]"
+  - "[[学习/linux运维/概念/sed 流编辑器]]"
+  - "[[学习/linux运维/概念/FHS 目录结构]]"
+  - "[[学习/linux运维/概念/管道与重定向]]"
+  - "[[学习/linux运维/概念/awk 字段处理]]"
+  - "[[学习/linux运维/概念/特殊权限 SUID-SGID-粘滞位]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：掌握 `crontab` 五字段语法、`cron` 四大生产短板、`flock -n` 内核排他锁防重入（锁放 `~/practice/` 避开 `/tmp tmpfs`），以及 `systemd.timer`（`Persistent=true` 与 `systemd-analyze calendar` 校验）
 

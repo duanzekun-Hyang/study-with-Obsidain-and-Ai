@@ -6,6 +6,8 @@ created: 2026-11-30 11:18
 reviewed: true
 project: "linux运维"
 unit: "03"
+concepts:
+  - "[[学习/linux运维/概念/namei 逐级路径权限排查]]"
 ---
 ## 原文
 >  namei -l ~/practice/03/site/share/report.txt

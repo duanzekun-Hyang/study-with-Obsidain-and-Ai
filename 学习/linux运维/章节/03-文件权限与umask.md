@@ -7,6 +7,19 @@ mode: "skill"
 unit: "03"
 quiz_score: "2/4"
 next_review: "2026-12-15"
+concepts:
+  - "[[学习/linux运维/概念/属主属组与 chown]]"
+  - "[[学习/linux运维/概念/umask 默认权限掩码]]"
+  - "[[学习/linux运维/概念/文件权限与 chmod]]"
+  - "[[学习/linux运维/概念/特殊权限 SUID-SGID-粘滞位]]"
+  - "[[学习/linux运维/概念/stat 与 inode 元数据]]"
+  - "[[学习/linux运维/概念/namei 逐级路径权限排查]]"
+  - "[[学习/linux运维/概念/FHS 目录结构]]"
+  - "[[学习/linux运维/概念/用户组与 UID-GID]]"
+  - "[[学习/linux运维/概念/grep 文本过滤]]"
+  - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
+  - "[[学习/linux运维/概念/sort 与 uniq 去重统计]]"
+  - "[[学习/linux运维/概念/sed 流编辑器]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：读懂 `ls -l`，掌握 chmod / chown / umask，理解 SUID、SGID、粘滞位
 

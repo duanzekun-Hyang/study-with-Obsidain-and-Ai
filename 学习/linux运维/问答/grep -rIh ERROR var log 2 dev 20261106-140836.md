@@ -6,6 +6,10 @@ created: 2026-11-06 14:08
 reviewed: true
 project: "linux运维"
 unit: "02"
+concepts:
+  - "[[学习/linux运维/概念/FHS 目录结构]]"
+  - "[[学习/linux运维/概念/管道与重定向]]"
+  - "[[学习/linux运维/概念/grep 文本过滤]]"
 ---
 ## 原文
 > grep -rIh ERROR /var/log 2>/dev/null | wc -l

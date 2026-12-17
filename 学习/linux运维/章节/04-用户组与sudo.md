@@ -7,6 +7,19 @@ mode: "skill"
 unit: "04"
 quiz_score: "2/4"
 next_review: "2026-12-13"
+concepts:
+  - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
+  - "[[学习/linux运维/概念/用户组与 UID-GID]]"
+  - "[[学习/linux运维/概念/FHS 目录结构]]"
+  - "[[学习/linux运维/概念/grep 文本过滤]]"
+  - "[[学习/linux运维/概念/sed 流编辑器]]"
+  - "[[学习/linux运维/概念/awk 字段处理]]"
+  - "[[学习/linux运维/概念/sort 与 uniq 去重统计]]"
+  - "[[学习/linux运维/概念/属主属组与 chown]]"
+  - "[[学习/linux运维/概念/管道与重定向]]"
+  - "[[学习/linux运维/概念/SSH 安全加固与保旧会话]]"
+  - "[[学习/linux运维/概念/文件权限与 chmod]]"
+  - "[[学习/linux运维/概念/通配符与引号展开]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：创建运维账号，加入指定组，用 `/etc/sudoers.d/` 做最小权限授权
 

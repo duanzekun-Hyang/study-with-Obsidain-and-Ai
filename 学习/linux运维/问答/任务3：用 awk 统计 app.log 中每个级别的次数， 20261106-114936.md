@@ -6,6 +6,8 @@ created: 2026-11-06 11:49
 reviewed: true
 project: "linux运维"
 unit: "02"
+concepts:
+  - "[[学习/linux运维/概念/awk 字段处理]]"
 ---
 ## 原文
 > 任务3：用 awk 统计 `app.log` 中每个级别的次数，写入 `~/practice/02/levels.txt`。每行格式「级别 空格 次数」，至少包含 ERROR 和 WARN 两行。

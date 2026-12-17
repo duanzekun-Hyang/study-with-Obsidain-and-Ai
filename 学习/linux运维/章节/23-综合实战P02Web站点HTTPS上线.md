@@ -6,6 +6,11 @@ round: 1
 project: "linux运维"
 mode: "skill"
 unit: "23"
+concepts:
+  - "[[学习/linux运维/概念/FHS 目录结构]]"
+  - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
+  - "[[学习/linux运维/概念/管道与重定向]]"
+  - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：综合实战 P02（M4 收官）——将第 20 课的 `p02-http.conf` 演进为 **V3 生产终版 `p02-https.conf`**：实现 `8081 HTTP → 8443 HTTPS` `301` 永久跳转、挂载第 21 课 IP SAN 证书与 `http2 on;`（Nginx `1.28.3` 新语法），用 `curl --cacert` 完成真信任全链路验收且确保 `80/8080/3306` 零受影响
 

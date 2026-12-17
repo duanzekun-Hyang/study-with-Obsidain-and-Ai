@@ -6,6 +6,15 @@ round: 1
 project: "linux运维"
 mode: "skill"
 unit: "28"
+concepts:
+  - "[[学习/linux运维/概念/grep 文本过滤]]"
+  - "[[学习/linux运维/概念/FHS 目录结构]]"
+  - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"
+  - "[[学习/linux运维/概念/sed 流编辑器]]"
+  - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
+  - "[[学习/linux运维/概念/管道与重定向]]"
+  - "[[学习/linux运维/概念/用户组与 UID-GID]]"
+  - "[[学习/linux运维/概念/内存与 Page Cache 理解]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：综合实战 P03（M5 收官 · 对齐简历项目一完整终版！）——前置释放 9000 端口，按 `V1(db+web) → V2(接入 frontend + cgroup v2 限额 + 对接宿主机 8443)` 渐进编排三层容器，贯通 **`8443(HTTPS) → p03-frontend(9001) → p03-web(9000) → p03-db(3306)`** 四跳真实查库链路并完成热备恢复闭环
 
