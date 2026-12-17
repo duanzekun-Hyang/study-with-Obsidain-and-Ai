@@ -2113,7 +2113,7 @@ ${ctx.existingWeakText || '（当前没有待巩固薄弱点）'}
 ### 已巩固
 - 上方【现有的待巩固薄弱点】中，本次测验已经真正答对掌握的条目：原样照抄该条开头的 20 个字以上（没有就写「- 无」）
 ### 卡片草稿
-- 只为上面「暴露的薄弱点」里**本次新增**的每一条各写 1 张：问题::答案（问题只问一个点、答案一句话说完，不能换行，不要加标签；暴露的薄弱点为「- 无」时这里也写「- 无」）
+- 只为上面「暴露的薄弱点」里**本次新增**的每一条各写 1 张：问题::核心答案 ||| 详细讲解（问题只问一个可迁移的底层知识点、命令选项语义或实操技巧，严禁写成「第 NN 课实操任务 X 易错点是什么 / 忘了删 TODO / 缺某输出行」这类作业流水账；换一台服务器依然成立的真知识才配制卡；不能换行，不要加标签；暴露的薄弱点为「- 无」时这里也写「- 无」）
 最后一行单独写：STATUS: 已完成`}`}`,
 
   sync: (ctx) => header('同步提问', ctx) + `步骤：
@@ -3372,15 +3372,8 @@ async function saveResult(app, Notice, t, body, projectDir, name, today) {
           return c.replace(wk[1], () => rows.join('\n') + '\n');
         });
       }
-      await ensureCardFiles(app, projectDir, name || '');
-      const P = cardPaths(projectDir, name || '');
-      const df = app.vault.getAbstractFileByPath(P.draft);
-      const existingDraft = await app.vault.adapter.read(P.draft).catch(() => '');
-      const existingDeck = await app.vault.adapter.read(P.deck).catch(() => '');
-      const newCards = mistakes.filter((m) => !existingDraft.includes(m.key) && !existingDeck.includes(m.key)).map((m) => m.cardDraft);
-      if (newCards.length && df) {
-        await app.vault.process(df, (c) => c.replace(/\s*$/, '') + `\n\n### ${day} 来自实操验收 ${srcLink}\n${newCards.join('\n')}\n`);
-      }
+      // 注意：绝不把原始 check.sh 报错日志机械拼成「实操任务X易错点是什么::没删TODO」这类肤浅卡片写入待审库！
+      // 实操失败仅记入 进度.md 薄弱点供后续 AI 提炼底层可迁移知识点与实操技巧。
     }
   } catch (_) {}
   new Notice(`🧪 验收结果已写入 ${t.resultRel}` + (sum ? `（${sum}）` : '') + (captured ? `\n📌 已自动提取 ${captured} 条实操错题到「进度.md 薄弱点」与「卡片/待审.md」` : ''), 10000);
