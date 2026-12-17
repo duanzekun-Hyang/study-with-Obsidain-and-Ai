@@ -1,8 +1,7 @@
 filters:
   and:
-    - 'file.inFolder("学习")'
-    - 'type == "概念"'
-
+    - file.inFolder("学习")
+    - type == "概念"
 properties:
   project:
     displayName: 项目
@@ -14,10 +13,9 @@ properties:
     displayName: 关联概念
   created:
     displayName: 沉淀日期
-
 views:
   - type: table
-    name: "全部概念（按项目分组）"
+    name: 全部概念（按项目分组）
     groupBy:
       property: project
       direction: ASC
@@ -26,9 +24,8 @@ views:
       - unit
       - up
       - created
-
   - type: cards
-    name: "概念卡片墙"
+    name: 概念卡片墙
     order:
       - project
       - file.name
