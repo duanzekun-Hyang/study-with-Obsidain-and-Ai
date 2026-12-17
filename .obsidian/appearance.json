@@ -1,8 +1,8 @@
 {
-    "theme":  "obsidian",
-    "showRibbon":  true,
-    "enabledCssSnippets":  [
-                               "study-reading",
-                               "study-mode"
-                           ]
+  "theme": "obsidian",
+  "showRibbon": true,
+  "enabledCssSnippets": [
+    "study-reading",
+    "study-mode"
+  ]
 }
