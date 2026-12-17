@@ -1,0 +1,115 @@
+{
+  "nodes": [
+    {
+      "id": "feynman-guide",
+      "type": "text",
+      "x": 0,
+      "y": -230,
+      "width": 740,
+      "height": 185,
+      "color": "6",
+      "text": "# 🧠 费曼拓扑白板 · linux运维（07-磁盘分区与挂载）\n\n- 下方卡片已**去掉序号并打乱顺序**：🔵 青色 = 原子概念/机制，🟠 橙色 = 故障/反例场景。\n- 请**不看原文**，先拖动卡片按你的理解分组，再从卡片边缘拖出箭头连线，**双击连线**写上关系（如「依赖」「唯一标识」「耗尽导致」「对比」）。\n- 连完后回到费曼笔记，直接回答新手朋友的开场提问！"
+    },
+    {
+      "id": "concept-1",
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "width": 280,
+      "height": 160,
+      "color": "5",
+      "text": "### df / du 与 inode\n\n（大白话直觉：……）"
+    },
+    {
+      "id": "concept-2",
+      "type": "text",
+      "x": 390,
+      "y": 0,
+      "width": 280,
+      "height": 160,
+      "color": "5",
+      "text": "### /etc/fstab 与 nofail\n\n（大白话直觉：……）"
+    },
+    {
+      "id": "concept-3",
+      "type": "text",
+      "x": 780,
+      "y": 0,
+      "width": 280,
+      "height": 160,
+      "color": "5",
+      "text": "### 块设备 (/dev/vdb)\n\n（大白话直觉：……）"
+    },
+    {
+      "id": "concept-4",
+      "type": "text",
+      "x": 0,
+      "y": 255,
+      "width": 280,
+      "height": 160,
+      "color": "5",
+      "text": "### 文件系统 (ext4 / xfs)\n\n（大白话直觉：……）"
+    },
+    {
+      "id": "concept-5",
+      "type": "text",
+      "x": 390,
+      "y": 255,
+      "width": 280,
+      "height": 160,
+      "color": "5",
+      "text": "### Swap 交换空间\n\n（大白话直觉：……）"
+    },
+    {
+      "id": "concept-6",
+      "type": "text",
+      "x": 780,
+      "y": 255,
+      "width": 280,
+      "height": 160,
+      "color": "5",
+      "text": "### 分区表 (MBR / GPT)\n\n（大白话直觉：……）"
+    },
+    {
+      "id": "concept-7",
+      "type": "text",
+      "x": 0,
+      "y": 510,
+      "width": 280,
+      "height": 160,
+      "color": "5",
+      "text": "### 挂载点与挂载树\n\n（大白话直觉：……）"
+    },
+    {
+      "id": "concept-8",
+      "type": "text",
+      "x": 390,
+      "y": 510,
+      "width": 280,
+      "height": 160,
+      "color": "5",
+      "text": "### UUID / PARTUUID\n\n（大白话直觉：……）"
+    },
+    {
+      "id": "scenario-9",
+      "type": "text",
+      "x": 780,
+      "y": 510,
+      "width": 280,
+      "height": 160,
+      "color": "2",
+      "text": "### 🔥 场景 / 反例\n新盘写进 /etc/fstab 后重启卡进 emergency mode\n\n（拖线指向背后的根因概念）"
+    },
+    {
+      "id": "scenario-10",
+      "type": "text",
+      "x": 0,
+      "y": 765,
+      "width": 280,
+      "height": 160,
+      "color": "2",
+      "text": "### 🔥 场景 / 反例\n磁盘还有 20G 空闲却报 No space left on device\n\n（拖线指向背后的根因概念）"
+    }
+  ],
+  "edges": []
+}
