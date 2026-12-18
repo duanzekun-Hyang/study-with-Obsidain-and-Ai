@@ -7,11 +7,11 @@ echo "=== M2 进程与资源巡检 ==="
 echo "时间：$(date '+%Y-%m-%d %H:%M:%S')"
 echo "主机：$(hostname 2>/dev/null)  用户：$(id -un)"
 
-# TODO: 用 nproc 获取本机 CPU 核心数，赋值给 CPU_CORES
-CPU_CORES=""
 
-# TODO: 用 awk '{print $1}' /proc/loadavg 获取 1 分钟平均负载，赋值给 LOAD_1M
-LOAD_1M=""
+CPU_CORES="nproc"
+
+
+LOAD_1M="awk '{print $1}' /proc/loadavg"
 
 if [[ "$CPU_CORES" =~ ^[0-9]+$ ]]; then
   echo "CPU_CORES=${CPU_CORES}"
