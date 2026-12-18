@@ -19,10 +19,10 @@ chapter_count: 1
 question_count: 0
 wrong_count: 0
 high_conf_wrong: 0
-weak_open: 0
+weak_open: 1
 card_count: 0
 qa_count: 0
-mastery: "未考"
+mastery: "待巩固"
 ---
 # 磁盘 I O 追凶（vmstat-iostat-iotop）
 
@@ -39,8 +39,8 @@ mastery: "未考"
 ## ✅ 答对的题（0）
 - 暂无
 
-## 🩹 薄弱点记录（待巩固 0 / 共 0）
-- 暂无
+## 🩹 薄弱点记录（待巩固 1 / 共 1）
+- 🔴 Linux 的 `load average` 同时统计等 CPU（`R`）和等不可中断磁盘 I/O（`D`）的进程，高 `%wa` 伴随高负载说明瓶颈在磁盘 I/O；排查须按 `vmstat 1 3`（查阻塞数 `b`）→ `iostat -xz 1 2`（查 `%util`/`await` 定位慢盘）→ `sudo iotop -bot -n 3`（定位读写 PID）依次推进（2026-12-18 · 待巩固）
 
 ## 🃏 相关卡片（0）
 - 暂无（可在章节里划线 →「🃏 提炼成卡片」）
