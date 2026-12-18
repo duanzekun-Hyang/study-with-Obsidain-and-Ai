@@ -18,7 +18,7 @@ add_result() {
   if [ "$2" -eq 0 ]; then PASS=$((PASS + 1)); echo "✅ $1"; MD="${MD}- ✅ $1"$'\n'
   else echo "❌ $1"; echo "   提示：$3"; MD="${MD}- ❌ $1"$'\n'"  - 提示：$3"$'\n'; fi
 }
-get_kv() { awk -F'=' -v k="$2" '{sub(/\r$/,""); gsub(/^[[:space:]]+|[[:space:]]+$/,"",$1); if($1==k){v=substr($0,index($0,"=")+1); gsub(/^[[:space:]]+|[[:space:]]+$/,"",v); print v; exit}}' "$1" 2>/dev/null; }
+get_kv() { awk -F'=' -v k="$2" '{sub(/\r$/,""); key=$1; gsub(/^[[:space:]]+|[[:space:]]+$/,"",key); if(key==k){v=substr($0,index($0,"=")+1); gsub(/^[[:space:]]+|[[:space:]]+$/,"",v); print v; exit}}' "$1" 2>/dev/null; }
 
 echo "运行环境：主机 $(hostname 2>/dev/null)，用户 $(id -un)"
 if [ ! -d "$BASE" ]; then
