@@ -18,14 +18,13 @@
 `echo *.txt` 和 `echo '*.txt'` 分别输出什么，为什么不一样？::不加引号时 shell 先把 `*.txt` 展开成 `a.txt b.txt`；加单引号时 `echo` 收到字面字符串，输出 `*.txt` <!--SR:!2027-02-02,60,310-->
 为什么 `grep ERROR app.log | > errors.txt` 运行后 errors.txt 是空的？::`|` 右边只有重定向没有命令，`>` 只打开文件不读管道，grep 的输出没人接收，文件被截断为 0 字节。 <!--SR:!2026-12-21,12,230-->
 把 grep 的输出追加到文件末尾，正确写法是什么？::`grep ERROR app.log >> errors.txt`，`>>` 要接在命令后面，不能单独写在管道右边。 <!--SR:!2026-12-20,8,250-->
-`grep -c ERROR app.log` 输出的是什么？::匹配到的行数，不是 ERROR 出现的次数；同一行出现两次也只算 1 行。 <!--SR:!2026-12-18,1,210-->
+`grep -c ERROR app.log` 输出的是什么？::匹配到的行数，不是 ERROR 出现的次数；同一行出现两次也只算 1 行。 <!--SR:!2026-12-20,2,210-->
 `grep -c` 和 `grep -n` 有什么区别？::`-c` 只输出匹配行数，`-n` 给每个匹配行加行号并输出整行。 <!--SR:!2026-12-25,8,250-->
 `grep ERROR '*.log'` 为什么会报 No such file or directory？::引号阻止 shell 展开，`*.log` 落在文件参数位被当成文件名，目录里没有这个文件就报错。 <!--SR:!2027-01-04,25,270-->
 `grep -E 'WARN|ERROR' app.log` 里单引号和 `-E` 各解决什么问题？::单引号防止 shell 把 `|` 当管道拆开，`-E` 打开扩展正则让 `|` 表示「或」。 <!--SR:!2026-12-19,15,290-->
-把 errors.txt 里的 ERROR 全部替换后写入 errors_clean.txt 的命令是什么？::`sed 's/ERROR/[E]/g' errors.txt > errors_clean.txt`，`g` 表示每行全部替换，`>` 把结果写到新文件。 <!--SR:!2026-12-17,6,230-->
+把 errors.txt 里的 ERROR 全部替换后写入 errors_clean.txt 的命令是什么？::`sed 's/ERROR/[E]/g' errors.txt > errors_clean.txt`，`g` 表示每行全部替换，`>` 把结果写到新文件。 <!--SR:!2027-01-01,14,230-->
 为什么 `awk '{print $3}' app.log | sort | uniq -c` 不能省掉 sort？::`uniq` 只合并相邻的相同行，`sort` 先把相同级别排到一起，否则会输出多个 1 ERROR。 <!--SR:!2026-12-19,15,290-->
 `uniq -c` 输出的两列顺序是什么？::次数在前、内容在后，例如 `2 ERROR`。 <!--SR:!2026-12-23,6,190-->
-第 01 课的三个要点是什么？::目录布局（FHS）、路径（绝对/相对、`pwd`/`..`/`~`）、文件与查找操作（`mkdir`/`cp`/`mv`/`rm` 加 `find`）。 <!--SR:!2026-12-16,5,230-->
 `/usr` 放什么，能不能手工改？::放系统自带的程序和共享数据（`/usr/bin`、`/usr/share`），基本只读，不要手工改。 <!--SR:!2026-12-25,8,190-->
 排障时配置、日志、数据分别先去哪个目录？::配置去 `/etc`，日志去 `/var/log`，数据去 `/var/lib`；`/home` 只放普通用户文件，没有 `/user` 目录。 <!--SR:!2026-12-24,7,230-->
 在 `/home/duanzekun` 执行 `cd scratch`，shell 实际找的是哪个路径？::相对路径拼在当前目录后面，找的是 `/home/duanzekun/scratch`。 <!--SR:!2026-12-19,1,270-->
@@ -33,7 +32,7 @@
 不加引号的 `*.conf` 展开后，`find` 实际收到哪些参数？::`nginx.conf php.conf`，整条变成 `find /srv/app/conf -maxdepth 1 nginx.conf php.conf`，这两个名字来自当前目录，照样报错、`wc -l` 为 0。 <!--SR:!2027-01-09,30,270-->
 `echo *.conf` 和 `echo '*.conf'` 分别输出什么？::前者输出 `nginx.conf php.conf`（当前目录的文件名），后者原样输出 `*.conf`；`echo` 是 shell 内建命令。 <!--SR:!2027-01-17,30,270-->
 在 `/home/duanzekun/practice/01` 要看清 `scratch/` 里包括隐藏文件的内容，用哪条命令？::`ls -la scratch/`，`-a` 显示隐藏文件、`-l` 显示详情；只写 `ls -a` 看到的是当前目录。 <!--SR:!2027-01-01,20,250-->
-`grep ERROR '*.log'` 里 `*.log` 是模式还是文件？::是文件操作数，模式是 `ERROR`；加引号时它是字面文件名，grep 报 No such file or directory。 <!--SR:!2026-12-18,7,250-->
+`grep ERROR '*.log'` 里 `*.log` 是模式还是文件？::是文件操作数，模式是 `ERROR`；加引号时它是字面文件名，grep 报 No such file or directory。 <!--SR:!2027-01-05,18,250-->
 不加引号写 `grep ERROR *.log`，目录里有 `a.log`、`b.log` 时 grep 实际收到什么？::shell 先展开成 `grep ERROR a.log b.log`，两个文件名都成了文件操作数。 <!--SR:!2027-01-01,20,250-->
 `awk '{print $2, $1}'` 里的单引号和逗号各起什么作用？::单引号防止 shell 展开 `$1`/`$2`，逗号让 awk 用分隔符输出两列；少逗号会拼成 `ERROR2`。 <!--SR:!2026-12-26,8,210-->
 `awk '{print $3}' app.log | uniq -c` 为什么统计不对，完整管道怎么写？::`uniq` 只合并相邻重复行，要先排序：`awk '{print $3}' app.log | sort | uniq -c`。 <!--SR:!2026-12-19,15,290-->
@@ -46,7 +45,7 @@ umask 077 会把已存在的 a.txt 变成 600 吗？::不会，umask 只在创�
 `chmod 640 root:shadow /etc/shadow` 错在哪？::chmod 只改权限位，属主和属组要用 chown，root:shadow 会被当成文件名。 <!--SR:!2027-01-03,16,250-->
 `/etc/shadow` 权限过宽（644 或 777）有什么后果？::644 让任何本地用户读到哈希离线爆破，777 还可写、能替换内容注入哈希提权。 <!--SR:!2026-12-20,11,270-->
 给目录设置粘滞位（1777）的完整命令是什么？::`chmod 1777 目录`；数字模式不能省，只写路径会报 missing operand。 <!--SR:!2027-01-02,15,290-->
-文件属主被 root 拿走，普通用户怎样把它改回自己？::`sudo chown 用户名:组名 文件`；改属主要 root 权限，直接 chown 会报 Operation not permitted。 <!--SR:!2026-12-17,5,230-->
+文件属主被 root 拿走，普通用户怎样把它改回自己？::`sudo chown 用户名:组名 文件`；改属主要 root 权限，直接 chown 会报 Operation not permitted。 <!--SR:!2026-12-30,12,230-->
 查另一个用户的 sudo 授权用哪条命令？::`sudo -l -U 用户名`（需要 root）；`sudo -l` 只列调用者自己的规则。 <!--SR:!2026-12-19,1,210-->
 能不能把 `sudo /usr/bin/systemctl status nginx` 这一整条抄进 sudoers 片段？::不能，那是执行命令；规则要写「用户 主机=(Runas) 标签: 绝对路径命令」，不能带 `sudo` 前缀。 <!--SR:!2026-12-23,5,230-->
 sudoers 里授权 `systemctl status nginx --no-pager` 时规则怎么写？::`opsdeploy ALL=(root) NOPASSWD: /usr/bin/systemctl status nginx --no-pager`，参数顺序与实际执行一致。 <!--SR:!2026-12-23,5,230-->
@@ -59,8 +58,8 @@ sshd 的 StrictModes 拒绝过宽权限的 authorized_keys，防的是什么风�
 为什么放到 /etc/sudoers.d/monitor.conf 的授权规则既不生效也不报错？::sudo 加载 /etc/sudoers.d/ 时会静默跳过文件名包含 . 或以 ~ 结尾的文件，去掉后缀改名后需用 visudo -c -f 验语法并用 sudo -l -U 验证生效。 <!--SR:!2026-12-19,1,230-->
 做服务器基线加固时，对机上既有运行的服务（如 80、8080）应遵循什么边界？::只做只读盘点与记录，不可随意停止或修改，防止破坏既有业务。 <!--SR:!2026-12-26,8,250-->
 在 UsePAM yes 的服务器上，为何本机默认已是 no 仍要在 SSH 加固片段里显式写 KbdInteractiveAuthentication no？::既防止 PAM 通过键盘交互认证绕过密码禁用，又保证加固基线自包含、不依赖发行版或上游默认值。 <!--SR:!2026-12-26,8,250-->
-重启 ssh.service 后旧窗口没断，如何正确验证 SSH 加固已生效？::保持旧会话不关作为回滚退路，另开新终端做双向实测，确认密钥登录成功且密码登录被拒。 <!--SR:!2026-12-15,3,250-->
-一次性逐级查看从 `/` 到 `~/.ssh/authorized_keys` 整条路径权限和属主的命令是什么？::`namei -l ~/.ssh/authorized_keys`（`namei` 逐级解析路径，`-l` 显示每级权限与属主）。 <!--SR:!2026-12-17,1,230-->
+重启 ssh.service 后旧窗口没断，如何正确验证 SSH 加固已生效？::保持旧会话不关作为回滚退路，另开新终端做双向实测，确认密钥登录成功且密码登录被拒。 <!--SR:!2026-12-26,8,250-->
+一次性逐级查看从 `/` 到 `~/.ssh/authorized_keys` 整条路径权限和属主的命令是什么？::`namei -l ~/.ssh/authorized_keys`（`namei` 逐级解析路径，`-l` 显示每级权限与属主）。 <!--SR:!2026-12-20,2,230-->
 `lsblk` 默认输出大量 snap `loop` 虚拟设备干扰视线，如何过滤它们并同时列出文件系统、挂载点与 UUID/PARTUUID？::`lsblk -e 7 -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS,UUID,PARTUUID`（`-e 7` 排除主设备号为 7 的 loop 设备，`-o` 指定输出列）。 ||| Linux 块设备按主设备号分类，loop 设备固定为 7；盘点物理盘时加 `-e 7` 可屏蔽 snap 挂载干扰，加 `-o` 一次看清分区、文件系统与 UUID 对应关系。 <!--SR:!2026-12-20,3,250-->
 执行 `findmnt --verify > out.txt` 时为何常漏掉报错或警告？怎么把 stdout 和 stderr 一起落盘？::单独 `>` 只重定向标准输出（fd 1），必须写 `findmnt --verify > out.txt 2>&1`（先重定向 fd 1，再把 fd 2 合并进 fd 1）。 ||| Shell 重定向从左到右解析：`> file 2>&1` 先让 stdout 指向文件，再让 stderr 复用 stdout 的目标；若反写成 `2>&1 > file`，stderr 仍会留在终端屏幕而不会写入文件。 <!--SR:!2026-12-18,1,230-->
 `/etc/fstab` 中 Swap 行的第 1 列（设备源）和第 2 列（挂载点）分别是什么？为何容易填混？::第 1 列（源）是 `/swapfile`（或 Swap 分区 UUID），第 2 列（挂载点）才是 `none`（因 Swap 不挂进目录树）。 ||| `/etc/fstab` 六列依次为「设备源 / 挂载点 / 文件系统类型 / 挂载选项 / dump / fsck 顺序」。Swap 没有目录挂载路径，故第 2 列写 `none`、第 3 列写 `swap`，但第 1 列仍须指明真实来源 `/swapfile`。 <!--SR:!2026-12-18,1,230-->
