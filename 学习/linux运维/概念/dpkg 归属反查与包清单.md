@@ -16,10 +16,10 @@ chapter_count: 1
 question_count: 0
 wrong_count: 0
 high_conf_wrong: 0
-weak_open: 0
+weak_open: 1
 card_count: 0
-qa_count: 0
-mastery: "未考"
+qa_count: 1
+mastery: "待巩固"
 ---
 # dpkg 归属反查与包清单
 
@@ -28,7 +28,7 @@ mastery: "未考"
 
 <!-- AUTO-INDEX:BEGIN 以下由「🗂️ 重建学习索引」自动生成，重建时会被覆盖，请勿手改 -->
 ## 📚 哪些章节讲到它（1）
-- 🎯 **主讲**：[[学习/linux运维/章节/09-软件包与软件源#实操任务|09 · 实操任务]]（提到 21 次）
+- 🎯 **主讲**：[[学习/linux运维/章节/09-软件包与软件源#实操任务|09 · 实操任务]]（提到 23 次）
 
 ## ❌ 错题与半对题（0）
 - 暂无错题 🎉
@@ -36,14 +36,14 @@ mastery: "未考"
 ## ✅ 答对的题（0）
 - 暂无
 
-## 🩹 薄弱点记录（待巩固 0 / 共 0）
-- 暂无
+## 🩹 薄弱点记录（待巩固 1 / 共 1）
+- 🔴 [L09-任务1] 第 09 课实操任务1未通过（deb822 软件源与核心包盘点准确）：缺失或未填 SourceFile; 缺失或未填 SourceFormat; 缺失或未填 SuiteCodename; 缺失或未填 PrimaryURI; 缺失或未填 SsOwnerPkg; 缺失或未填 RhelEquivalentCmd; 缺失或未填 WhySignedBy; SourceFormat 应为 deb822; SsOwnerPkg 应为 iproute2;（2026-12-19 · 待巩固）
 
 ## 🃏 相关卡片（0）
 - 暂无（可在章节里划线 →「🃏 提炼成卡片」）
 
-## ❓ 相关提问（0）
-- 暂无
+## ❓ 相关提问（1）
+- [[学习/linux运维/问答/09-dpkg-query -W -f=' {Package}= 20261219-102149|09-dpkg-query -W -f=' {Package…]]
 <!-- AUTO-INDEX:END -->
 ## 我的理解
 （用自己的话写 1～3 句：它是什么、为什么存在、最容易混淆的点。重建索引不会覆盖这里。）

@@ -7,7 +7,6 @@ project: "linux运维"
 mode: "skill"
 unit: "19"
 concepts:
-  - "[[学习/linux运维/概念/FHS 目录结构]]"
   - "[[学习/linux运维/概念/grep 文本过滤]]"
   - "[[学习/linux运维/概念/管道与重定向]]"
   - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"

@@ -7,7 +7,6 @@ project: "linux运维"
 mode: "skill"
 unit: "21"
 concepts:
-  - "[[学习/linux运维/概念/FHS 目录结构]]"
   - "[[学习/linux运维/概念/SSH 加密通道与密钥认证]]"
   - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
   - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"

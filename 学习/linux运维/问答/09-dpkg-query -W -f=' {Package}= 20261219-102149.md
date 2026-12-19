@@ -6,6 +6,10 @@ mode: 自由提问
 source: "[[学习/linux运维/章节/09-软件包与软件源|09-软件包与软件源]]"
 created: 2026-12-19 10:21
 reviewed: true
+concepts:
+  - "[[学习/linux运维/概念/awk 字段处理]]"
+  - "[[学习/linux运维/概念/两层包管理架构（dpkg 与 apt）]]"
+  - "[[学习/linux运维/概念/dpkg 归属反查与包清单]]"
 ---
 ## 原文
 > `dpkg-query -W -f='${Package}=${Version}\n' 

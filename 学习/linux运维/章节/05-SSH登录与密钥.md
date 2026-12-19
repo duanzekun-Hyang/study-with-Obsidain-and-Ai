@@ -14,12 +14,12 @@ concepts:
   - "[[学习/linux运维/概念/SSH 安全加固与保旧会话]]"
   - "[[学习/linux运维/概念/SSH 客户端配置与 known_hosts]]"
   - "[[学习/linux运维/概念/grep 文本过滤]]"
-  - "[[学习/linux运维/概念/FHS 目录结构]]"
   - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
   - "[[学习/linux运维/概念/sed 流编辑器]]"
   - "[[学习/linux运维/概念/sort 与 uniq 去重统计]]"
   - "[[学习/linux运维/概念/属主属组与 chown]]"
   - "[[学习/linux运维/概念/namei 逐级路径权限排查]]"
+  - "[[学习/linux运维/概念/awk 字段处理]]"
 ---
 ❌ 任务3：sshd-baseline.txt 里 PermitRootLogin/PasswordAuthentication/PubkeyAuthentication/Port/HostKeyFingerprint 与本机实际一致，含一行你自己的风险说明
 

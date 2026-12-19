@@ -23,8 +23,8 @@ chapter_count: 5
 question_count: 5
 wrong_count: 5
 high_conf_wrong: 0
-weak_open: 0
-card_count: 0
+weak_open: 1
+card_count: 2
 qa_count: 2
 last_wrong: 2026-12-18
 mastery: "待巩固"
@@ -66,11 +66,12 @@ mastery: "待巩固"
 ## ✅ 答对的题（0）
 - 暂无
 
-## 🩹 薄弱点记录（待巩固 0 / 共 0）
-- 暂无
+## 🩹 薄弱点记录（待巩固 1 / 共 1）
+- 🔴 `/etc/shadow` 权限过宽的具体后果没说清：644 让 other 读到哈希，777 还可写、可替换内容注入哈希提权（2026-12-02 · 待巩固）
 
-## 🃏 相关卡片（0）
-- 暂无（可在章节里划线 →「🃏 提炼成卡片」）
+## 🃏 相关卡片（2）
+- `chmod 640 root:shadow /etc/shadow` 错在哪？
+- `/etc/shadow` 权限过宽（644 或 777）有什么后果？
 
 ## ❓ 相关提问（2）
 - [[学习/linux运维/问答/复核第 04 课的运维账号与 sudo 授权 （巩固待巩固薄 20261211-215147|复核第 04 课的运维账号与 sudo 授权 （巩固待巩固薄…]]

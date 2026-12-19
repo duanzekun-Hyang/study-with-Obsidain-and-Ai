@@ -36,7 +36,7 @@ wrong_count: 6
 high_conf_wrong: 1
 weak_open: 2
 card_count: 4
-qa_count: 1
+qa_count: 2
 last_wrong: 2026-12-11
 mastery: "待巩固"
 ---
@@ -107,8 +107,9 @@ mastery: "待巩固"
 - 把 errors.txt 里的 ERROR 全部替换后写入 errors_clean.txt 的命令是什么？
 - `/etc/shadow` 权限过宽（644 或 777）有什么后果？
 
-## ❓ 相关提问（1）
+## ❓ 相关提问（2）
 - [[学习/linux运维/问答/4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单 20261106-154454|4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单…]]
+- [[学习/linux运维/问答/配置的优先级是： 命令行参数 ~ .ssh config e 20261210-151858|配置的优先级是： 命令行参数 ~ .ssh config e…]]
 <!-- AUTO-INDEX:END -->
 ## 我的理解
 （用自己的话写 1～3 句：它是什么、为什么存在、最容易混淆的点。重建索引不会覆盖这里。）

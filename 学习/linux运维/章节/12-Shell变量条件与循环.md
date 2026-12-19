@@ -8,7 +8,6 @@ mode: "skill"
 unit: "12"
 concepts:
   - "[[学习/linux运维/概念/grep 文本过滤]]"
-  - "[[学习/linux运维/概念/FHS 目录结构]]"
   - "[[学习/linux运维/概念/sed 流编辑器]]"
   - "[[学习/linux运维/概念/通配符与引号展开]]"
   - "[[学习/linux运维/概念/awk 字段处理]]"

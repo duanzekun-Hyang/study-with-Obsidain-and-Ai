@@ -7,7 +7,6 @@ project: "linux运维"
 mode: "skill"
 unit: "14"
 concepts:
-  - "[[学习/linux运维/概念/FHS 目录结构]]"
   - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
   - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"
   - "[[学习/linux运维/概念/信号机制与 kill 优雅停服]]"

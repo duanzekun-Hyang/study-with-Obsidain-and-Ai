@@ -8,7 +8,6 @@ mode: "skill"
 unit: "28"
 concepts:
   - "[[学习/linux运维/概念/grep 文本过滤]]"
-  - "[[学习/linux运维/概念/FHS 目录结构]]"
   - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"
   - "[[学习/linux运维/概念/sed 流编辑器]]"
   - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"

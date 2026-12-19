@@ -8,9 +8,9 @@ project: "linux运维"
 unit: "06"
 concepts:
   - "[[学习/linux运维/概念/管道与重定向]]"
-  - "[[学习/linux运维/概念/FHS 目录结构]]"
   - "[[学习/linux运维/概念/SSH 加密通道与密钥认证]]"
   - "[[学习/linux运维/概念/sshd_config 与第一匹配胜出]]"
+  - "[[学习/linux运维/概念/SSH 安全加固与保旧会话]]"
 ---
 ## 原文
 > sudo tee /etc/ssh/sshd_config.d/10-hardening.conf >/dev/null <<'EOF'
