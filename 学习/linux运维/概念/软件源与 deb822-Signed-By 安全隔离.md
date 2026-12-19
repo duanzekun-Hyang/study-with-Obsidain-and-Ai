@@ -21,7 +21,7 @@ question_count: 1
 wrong_count: 1
 high_conf_wrong: 0
 weak_open: 2
-card_count: 0
+card_count: 2
 qa_count: 0
 last_wrong: 2026-12-19
 mastery: "待巩固"
@@ -48,8 +48,9 @@ mastery: "待巩固"
 - 🔴 [L09-任务1] 第 09 课实操任务1未通过（deb822 软件源与核心包盘点准确）：缺失或未填 SourceFile; 缺失或未填 SourceFormat; 缺失或未填 SuiteCodename; 缺失或未填 PrimaryURI; 缺失或未填 SsOwnerPkg; 缺失或未填 RhelEquivalentCmd; 缺失或未填 WhySignedBy; SourceFormat 应为 deb822; SsOwnerPkg 应为 iproute2;（2026-12-19 · 待巩固）
 - 🔴 deb822 格式中 `URIs:` 填软件源地址、`Signed-By:` 绑定专属 GPG 公钥；`Signed-By:` 通过逐源公钥隔离取代全局信任的 `apt-key`，防止单一源私钥泄露危及全系统（2026-12-19 · 待巩固）
 
-## 🃏 相关卡片（0）
-- 暂无（可在章节里划线 →「🃏 提炼成卡片」）
+## 🃏 相关卡片（2）
+- Ubuntu 26.04（APT 3.1）为什么废除 `apt-key` 改用 `deb822` 格式里的 `Signed-By`？
+- Ubuntu deb822 软件源格式中 URIs: 与 Signed-By: 分别填什么，Signed-By: 解决了 apt-key 的什么隐患？
 
 ## ❓ 相关提问（0）
 - 暂无

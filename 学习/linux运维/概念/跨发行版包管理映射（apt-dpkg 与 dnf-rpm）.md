@@ -19,7 +19,7 @@ question_count: 0
 wrong_count: 0
 high_conf_wrong: 0
 weak_open: 0
-card_count: 0
+card_count: 1
 qa_count: 0
 mastery: "未考"
 ---
@@ -41,8 +41,8 @@ mastery: "未考"
 ## 🩹 薄弱点记录（待巩固 0 / 共 0）
 - 暂无
 
-## 🃏 相关卡片（0）
-- 暂无（可在章节里划线 →「🃏 提炼成卡片」）
+## 🃏 相关卡片（1）
+- 如何反查 `/usr/bin/ss` 属于哪个安装包（分别写出 Ubuntu 与 RHEL 系命令）？
 
 ## ❓ 相关提问（0）
 - 暂无

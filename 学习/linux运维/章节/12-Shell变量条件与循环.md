@@ -7,15 +7,18 @@ project: "linux运维"
 mode: "skill"
 unit: "12"
 concepts:
+  - "[[学习/linux运维/概念/Shell Shebang 与静态语法检查]]"
+  - "[[学习/linux运维/概念/Shell 变量引号与条件循环]]"
   - "[[学习/linux运维/概念/grep 文本过滤]]"
   - "[[学习/linux运维/概念/sed 流编辑器]]"
   - "[[学习/linux运维/概念/通配符与引号展开]]"
   - "[[学习/linux运维/概念/awk 字段处理]]"
   - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"
   - "[[学习/linux运维/概念/df 与 du 容量排查]]"
-  - "[[学习/linux运维/概念/Shell 巡检脚本与防折行]]"
   - "[[学习/linux运维/概念/管道与重定向]]"
   - "[[学习/linux运维/概念/文件权限与 chmod]]"
+  - "[[学习/linux运维/概念/Shell 巡检脚本与防折行]]"
+  - "[[学习/linux运维/概念/严格模式与退出码聚合]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：掌握 `#!/usr/bin/env bash` 与 Ubuntu `dash` 差异、变量引用双引号铁律、`if [[ ]]` 条件判断与 `for` 循环，用 `bash -n` 做静态语法体检
 
@@ -48,9 +51,11 @@ concepts:
   - **它能做什么**：`-n`（noexec）只解析语法树、**绝对不执行任何一行命令**；语法无误时**静默无输出且退出码为 `0`**，有错直接报出行号。
   - **运维里拿它干什么**：所有 Shell 脚本改完后、上线或放进 `cron` 前的强制安检动作。
 
-命令（对比语法检查静默通过 vs 缺引号报错）：
+命令（先生成一个临时演示脚本再验证 `bash -n` 静态语法检查，退出码为 0 且无输出即通过）：
 ```bash
-bash -n ~/practice/project/scripts/disk-audit.sh
+mkdir -p ~/practice/12
+printf '#!/usr/bin/env bash\necho "syntax ok"\n' > ~/practice/12/syntax-demo.sh
+bash -n ~/practice/12/syntax-demo.sh
 ```
 
 预期输出（这是打印结果，语法正确时**无任何输出**，属正常现象）：

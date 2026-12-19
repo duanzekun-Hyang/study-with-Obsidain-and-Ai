@@ -7,13 +7,16 @@ project: "linux运维"
 mode: "skill"
 unit: "22"
 concepts:
+  - "[[学习/linux运维/概念/防火墙 ufw 与云安全组双层放行]]"
   - "[[学习/linux运维/概念/grep 文本过滤]]"
   - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
+  - "[[学习/linux运维/概念/Docker 容器隔离本质与镜像分层]]"
   - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"
   - "[[学习/linux运维/概念/管道与重定向]]"
   - "[[学习/linux运维/概念/sed 流编辑器]]"
   - "[[学习/linux运维/概念/sort 与 uniq 去重统计]]"
   - "[[学习/linux运维/概念/SSH 加密通道与密钥认证]]"
+  - "[[学习/linux运维/概念/P02 HTTPS 反向代理上线闭环]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：区分阿里云安全组与本机 `ufw`（底层 `nftables`）双道防线，彻底吃透 **Docker `-p` 经 `PREROUTING(DNAT) → FORWARD` 绕过 UFW `INPUT` 链的内核真相**，并用 `tcpdump` 一锤定音区分安全组拦还是本机防火墙拦
 

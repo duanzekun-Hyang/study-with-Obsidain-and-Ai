@@ -20,7 +20,7 @@ question_count: 0
 wrong_count: 0
 high_conf_wrong: 0
 weak_open: 1
-card_count: 1
+card_count: 2
 qa_count: 0
 mastery: "待巩固"
 ---
@@ -42,8 +42,9 @@ mastery: "待巩固"
 ## 🩹 薄弱点记录（待巩固 1 / 共 1）
 - 🔴 Linux 的 `load average` 同时统计等 CPU（`R`）和等不可中断磁盘 I/O（`D`）的进程，高 `%wa` 伴随高负载说明瓶颈在磁盘 I/O；排查须按 `vmstat 1 3`（查阻塞数 `b`）→ `iostat -xz 1 2`（查 `%util`/`await` 定位慢盘）→ `sudo iotop -bot -n 3`（定位读写 PID）依次推进（2026-12-18 · 待巩固）
 
-## 🃏 相关卡片（1）
+## 🃏 相关卡片（2）
 - 2 核服务器 `top` 显示 Load `2.35`、`%us 12.5%`、`%wa 36.8%`，瓶颈在哪里？
+- 服务器 `load average` 远超 CPU 核数但 `%Cpu(s)` 显示仍有大量 `id` 空闲且 `%wa` 很高，如何定位根因？
 
 ## ❓ 相关提问（0）
 - 暂无

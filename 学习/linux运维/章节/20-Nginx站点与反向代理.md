@@ -7,9 +7,13 @@ project: "linux运维"
 mode: "skill"
 unit: "20"
 concepts:
+  - "[[学习/linux运维/概念/Nginx location 优先级与 proxy_pass 斜杠]]"
   - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
+  - "[[学习/linux运维/概念/P02 HTTPS 反向代理上线闭环]]"
   - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"
   - "[[学习/linux运维/概念/管道与重定向]]"
+  - "[[学习/linux运维/概念/业务级探活与连续失败熔断]]"
+  - "[[学习/linux运维/概念/grep 文本过滤]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：吃透 Nginx Master-Worker + `epoll` 零掉线重载、`location` 四级匹配优先级、**`proxy_pass` 末尾斜杠 `/` 剥离铁律**、`upstream keepalive`（HTTP/1.1）与 `404/502/504` 三态速判
 
@@ -53,6 +57,7 @@ concepts:
    - **`404`**：路径或 `proxy_pass` 斜杠写错；
    - **`502 Bad Gateway`**：连不上后端（后端挂了/端口没监听，立刻查 `ss -tlnp` + `error.log`）；
    - **`504 Gateway Timeout`**：连上了但后端慢查询/死锁超过了 `proxy_read_timeout`（绝不能无脑调大到 600s 拖死线程池！）。
+5. **站点启用标准做法（`ln -sfn` 软链接）**：Debian/Ubuntu 下站点配置统一写在 `/etc/nginx/sites-available/`，启用时用 **`sudo ln -sfn <源文件绝对路径> /etc/nginx/sites-enabled/<文件名>`**（`-s` 符号软链接，`-f` 已存在时强制覆盖，`-n` 把已存在的目录软链当普通文件避免套娃）。
 
 > [!question]- ⏸ 停一下自测：你配置了 `location = /healthz { return 200 "gateway ok\n"; }` 和 `location / { proxy_pass http://demo_backend; }`。访问 `/healthz` 时会不会被转给后端 `9000`？（先想再展开）
 > 不会！`=` 是第 ① 级精确匹配，优先级最高且命中即停，由 Nginx 直接秒回 `200 gateway ok`，即使后端 `9000` 挂了，网关自身的 `/healthz` 探活依然正常。

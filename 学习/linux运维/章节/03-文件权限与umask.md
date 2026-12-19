@@ -19,7 +19,7 @@ concepts:
   - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
   - "[[学习/linux运维/概念/sort 与 uniq 去重统计]]"
   - "[[学习/linux运维/概念/sed 流编辑器]]"
-  - "[[学习/linux运维/概念/find 文件查找]]"
+  - "[[学习/linux运维/概念/Shell Shebang 与静态语法检查]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：读懂 `ls -l`，掌握 chmod / chown / umask，理解 SUID、SGID、粘滞位
 

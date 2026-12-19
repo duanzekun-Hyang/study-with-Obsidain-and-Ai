@@ -7,6 +7,8 @@ project: "linux运维"
 mode: "skill"
 unit: "21"
 concepts:
+  - "[[学习/linux运维/概念/TLS 混合加密与 IP SAN 自签证书]]"
+  - "[[学习/linux运维/概念/P02 HTTPS 反向代理上线闭环]]"
   - "[[学习/linux运维/概念/SSH 加密通道与密钥认证]]"
   - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
   - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"
@@ -37,7 +39,7 @@ concepts:
 **生活类比**：两个从未见过面的人想在公开大厅传机密账本。直接把同一把钥匙大喊出来（纯对称加密）会被窃听；每次翻一页纸都用复杂保险箱锁一次（纯非对称加密）又慢得要命。于是 TLS 握手阶段先用**非对称加密 + CA 数字证书**核实对方身份并安全商量出一把一次性“对称会话密钥”，握手一结束，后续所有网页和图片全用**对称加密**全速狂飙！
 
 - **为什么必加 SAN（RFC 5280 边界）？** 现代浏览器与客户端已正式废弃单独靠旧 `CN`（Common Name）核验主机名，强制要求访问的域名或 IP 必须登记在证书的 **`subjectAltName`（SAN，主体备用名称）** 扩展中！
-- **生产换真证书思路（面试必问）**：自签证书只用于实验或纯内网；正式有域名后用 **Let's Encrypt + `certbot --nginx`** 自动签发并靠 `systemd.timer` 到期前 30 天自动续期并 `reload nginx`，或在阿里云买/领免费 DV 证书挂在 SLB/Nginx 上。
+- **生产换真证书思路（面试必问）**：自签证书只用于实验或纯内网；正式有域名后用 **Let's Encrypt + `certbot --nginx`**（`--nginx` 插件自动修改 Nginx 配置并注入证书与续期钩子）自动签发并靠 `systemd.timer` 到期前 30 天自动续期并 `reload nginx`，或在阿里云买/领免费 DV 证书挂在 SLB/Nginx 上。
 
 **主角命令一：`openssl req`（签发）与 `openssl x509`（查证书内容）**
 - `-x509`：直接生成自签证书；`-nodes`：私钥不加密口令（防每次 `nginx reload` 卡住等你手工输密码）；`-addext "subjectAltName=IP:8.154.20.146,IP:127.0.0.1"`：写入现代必校的 IP SAN 扩展；

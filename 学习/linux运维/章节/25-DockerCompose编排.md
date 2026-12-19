@@ -7,6 +7,8 @@ project: "linux运维"
 mode: "skill"
 unit: "25"
 concepts:
+  - "[[学习/linux运维/概念/Docker Compose 多容器编排与健康检查]]"
+  - "[[学习/linux运维/概念/Docker 容器隔离本质与镜像分层]]"
   - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"
   - "[[学习/linux运维/概念/grep 文本过滤]]"
 ---

@@ -30,6 +30,7 @@ chapters:
   - "[[学习/linux运维/章节/16-cron与systemd-timer]]"
   - "[[学习/linux运维/章节/17-综合实战服务健康检查脚本]]"
   - "[[学习/linux运维/章节/19-DNS与连通性排查]]"
+  - "[[学习/linux运维/章节/20-Nginx站点与反向代理]]"
   - "[[学习/linux运维/章节/22-防火墙ufw与安全组]]"
   - "[[学习/linux运维/章节/24-Docker回顾]]"
   - "[[学习/linux运维/章节/25-DockerCompose编排]]"
@@ -40,12 +41,12 @@ chapters:
   - "[[学习/linux运维/章节/30-常见故障演练]]"
   - "[[学习/linux运维/章节/31-面试题与项目表述]]"
   - "[[学习/linux运维/章节/32-综合实战P04盲排障]]"
-chapter_count: 26
+chapter_count: 27
 question_count: 11
 wrong_count: 11
 high_conf_wrong: 1
 weak_open: 15
-card_count: 18
+card_count: 19
 qa_count: 11
 last_wrong: 2026-12-11
 mastery: "待巩固"
@@ -56,7 +57,7 @@ mastery: "待巩固"
 > 按正则或字面量逐行筛选文本，是日志排障的第一道过滤漏斗。
 
 <!-- AUTO-INDEX:BEGIN 以下由「🗂️ 重建学习索引」自动生成，重建时会被覆盖，请勿手改 -->
-## 📚 哪些章节讲到它（26）
+## 📚 哪些章节讲到它（27）
 - 🎯 **主讲**：[[学习/linux运维/章节/02-文本处理grep-sed-awk#三、grep：按内容筛选行|02 · 三、grep：按内容筛选行]]（提到 56 次）
 - 🔗 也涉及：[[学习/linux运维/章节/03-文件权限与umask#实操任务|03 · 实操任务]]（提到 24 次）
 - 🔗 也涉及：[[学习/linux运维/章节/04-用户组与sudo#实操任务|04 · 实操任务]]（提到 47 次）
@@ -65,14 +66,15 @@ mastery: "待巩固"
 - 🔗 也涉及：[[学习/linux运维/章节/07-磁盘分区与挂载#实操任务|07 · 实操任务]]（提到 21 次）
 - 🔗 也涉及：[[学习/linux运维/章节/08-进程资源与信号#实操任务|08 · 实操任务]]（提到 29 次）
 - 🔗 也涉及：[[学习/linux运维/章节/09-软件包与软件源#实操任务|09 · 实操任务]]（提到 6 次）
-- 🔗 也涉及：[[学习/linux运维/章节/10-归档备份与同步#实操任务|10 · 实操任务]]（未学）（提到 25 次）
+- 🔗 也涉及：[[学习/linux运维/章节/10-归档备份与同步#一、打包 vs 压缩与防损坏：tar + gzip + sha256sum|10 · 一、打包 vs 压缩与防损坏：tar + gzip …]]（提到 26 次）
 - 🔗 也涉及：[[学习/linux运维/章节/11-综合实战服务器体检手工版#实操任务|11 · 实操任务]]（未学）（提到 10 次）
-- 🔗 也涉及：[[学习/linux运维/章节/12-Shell变量条件与循环#一、脚本本质与 Shebang 首行铁律（!/usr/bin/env bash）|12 · 一、脚本本质与 Shebang 首行铁律（!/usr…]]（未学）（提到 17 次）
+- 🔗 也涉及：[[学习/linux运维/章节/12-Shell变量条件与循环#一、脚本本质与 Shebang 首行铁律（!/usr/bin/env bash）|12 · 一、脚本本质与 Shebang 首行铁律（!/usr…]]（未学）（提到 18 次）
 - 🔗 也涉及：[[学习/linux运维/章节/13-函数参数与退出码#一、防御性 Bash 三大核心机制：set -u、set -o pipefail 与慎用 set -e|13 · 一、防御性 Bash 三大核心机制：set -u、s…]]（未学）（提到 14 次）
 - 🔗 也涉及：[[学习/linux运维/章节/15-journalctl与logrotate#实操任务|15 · 实操任务]]（未学）（提到 6 次）
 - 🔗 也涉及：[[学习/linux运维/章节/16-cron与systemd-timer#实操任务|16 · 实操任务]]（未学）（提到 22 次）
-- 🔗 也涉及：[[学习/linux运维/章节/17-综合实战服务健康检查脚本#实操任务|17 · 实操任务]]（未学）（提到 13 次）
+- 🔗 也涉及：[[学习/linux运维/章节/17-综合实战服务健康检查脚本#实操任务|17 · 实操任务]]（未学）（提到 14 次）
 - 🔗 也涉及：[[学习/linux运维/章节/19-DNS与连通性排查#二、云网络两大经典排障错觉与 nc / curl -v / mtr|19 · 二、云网络两大经典排障错觉与 nc / curl -…]]（未学）（提到 8 次）
+- 🔗 也涉及：[[学习/linux运维/章节/20-Nginx站点与反向代理#一、Nginx 高并发架构、location 四级优先级与 proxy_pass 斜杠铁律|20 · 一、Nginx 高并发架构、location 四级优…]]（未学）（提到 3 次）
 - 🔗 也涉及：[[学习/linux运维/章节/22-防火墙ufw与安全组#二、tcpdump 网卡抓包一锤定音判责法则|22 · 二、tcpdump 网卡抓包一锤定音判责法则]]（未学）（提到 8 次）
 - 🔗 也涉及：[[学习/linux运维/章节/24-Docker回顾#实操任务|24 · 实操任务]]（未学）（提到 8 次）
 - 🔗 也涉及：[[学习/linux运维/章节/25-DockerCompose编排#一、规范分层非 root Dockerfile 与 Compose 健康就绪编排|25 · 一、规范分层非 root Dockerfile 与 …]]（未学）（提到 4 次）
@@ -150,7 +152,7 @@ mastery: "待巩固"
 - 🔴 内核为防止文件系统元数据撕裂而在 `D` 状态屏蔽 `kill -9` 等所有信号，遇 `D` 状态只能排查底层存储故障而不能强杀；`Z` 状态已死亡释放内存，需通过 `ps -o ppid=` 找父进程处理或重启以回收（2026-12-18 · 待巩固）
 - 🔴 Linux 的 `load average` 同时统计等 CPU（`R`）和等不可中断磁盘 I/O（`D`）的进程，高 `%wa` 伴随高负载说明瓶颈在磁盘 I/O；排查须按 `vmstat 1 3`（查阻塞数 `b`）→ `iostat -xz 1 2`（查 `%util`/`await` 定位慢盘）→ `sudo iotop -bot -n 3`（定位读写 PID）依次推进（2026-12-18 · 待巩固）
 
-## 🃏 相关卡片（18）
+## 🃏 相关卡片（19）
 - 为什么 `grep ERROR app.log | > errors.txt` 运行后 errors.txt 是空的？
 - 把 grep 的输出追加到文件末尾，正确写法是什么？
 - `grep -c ERROR app.log` 输出的是什么？
@@ -169,19 +171,20 @@ mastery: "待巩固"
 - 写完新的只读 Shell 巡检脚本准备执行前，哪三步是标准安全上线动作？为何不随意加 `sudo`？
 - 校验 `/etc/sudoers.d/` 单个授权片段语法前需要加执行权限吗，正确命令怎么写？
 - 用 `ps -o pid,comm --sort=-%mem` 排查服务器内存 Top 进程时，为什么必须加上 `-e` 参数？
+- 服务器 `load average` 远超 CPU 核数但 `%Cpu(s)` 显示仍有大量 `id` 空闲且 `%wa` 很高，如何定位根因？
 
 ## ❓ 相关提问（11）
-- [[学习/linux运维/问答/配置的优先级是： 命令行参数 ~ .ssh config e 20261210-151858|配置的优先级是： 命令行参数 ~ .ssh config e…]]
-- [[学习/linux运维/问答/第一层提示：先想清楚三件事 任务1 可以拆成三步，每步都对应 20261104-222954|第一层提示：先想清楚三件事 任务1 可以拆成三步，每步都对应…]]
-- [[学习/linux运维/问答/第 2 小问不对：实际结果是 errors.txt 为空（0 20261106-192805|第 2 小问不对：实际结果是 errors.txt 为空（0…]]
-- [[学习/linux运维/问答/任务1：在 ~ practice 02 下写一个 app.l 20261104-222826|任务1：在 ~ practice 02 下写一个 app.l…]]
-- [[学习/linux运维/问答/stat -c ' a U G n' 文件 20261130-111145|stat -c ' a U G n' 文件 20261130…]]
-- [[学习/linux运维/问答/stat -c ' a U G n' ~ practice 20261114-204418|stat -c ' a U G n' ~ practice …]]
-- [[学习/linux运维/问答/grep -rIh ERROR var log 2 dev 20261106-140836|grep -rIh ERROR var log 2 dev …]]
-- [[学习/linux运维/问答/grep -r ERROR var log 20261106-121539|grep -r ERROR var log 20261106…]]
-- [[学习/linux运维/问答/grep -E 'WARN ERROR' app.log 2 20261104-221809|grep -E 'WARN ERROR' app.log 2…]]
-- [[学习/linux运维/问答/e xtended regex（扩展正则） 20261105-212351|e xtended regex（扩展正则） 20261105…]]
 - [[学习/linux运维/问答/4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单 20261106-154454|4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单…]]
+- [[学习/linux运维/问答/e xtended regex（扩展正则） 20261105-212351|e xtended regex（扩展正则） 20261105…]]
+- [[学习/linux运维/问答/grep -E 'WARN ERROR' app.log 2 20261104-221809|grep -E 'WARN ERROR' app.log 2…]]
+- [[学习/linux运维/问答/grep -r ERROR var log 20261106-121539|grep -r ERROR var log 20261106…]]
+- [[学习/linux运维/问答/grep -rIh ERROR var log 2 dev 20261106-140836|grep -rIh ERROR var log 2 dev …]]
+- [[学习/linux运维/问答/stat -c ' a U G n' ~ practice 20261114-204418|stat -c ' a U G n' ~ practice …]]
+- [[学习/linux运维/问答/stat -c ' a U G n' 文件 20261130-111145|stat -c ' a U G n' 文件 20261130…]]
+- [[学习/linux运维/问答/任务1：在 ~ practice 02 下写一个 app.l 20261104-222826|任务1：在 ~ practice 02 下写一个 app.l…]]
+- [[学习/linux运维/问答/第 2 小问不对：实际结果是 errors.txt 为空（0 20261106-192805|第 2 小问不对：实际结果是 errors.txt 为空（0…]]
+- [[学习/linux运维/问答/第一层提示：先想清楚三件事 任务1 可以拆成三步，每步都对应 20261104-222954|第一层提示：先想清楚三件事 任务1 可以拆成三步，每步都对应…]]
+- [[学习/linux运维/问答/配置的优先级是： 命令行参数 ~ .ssh config e 20261210-151858|配置的优先级是： 命令行参数 ~ .ssh config e…]]
 <!-- AUTO-INDEX:END -->
 ## 我的理解
 （用自己的话写 1～3 句：它是什么、为什么存在、最容易混淆的点。重建索引不会覆盖这里。）

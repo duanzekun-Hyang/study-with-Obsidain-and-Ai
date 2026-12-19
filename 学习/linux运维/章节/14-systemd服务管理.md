@@ -7,12 +7,17 @@ project: "linux运维"
 mode: "skill"
 unit: "14"
 concepts:
+  - "[[学习/linux运维/概念/systemd 与 cgroup 进程托管]]"
+  - "[[学习/linux运维/概念/systemd 配置优先级与 Drop-in 覆写]]"
   - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
   - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"
   - "[[学习/linux运维/概念/信号机制与 kill 优雅停服]]"
   - "[[学习/linux运维/概念/进程状态与 top-ps 排查]]"
   - "[[学习/linux运维/概念/内存与 Page Cache 理解]]"
+  - "[[学习/linux运维/概念/Docker 容器隔离本质与镜像分层]]"
+  - "[[学习/linux运维/概念/严格模式与退出码聚合]]"
   - "[[学习/linux运维/概念/管道与重定向]]"
+  - "[[学习/linux运维/概念/业务级探活与连续失败熔断]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：掌握 `systemd`（PID 1）与 `cgroup` 进程组托管原理、五种 `Type=`、三层配置优先级与 Drop-in、`limits.conf` 失效真相及 `SIGHUP` 陷阱，亲手托管一个 `127.0.0.1:9000` 练习服务
 
@@ -51,7 +56,11 @@ concepts:
 
 1. **三层配置目录优先级**：`/etc/systemd/system/`（管理员手写，**最高**） > `/run/systemd/system/`（运行时） > `/usr/lib/systemd/system/`（软件包自带，**严禁直接改**，一 `apt upgrade` 就会被覆盖！）。修改包自带服务统一用 **`sudo systemctl edit <服务名>`** 生成 Drop-in 局部覆写片段。
 2. **为什么 `/etc/security/limits.conf` 对 `systemd` 服务无效？** `limits.conf` 归 **PAM（可插拔认证模块）** 管，只对通过 SSH/终端交互登录的会话生效；`systemd` 后台服务由 PID 1 直接拉起，根本不走 PAM！调大服务句柄上限必须在 Drop-in 里写 **`LimitNOFILE=65535`**，重启后用 `cat /proc/<PID>/limits` 核验。
-3. **`SIGHUP` 重载陷阱**：`systemctl reload` 只有在程序代码里**显式注册了 `SIGHUP` 信号处理器**（如 Nginx/sshd）时才会热重载；普通 `python3 -m http.server` 未捕获 `SIGHUP`，Linux 对未捕获 `SIGHUP` 的默认动作是**直接终止进程**，所以乱配 `ExecReload=/bin/kill -HUP` 一重载服务就当场死亡！
+3. **`SIGHUP` 重载陷阱**：`systemctl reload` 只有在程序代码里**显式注册了 `SIGHUP` 信号处理器**（如 Nginx/sshd）时才会热重载；普通 `python3 -m http.server`（`-m` 表示把指定标准库模块当脚本运行，这里快速起一个仅用于练习的 HTTP 服务）未捕获 `SIGHUP`，Linux 对未捕获 `SIGHUP` 的默认动作是**直接终止进程**，所以乱配 `ExecReload=/bin/kill -HUP` 一重载服务就当场死亡！
+4. **单元校验与探活必备命令（衔接下方实操）**：
+   - **`systemd-analyze verify <unit文件>`**：在启用前静态检查单元文件语法、字段拼写与可执行文件路径是否存在，避免重启踩坑；
+   - **`systemctl enable --now / is-active / show -p`**：`enable --now` 同时设置开机自启并立即启动；`is-active` 返回当前状态并给出退出码；`show -p` 仅打印指定属性键值（如 `MainPID,MemoryMax,ActiveState`）；
+   - **`curl -fsS http://127.0.0.1:9000/`**：命令行 HTTP 探活工具（`-f` HTTP 4xx/5xx 也返回非 0 退出码，`-s` 静默隐藏进度条，`-S` 失败时仍打印报错原因）。
 
 > [!question]- ⏸ 停一下自测：每次修改完 `/etc/systemd/system/demo-app.service` 单元文件后，为什么直接敲 `sudo systemctl restart demo-app` 会弹出黄色警告甚至新配置不生效？中间必须先敲哪条命令？（先想再展开）
 > 必须先敲 **`sudo systemctl daemon-reload`**！因为 `systemd` 把单元配置缓存在内存里，改完磁盘文件不通知它重读配置，它依然按旧配置运行。

@@ -7,8 +7,11 @@ project: "linux运维"
 mode: "skill"
 unit: "16"
 concepts:
+  - "[[学习/linux运维/概念/cron 短板与 flock 内核排他锁]]"
+  - "[[学习/linux运维/概念/systemd.timer 定时调度与补跑]]"
   - "[[学习/linux运维/概念/grep 文本过滤]]"
   - "[[学习/linux运维/概念/sed 流编辑器]]"
+  - "[[学习/linux运维/概念/systemd 与 cgroup 进程托管]]"
   - "[[学习/linux运维/概念/管道与重定向]]"
   - "[[学习/linux运维/概念/awk 字段处理]]"
   - "[[学习/linux运维/概念/特殊权限 SUID-SGID-粘滞位]]"
@@ -46,8 +49,9 @@ concepts:
 - **绝命红线（千万别踩）**：**严禁在脚本末尾 `rm -f xxx.lock` 去删锁文件！** 进程一旦结束（哪怕被 `kill -9` 强杀），内核会自动回收打开文件描述符并瞬间释放锁；反之如果你手贱把锁文件删了，新进程会新建一张新 `inode` 的同名文件并成功加锁，导致新旧两个进程同时裸奔，锁彻底失效！
 - **本机约束**：本机 `/tmp` 是 `804M tmpfs`，所有锁文件统一放在磁盘目录 **`~/practice/`** 下。
 
-命令（3 行亲眼验证 `flock -n` 拦截并发重入）：
+命令（先准备 `~/practice/16` 目录，再 3 行亲眼验证 `flock -n` 拦截并发重入）：
 ```bash
+mkdir -p ~/practice/16
 flock -n ~/practice/16/test.lock sleep 3 &
 sleep 0.2
 flock -n ~/practice/16/test.lock echo "抢锁成功" || echo "FLOCK_BLOCKED=OK"

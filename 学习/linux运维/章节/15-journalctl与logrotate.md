@@ -7,10 +7,13 @@ project: "linux运维"
 mode: "skill"
 unit: "15"
 concepts:
+  - "[[学习/linux运维/概念/logrotate 轮转策略（create vs copytruncate）]]"
+  - "[[学习/linux运维/概念/journalctl 日志检索与容量防爆]]"
   - "[[学习/linux运维/概念/stat 与 inode 元数据]]"
   - "[[学习/linux运维/概念/管道与重定向]]"
   - "[[学习/linux运维/概念/grep 文本过滤]]"
   - "[[学习/linux运维/概念/sed 流编辑器]]"
+  - "[[学习/linux运维/概念/systemd 与 cgroup 进程托管]]"
   - "[[学习/linux运维/概念/信号机制与 kill 优雅停服]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：用 `journalctl -u / --since / -p` 精准检索服务日志；彻底吃透 `logrotate` 两种轮转策略（`create+postrotate` 换新 `inode` vs `copytruncate` 保旧 `inode`）并学会用 `-d` 预演
@@ -82,6 +85,7 @@ Dec 16 12:00:01 iZbp128c7gtbt4q4v14htmZ systemd[1]: Started demo-app.service - P
 
 **主角命令二：`logrotate -d`（debug 干跑预演）**
 - 任何新写的 `logrotate` 配置上线前**必跑 `logrotate -d <配置文件>`** 检验语法与轮转计划；`-d` **绝不会真切磁盘文件**（真强制切一次才用 `-f`）。
+- 常见指令速解：`daily`（每天轮转）、`rotate 14`（最多保留 14 份历史归档）、`compress`（压缩归档）、`delaycompress`（延迟一天再压，`.1` 保持纯文本方便查日志）、`missingok`（日志暂不存在也不报错）、`notifempty`（空文件不轮转）。
 
 > [!question]- ⏸ 停一下自测：一段 `logrotate` 配置里写了 `daily`、`rotate 14`、`compress`、`delaycompress`、`missingok`、`notifempty`。其中 `delaycompress` 为什么在生产中非常实用？（先想再展开）
 > `delaycompress` 表示“延迟一天压缩”——刚切出来的 `.1` 日志先保持纯文本不压 `.gz`，从 `.2` 起才压。既方便排障时直接 `grep` 昨天日志，又防止某些老程序收到重开信号慢半拍时往已被压缩的 `.1` 文件里写错乱。

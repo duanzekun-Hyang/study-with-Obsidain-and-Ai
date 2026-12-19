@@ -7,9 +7,11 @@ project: "linux运维"
 mode: "skill"
 unit: "19"
 concepts:
+  - "[[学习/linux运维/概念/DNS 分层解析与连通性排查]]"
   - "[[学习/linux运维/概念/grep 文本过滤]]"
   - "[[学习/linux运维/概念/管道与重定向]]"
   - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"
+  - "[[学习/linux运维/概念/TLS 混合加密与 IP SAN 自签证书]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：掌握 Linux DNS 解析顺序（`/etc/nsswitch.conf` → `/etc/hosts` → DNS）、`dig/nslookup/nc/curl -v/mtr` 四层到应用层排查组合，并彻底破除云网络两大排障错觉
 
