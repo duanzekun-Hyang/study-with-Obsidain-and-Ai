@@ -1,6 +1,4 @@
 [
- "## 第 2 题\n> [!question] 题型：概念解释\n> Ubuntu 26.04（APT 3.1）在 `/etc/apt/sources.list.d/ubuntu.sources` 中采用 `deb822` 格式并彻底废除了 `apt-key`。新格式里负责绑定软件源公钥的字段叫什么，它解决了旧版 `apt-key` 的什么安全隐患？\n\n**我的回答：**",
- "## 第 3 题\n> [!question] 题型：命令\n> 请写出在 Ubuntu 26.04 上只读反查 `/usr/bin/ss` 属于哪个软件包的命令？\n\n**我的回答：**",
  "## 第 4 题\n> [!question] 题型：应用\n> 在巡检脚本 `pkg-audit.sh` 中导出指定包版本时，为什么使用 `dpkg-query -W -f='${Package}=${Version}\\n' nginx openssh-server` 时，外层必须用单引号 `'` 而不能用双引号 `\"`？\n\n**我的回答：**",
  "## 第 5 题\n> [!question] 题型：排障场景\n> 你在生产服务器上执行 `apt install` 安装新工具时，镜像站报错 `404 Not Found`。\n> 1. 为什么会报 `404 Not Found`，应先执行什么命令解决？\n> 2. 执行该命令会不会导致线上正在运行的 `nginx` 或 `mysql` 被自动升级重启，为什么？\n\n**我的回答：**"
 ]
