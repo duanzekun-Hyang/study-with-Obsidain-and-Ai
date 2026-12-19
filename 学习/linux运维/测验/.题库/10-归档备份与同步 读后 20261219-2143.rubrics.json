@@ -1,0 +1,7 @@
+{
+ "1": "- 说明 `tar` 只负责把多个文件/目录打包成单个归档文件（保留权限、属主等元数据），本身不压缩（不缩小体积）\n- 说明 `gzip`（`-z`）负责压缩缩小体积，但它只能压缩单个文件，因此必须先用 `tar` 打包再由 `gzip` 压缩，形成 `.tar.gz`",
+ "2": "- 使用 `tar` 的创建打包与 gzip 压缩选项（`-czf` 或 `-czvf`），且 `-f` 后紧跟目标文件 `~/practice/10/nginx.tar.gz`\n- 使用 `-C /etc nginx` 先切换到 `/etc` 再指定 `nginx`，避免把父路径 `etc/` 打进包内",
+ "3": "- 源路径带末尾斜杠 `src/` 时只同步目录内的内容，完整路径为 `~/practice/10/dst/app.conf`\n- 源路径不带末尾斜杠 `src` 时会连同 `src` 目录本身一起拷入，完整路径为 `~/practice/10/dst/src/app.conf`",
+ "4": "- 生成指纹无需参数（不能写 `-s`），直接执行 `sha256sum ~/practice/10/src-backup.tar.gz > ~/practice/10/src-backup.sha256`\n- 校验指纹使用 `-c` 参数：`sha256sum -c ~/practice/10/src-backup.sha256`",
+ "5": "- 指出两个问题：源路径 `/opt/app/data` 末尾缺 `/` 会导致目标多出一层 `/backup/data/data/`；直接带 `--delete` 执行未做预演有误删目标端文件的风险\n- 预演命令在源路径末尾补 `/` 并加上 `-n`（或 `--dry-run`）：`rsync -avzn --delete /opt/app/data/ /backup/data/`"
+}
