@@ -1,5 +1,0 @@
-[
- "## 第 3 题\n> [!question] 题型：辨析\n> 假设 `~/practice/10/src/` 目录下有一个文件 `app.conf`，分别执行下面两条命令后，`app.conf` 在 `~/practice/10/dst/` 中的完整路径分别是什么？\n> 1. `rsync -avz ~/practice/10/src/ ~/practice/10/dst/` 同步后，`app.conf` 的完整路径是什么？\n> 2. `rsync -avz ~/practice/10/src ~/practice/10/dst/` 同步后，`app.conf` 的完整路径是什么？\n\n**我的回答：**",
- "## 第 4 题\n> [!question] 题型：应用\n> 在里程碑 M2 的备份校验流程中，你已经打包生成了 `~/practice/10/src-backup.tar.gz`。\n> 1. 请写出根据 `~/practice/10/src-backup.tar.gz` 生成校验指纹文件 `~/practice/10/src-backup.sha256` 的命令？\n> 2. 请写出用 `~/practice/10/src-backup.sha256` 校验该压缩包完整性的命令？\n\n**我的回答：**",
- "## 第 5 题\n> [!question] 题型：排障场景\n> 你要把 `/opt/app/data` 里的内容镜像同步到 `/backup/data`，要求 `/backup/data` 下直接存放文件（不要多出一层 `data/`），并清理 `/backup/data` 中源端已删除的旧文件。同事建议直接执行：`rsync -avz --delete /opt/app/data /backup/data/`\n> 1. 同事这条命令存在哪两个问题或风险？\n> 2. 在真正执行删除前，第一条用于安全预演的命令？\n\n**我的回答：**"
-]

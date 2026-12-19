@@ -74,9 +74,9 @@ mastery: "待巩固"
 - 重启 ssh.service 后旧窗口没断，如何正确验证 SSH 加固已生效？
 
 ## ❓ 相关提问（3）
-- [[学习/linux运维/问答/permitrootlogin no pubkeyauthe 20261211-222100|permitrootlogin no pubkeyauthe…]]
-- [[学习/linux运维/问答/sudo tee etc ssh sshd_config.d 20261211-220338|sudo tee etc ssh sshd_config.d…]]
 - [[学习/linux运维/问答/本机的第二条保险。 第 05 课我们实测过，本机 etc s 20261211-213203|本机的第二条保险。 第 05 课我们实测过，本机 etc s…]]
+- [[学习/linux运维/问答/sudo tee etc ssh sshd_config.d 20261211-220338|sudo tee etc ssh sshd_config.d…]]
+- [[学习/linux运维/问答/permitrootlogin no pubkeyauthe 20261211-222100|permitrootlogin no pubkeyauthe…]]
 <!-- AUTO-INDEX:END -->
 ## 我的理解
 （用自己的话写 1～3 句：它是什么、为什么存在、最容易混淆的点。重建索引不会覆盖这里。）
