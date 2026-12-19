@@ -26,7 +26,7 @@ question_count: 4
 wrong_count: 4
 high_conf_wrong: 0
 weak_open: 3
-card_count: 1
+card_count: 4
 qa_count: 0
 last_wrong: 2026-12-18
 mastery: "待巩固"
@@ -73,8 +73,11 @@ mastery: "待巩固"
 - 🔴 [L08-任务1] 第 08 课实操任务1未通过（本机核数、内存水位与 Top 5 进程盘点完整）：CpuCores 期望 2;（2026-12-18 · 待巩固）
 - 🔴 `free -h` 中判断真实可用内存看 `available` 而非 `free`，内核会在程序需要时自动回收 `buff/cache`；强行执行 `drop_caches` 会直接释放干净缓存页（并非换出到磁盘），导致后续读请求穿透到磁盘引发 I/O 飙升（2026-12-18 · 待巩固）
 
-## 🃏 相关卡片（1）
+## 🃏 相关卡片（4）
 - 为什么小内存服务器配了 Swap 仍不能把它当物理内存同时跑多个重型服务？
+- `free -h` 中 `free` 仅剩 `12Mi` 但 `available` 有 `802Mi`，机器快爆内存了吗？
+- `free -h` 看到 `free` 很小但 `buff/cache` 很大时，为什么不能靠 `echo 3 > /proc/sys/vm/drop_caches` 释放内存？
+- 用 `ps -o pid,comm --sort=-%mem` 排查服务器内存 Top 进程时，为什么必须加上 `-e` 参数？
 
 ## ❓ 相关提问（0）
 - 暂无

@@ -26,7 +26,7 @@ question_count: 3
 wrong_count: 3
 high_conf_wrong: 0
 weak_open: 3
-card_count: 1
+card_count: 2
 qa_count: 3
 last_wrong: 2026-12-18
 mastery: "待巩固"
@@ -68,13 +68,14 @@ mastery: "待巩固"
 - 🔴 [L07-任务1] 第 07 课实操任务1未通过（disk-inventory.txt 完整记录了磁盘、容量、inode、Swap 与目录用量）：以下字段缺失或仍保留了尖括号占位符： RootDevice RootFS RootUsePct RootInodeUsePct HasDataDisk SwapType SwapSize PracticeTopDir。（2026-12-16 · 待巩固）
 - 🔴 磁盘有剩余容量却报 `No space left on device` 多为 inode 耗尽（用 `df -hi` 确认）；而 `df` 爆满但 `du` 远小于已用空间，多因已删除的大文件仍被进程占用句柄（内核 `i_count` 未归零），须重启对应进程释放数据块（2026-12-16 · 待巩固）
 
-## 🃏 相关卡片（1）
+## 🃏 相关卡片（2）
 - `stat` 的 `%a` 和 `%i` 分别输出什么？
+- 遇到 `STAT=D` 和 `STAT=Z` 的进程为什么 `kill -9` 都杀不死，各自该如何处理？
 
 ## ❓ 相关提问（3）
-- [[学习/linux运维/问答/没有 chmod ，改权限就得自己写程序去改磁盘上的 ino 20261130-172738|没有 chmod ，改权限就得自己写程序去改磁盘上的 ino…]]
-- [[学习/linux运维/问答/stat -c ' a U G n' 文件 20261130-111145|stat -c ' a U G n' 文件 20261130…]]
 - [[学习/linux运维/问答/stat -c ' a U G n' ~ practice 20261114-204418|stat -c ' a U G n' ~ practice …]]
+- [[学习/linux运维/问答/stat -c ' a U G n' 文件 20261130-111145|stat -c ' a U G n' 文件 20261130…]]
+- [[学习/linux运维/问答/没有 chmod ，改权限就得自己写程序去改磁盘上的 ino 20261130-172738|没有 chmod ，改权限就得自己写程序去改磁盘上的 ino…]]
 <!-- AUTO-INDEX:END -->
 ## 我的理解
 （用自己的话写 1～3 句：它是什么、为什么存在、最容易混淆的点。重建索引不会覆盖这里。）

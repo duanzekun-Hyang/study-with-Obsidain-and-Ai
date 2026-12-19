@@ -64,8 +64,8 @@ mastery: "待巩固"
 - 暂无（可在章节里划线 →「🃏 提炼成卡片」）
 
 ## ❓ 相关提问（2）
-- [[学习/linux运维/问答/认证时到底发生了什么。 mermaid sequenceDi 20261210-211631|认证时到底发生了什么。 mermaid sequenceDi…]]
 - [[学习/linux运维/问答/namei -l ~ practice 03 site sh 20261130-111852|namei -l ~ practice 03 site sh…]]
+- [[学习/linux运维/问答/认证时到底发生了什么。 mermaid sequenceDi 20261210-211631|认证时到底发生了什么。 mermaid sequenceDi…]]
 <!-- AUTO-INDEX:END -->
 ## 我的理解
 （用自己的话写 1～3 句：它是什么、为什么存在、最容易混淆的点。重建索引不会覆盖这里。）

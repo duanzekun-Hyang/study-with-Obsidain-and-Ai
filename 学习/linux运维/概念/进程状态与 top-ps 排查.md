@@ -26,7 +26,7 @@ question_count: 2
 wrong_count: 2
 high_conf_wrong: 0
 weak_open: 4
-card_count: 0
+card_count: 2
 qa_count: 0
 last_wrong: 2026-12-18
 mastery: "待巩固"
@@ -64,8 +64,9 @@ mastery: "待巩固"
 - 🔴 内核为防止文件系统元数据撕裂而在 `D` 状态屏蔽 `kill -9` 等所有信号，遇 `D` 状态只能排查底层存储故障而不能强杀；`Z` 状态已死亡释放内存，需通过 `ps -o ppid=` 找父进程处理或重启以回收（2026-12-18 · 待巩固）
 - 🔴 Linux 的 `load average` 同时统计等 CPU（`R`）和等不可中断磁盘 I/O（`D`）的进程，高 `%wa` 伴随高负载说明瓶颈在磁盘 I/O；排查须按 `vmstat 1 3`（查阻塞数 `b`）→ `iostat -xz 1 2`（查 `%util`/`await` 定位慢盘）→ `sudo iotop -bot -n 3`（定位读写 PID）依次推进（2026-12-18 · 待巩固）
 
-## 🃏 相关卡片（0）
-- 暂无（可在章节里划线 →「🃏 提炼成卡片」）
+## 🃏 相关卡片（2）
+- 2 核服务器 `top` 显示 Load `2.35`、`%us 12.5%`、`%wa 36.8%`，瓶颈在哪里？
+- 用 `ps -o pid,comm --sort=-%mem` 排查服务器内存 Top 进程时，为什么必须加上 `-e` 参数？
 
 ## ❓ 相关提问（0）
 - 暂无
