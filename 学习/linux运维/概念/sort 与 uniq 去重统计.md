@@ -99,8 +99,8 @@ mastery: "待巩固"
 - 查看 `/var/log` 下一级子目录体积并按从大到小排序的完整命令是什么？
 
 ## ❓ 相关提问（2）
-- [[学习/linux运维/问答/stat -c ' a U G n' ~ practice 20261114-204418|stat -c ' a U G n' ~ practice …]]
 - [[学习/linux运维/问答/stat -c ' a U G n' 文件 20261130-111145|stat -c ' a U G n' 文件 20261130…]]
+- [[学习/linux运维/问答/stat -c ' a U G n' ~ practice 20261114-204418|stat -c ' a U G n' ~ practice …]]
 <!-- AUTO-INDEX:END -->
 ## 我的理解
 （用自己的话写 1～3 句：它是什么、为什么存在、最容易混淆的点。重建索引不会覆盖这里。）

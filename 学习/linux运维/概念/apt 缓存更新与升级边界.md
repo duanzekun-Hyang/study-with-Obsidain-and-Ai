@@ -16,10 +16,10 @@ chapter_count: 1
 question_count: 0
 wrong_count: 0
 high_conf_wrong: 0
-weak_open: 0
+weak_open: 1
 card_count: 0
 qa_count: 0
-mastery: "未考"
+mastery: "待巩固"
 ---
 # apt 缓存更新与升级边界
 
@@ -36,8 +36,8 @@ mastery: "未考"
 ## ✅ 答对的题（0）
 - 暂无
 
-## 🩹 薄弱点记录（待巩固 0 / 共 0）
-- 暂无
+## 🩹 薄弱点记录（待巩固 1 / 共 1）
+- 🔴 `apt install` 报 `404 Not Found` 说明网络连通但本地软件源索引缓存过期、旧包已下架；`apt update` 仅刷新本地包目录清单，不下载安装也不会改动或重启已运行服务（2026-12-19 · 待巩固）
 
 ## 🃏 相关卡片（0）
 - 暂无（可在章节里划线 →「🃏 提炼成卡片」）

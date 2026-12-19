@@ -20,7 +20,7 @@ chapter_count: 2
 question_count: 1
 wrong_count: 1
 high_conf_wrong: 0
-weak_open: 1
+weak_open: 2
 card_count: 0
 qa_count: 0
 last_wrong: 2026-12-19
@@ -44,8 +44,9 @@ mastery: "待巩固"
 ## ✅ 答对的题（0）
 - 暂无
 
-## 🩹 薄弱点记录（待巩固 1 / 共 1）
+## 🩹 薄弱点记录（待巩固 2 / 共 2）
 - 🔴 [L09-任务1] 第 09 课实操任务1未通过（deb822 软件源与核心包盘点准确）：缺失或未填 SourceFile; 缺失或未填 SourceFormat; 缺失或未填 SuiteCodename; 缺失或未填 PrimaryURI; 缺失或未填 SsOwnerPkg; 缺失或未填 RhelEquivalentCmd; 缺失或未填 WhySignedBy; SourceFormat 应为 deb822; SsOwnerPkg 应为 iproute2;（2026-12-19 · 待巩固）
+- 🔴 deb822 格式中 `URIs:` 填软件源地址、`Signed-By:` 绑定专属 GPG 公钥；`Signed-By:` 通过逐源公钥隔离取代全局信任的 `apt-key`，防止单一源私钥泄露危及全系统（2026-12-19 · 待巩固）
 
 ## 🃏 相关卡片（0）
 - 暂无（可在章节里划线 →「🃏 提炼成卡片」）

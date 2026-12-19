@@ -73,9 +73,9 @@ mastery: "待巩固"
 - 遇到 `STAT=D` 和 `STAT=Z` 的进程为什么 `kill -9` 都杀不死，各自该如何处理？
 
 ## ❓ 相关提问（3）
-- [[学习/linux运维/问答/stat -c ' a U G n' ~ practice 20261114-204418|stat -c ' a U G n' ~ practice …]]
-- [[学习/linux运维/问答/stat -c ' a U G n' 文件 20261130-111145|stat -c ' a U G n' 文件 20261130…]]
 - [[学习/linux运维/问答/没有 chmod ，改权限就得自己写程序去改磁盘上的 ino 20261130-172738|没有 chmod ，改权限就得自己写程序去改磁盘上的 ino…]]
+- [[学习/linux运维/问答/stat -c ' a U G n' 文件 20261130-111145|stat -c ' a U G n' 文件 20261130…]]
+- [[学习/linux运维/问答/stat -c ' a U G n' ~ practice 20261114-204418|stat -c ' a U G n' ~ practice …]]
 <!-- AUTO-INDEX:END -->
 ## 我的理解
 （用自己的话写 1～3 句：它是什么、为什么存在、最容易混淆的点。重建索引不会覆盖这里。）

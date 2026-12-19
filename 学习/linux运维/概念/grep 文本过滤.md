@@ -171,17 +171,17 @@ mastery: "待巩固"
 - 用 `ps -o pid,comm --sort=-%mem` 排查服务器内存 Top 进程时，为什么必须加上 `-e` 参数？
 
 ## ❓ 相关提问（11）
-- [[学习/linux运维/问答/4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单 20261106-154454|4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单…]]
-- [[学习/linux运维/问答/e xtended regex（扩展正则） 20261105-212351|e xtended regex（扩展正则） 20261105…]]
-- [[学习/linux运维/问答/grep -E 'WARN ERROR' app.log 2 20261104-221809|grep -E 'WARN ERROR' app.log 2…]]
-- [[学习/linux运维/问答/grep -r ERROR var log 20261106-121539|grep -r ERROR var log 20261106…]]
-- [[学习/linux运维/问答/grep -rIh ERROR var log 2 dev 20261106-140836|grep -rIh ERROR var log 2 dev …]]
-- [[学习/linux运维/问答/stat -c ' a U G n' ~ practice 20261114-204418|stat -c ' a U G n' ~ practice …]]
-- [[学习/linux运维/问答/stat -c ' a U G n' 文件 20261130-111145|stat -c ' a U G n' 文件 20261130…]]
-- [[学习/linux运维/问答/任务1：在 ~ practice 02 下写一个 app.l 20261104-222826|任务1：在 ~ practice 02 下写一个 app.l…]]
-- [[学习/linux运维/问答/第 2 小问不对：实际结果是 errors.txt 为空（0 20261106-192805|第 2 小问不对：实际结果是 errors.txt 为空（0…]]
-- [[学习/linux运维/问答/第一层提示：先想清楚三件事 任务1 可以拆成三步，每步都对应 20261104-222954|第一层提示：先想清楚三件事 任务1 可以拆成三步，每步都对应…]]
 - [[学习/linux运维/问答/配置的优先级是： 命令行参数 ~ .ssh config e 20261210-151858|配置的优先级是： 命令行参数 ~ .ssh config e…]]
+- [[学习/linux运维/问答/第一层提示：先想清楚三件事 任务1 可以拆成三步，每步都对应 20261104-222954|第一层提示：先想清楚三件事 任务1 可以拆成三步，每步都对应…]]
+- [[学习/linux运维/问答/第 2 小问不对：实际结果是 errors.txt 为空（0 20261106-192805|第 2 小问不对：实际结果是 errors.txt 为空（0…]]
+- [[学习/linux运维/问答/任务1：在 ~ practice 02 下写一个 app.l 20261104-222826|任务1：在 ~ practice 02 下写一个 app.l…]]
+- [[学习/linux运维/问答/stat -c ' a U G n' 文件 20261130-111145|stat -c ' a U G n' 文件 20261130…]]
+- [[学习/linux运维/问答/stat -c ' a U G n' ~ practice 20261114-204418|stat -c ' a U G n' ~ practice …]]
+- [[学习/linux运维/问答/grep -rIh ERROR var log 2 dev 20261106-140836|grep -rIh ERROR var log 2 dev …]]
+- [[学习/linux运维/问答/grep -r ERROR var log 20261106-121539|grep -r ERROR var log 20261106…]]
+- [[学习/linux运维/问答/grep -E 'WARN ERROR' app.log 2 20261104-221809|grep -E 'WARN ERROR' app.log 2…]]
+- [[学习/linux运维/问答/e xtended regex（扩展正则） 20261105-212351|e xtended regex（扩展正则） 20261105…]]
+- [[学习/linux运维/问答/4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单 20261106-154454|4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单…]]
 <!-- AUTO-INDEX:END -->
 ## 我的理解
 （用自己的话写 1～3 句：它是什么、为什么存在、最容易混淆的点。重建索引不会覆盖这里。）

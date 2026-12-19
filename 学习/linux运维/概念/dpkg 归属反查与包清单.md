@@ -16,7 +16,7 @@ chapter_count: 1
 question_count: 0
 wrong_count: 0
 high_conf_wrong: 0
-weak_open: 1
+weak_open: 2
 card_count: 0
 qa_count: 1
 mastery: "待巩固"
@@ -36,8 +36,9 @@ mastery: "待巩固"
 ## ✅ 答对的题（0）
 - 暂无
 
-## 🩹 薄弱点记录（待巩固 1 / 共 1）
+## 🩹 薄弱点记录（待巩固 2 / 共 2）
 - 🔴 [L09-任务1] 第 09 课实操任务1未通过（deb822 软件源与核心包盘点准确）：缺失或未填 SourceFile; 缺失或未填 SourceFormat; 缺失或未填 SuiteCodename; 缺失或未填 PrimaryURI; 缺失或未填 SsOwnerPkg; 缺失或未填 RhelEquivalentCmd; 缺失或未填 WhySignedBy; SourceFormat 应为 deb822; SsOwnerPkg 应为 iproute2;（2026-12-19 · 待巩固）
+- 🔴 Bash 在双引号内仍会展开 `$` 变量（如 `${Package}`），只有单引号是强引用；当参数模板需原样交给 `dpkg-query` 等工具自己解析时，外层必须用单引号（2026-12-19 · 待巩固）
 
 ## 🃏 相关卡片（0）
 - 暂无（可在章节里划线 →「🃏 提炼成卡片」）
