@@ -5,7 +5,7 @@ unit: "09"
 mode: 自由提问
 source: "[[学习/linux运维/章节/09-软件包与软件源|09-软件包与软件源]]"
 created: 2026-12-19 10:21
-reviewed: false
+reviewed: true
 ---
 ## 原文
 > `dpkg-query -W -f='${Package}=${Version}\n' 
