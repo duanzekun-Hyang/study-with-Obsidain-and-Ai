@@ -2066,7 +2066,7 @@ function buildProgressMd(kind) {
 - 上次同步问答：（尚未同步）
 
 ## ${unit}进度
-| ${unit} | 状态 | 学习日期 | 复习 D+1 | 复习 D+3 | 复习 D+7 | 复习 D+14 | 测验得分 |
+| ${unit} | 状态 | 学习日期 | ${reviewColLabels(parseReviewDays(S.reviewIntervals) || [3, 14, 30]).join(' | ')} | 测验得分 |
 |---|---|---|---|---|---|---|---|
 
 > 状态：未开始 → 读前 → 已测验 → 复习中 → 已掌握。
@@ -2545,7 +2545,7 @@ APPEAL_RESULT: REJECTED`,
 ${ctx.weaknessReport}
 """
 请严格按以下要求将本轮补强写入独立文件 \`${ctx.roundFilePath || `轮次/第${ctx.nextRound}轮-靶向巩固.md`}\`（**绝对不要修改已学章节的原讲义、进度.md 原有记录或任何用户手写区**）：
-1. 顶部写标准 YAML frontmatter（\`type: 轮次补强\`、\`round: ${ctx.nextRound}\`、\`date: ${ctx.today}\`）。
+1. 顶部写标准 YAML frontmatter（\`type: 轮次补强\`、\`status: 进行中\`、\`round: ${ctx.nextRound}\`、\`date: ${ctx.today}\`）。完成后由学习者把 \`status\` 改为 \`已完成\`。
 2. 逐个补强知识点写出：**本轮诊断（旧错因） → 换一个角度重新讲解（新类比/反例/最小命令） → 2～3 道独立变式题（标明知识点编号）**。
 3. 严禁把「点到」知识点纳入补强；如提炼出新关键卡片，按 \`问题::简短核心答案 ||| 详细因果讲解\` 追加到 \`卡片/待审.md\`。
 4. 在 \`进度.md\` 的「## 学习日志」末尾追加一行：\`- ${ctx.today} · 开启 [[${(ctx.roundFilePath || `轮次/第${ctx.nextRound}轮-靶向巩固.md`).replace(/\.md$/, '')}]] 第 ${ctx.nextRound} 轮靶向补强\`。
@@ -2854,7 +2854,10 @@ async function gatherInfo(app, ctx, filePath) {
     const taskMd = await app.vault.adapter.read(rel('项目/任务书.md')).catch(() => '');
     const milestones = parseMilestonesFromTaskDoc(taskMd);
     const doneR2 = new Set(
-      md.filter((f) => f.path.startsWith(rel('轮次/'))).map((f) => {
+      md.filter((f) => f.path.startsWith(rel('轮次/'))).filter((f) => {
+        const rfm = (app.metadataCache.getFileCache(f) || {}).frontmatter || {};
+        return rfm.status === '已完成';
+      }).map((f) => {
         const mm = f.basename.match(/^(M\d+)-第2轮/i);
         return mm ? mm[1].toUpperCase() : '';
       }).filter(Boolean)
@@ -2988,7 +2991,15 @@ async function continueLearning(tp, app, Notice, ctx, perform) {
       }
       case 'summary': await app.workspace.getLeaf(true).openFile(d.file); new Notice('✍️ 学完后合上讲义，在「我的总结」里用自己的话写 5 行左右，写完再按「▶ 继续学习」', 10000); return;
       case 'review': return perform('review', d.file, { fromContinue: true });
-      case 'milestoneRound2': return perform('roundBoost', null, { fromContinue: true, milestone: d.milestone, milestoneUnits: d.units, roundFilePath: d.targetPath });
+      case 'milestoneRound2': {
+        const existingR2 = app.vault.getAbstractFileByPath(rel(d.targetPath));
+        if (existingR2) {
+          await app.workspace.getLeaf(true).openFile(existingR2);
+          new Notice(`🔄 「${d.targetPath}」已生成且正在进行中：做完变式题后将顶部 status 改为「已完成」即可进入下一里程碑`, 9000);
+          return;
+        }
+        return perform('roundBoost', null, { fromContinue: true, milestone: d.milestone, milestoneUnits: d.units, roundFilePath: d.targetPath });
+      }
       case 'preLessonWarn': {
         const ans = await tp.system.suggester(
           ['🔁 先做一次按知识点复习', '⏭ 跳过前置检查并记录原因（第一轮允许），直接开新课'],
@@ -3101,7 +3112,7 @@ async function study(tp, presetAction) {
       const skippedRevs = parseSkippedReviews(progress);
       if (isChapter) {
         const curRound = Number(fm.round) || 1;
-        more.push([`🔄 开启本课第 ${curRound + 1} 轮靶向补强（按历史错题扩充讲义）`, 'roundBoost']);
+        more.push([`🔄 开启第 ${curRound + 1} 轮靶向巩固（独立文件，不改原讲义）`, 'roundBoost']);
       }
       more.push(['▶️ 开始新一课 / 新一章（跳过「继续学习」的判断）', 'next'], ['🔁 今日复习', 'recall']);
       if (skippedRevs.length) more.push([`⏭ 补做跳过的复习（${skippedRevs.length} 项待补，有空再做）`, 'recallSkipped']);
@@ -3170,6 +3181,7 @@ async function study(tp, presetAction) {
       const no = isChapter ? (file.basename.match(/^(\d+)/) || [])[1] : null;
       const curRound = isChapter ? (Number(fm.round) || 1) : 1;
       const milestone = opt.milestone || (no ? `第${no}课` : '阶段');
+      if (!app.vault.getAbstractFileByPath(rel('轮次'))) await app.vault.createFolder(rel('轮次'));
       ctx.roundFilePath = opt.roundFilePath || `轮次/${milestone}-第${curRound + 1}轮.md`;
       ctx.curRound = curRound;
       ctx.nextRound = curRound + 1;
@@ -3365,7 +3377,7 @@ async function study(tp, presetAction) {
     items.push([`▶ 继续学习${viaLast ? `「${name}」` : ''}${hint ? `（下一步：${hint}）` : ''}`, 'continue']);
     if (isChapterFile(active) && /已测验|复习中|已掌握/.test((parseProgressRows(progress).find((r) => active && r.link.replace(/\.md$/, '') === active.path.replace(/\.md$/, '')) || {}).status || '')) {
       const nr = (Number(fmOf(active).round) || 1) + 1;
-      items.push([`🔄 开启本课第 ${nr} 轮靶向补强（按历史错题扩充讲义）`, 'roundBoost']);
+      items.push([`🔄 开启第 ${nr} 轮靶向巩固（独立文件，不改原讲义）`, 'roundBoost']);
     }
     items.push(['☀️ 今日学习（排好今天的计划）', 'today']);
     items.push(['💬 给 AI 留言（让它修改笔记、调整计划…）', 'message']);
