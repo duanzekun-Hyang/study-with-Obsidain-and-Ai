@@ -20,12 +20,13 @@ let CANVAS = null;
 let INDEX = null;
 let LEDGER = null;
 let COV = null;
+let BRIEF = null;
 let JUDGE, JUDGE_SCORE, isNone, isEmpty, notShellEnv, addDays, daysBetween, fmtScore,
   parseFrontmatter, getMode, isSkillMode, getBookMeta, extractRubric, judgeOf,
   parseQuizResults, scoreOf, parseEndSections, parseReviewDays, syncProgressReviewHeaders, settleProgressText,
   skipDueReviews, parseSkippedReviews, splitCardAnswer, extractCheckMistakes,
   collectLessonWeakness, parseProgressRows, parseBlueprintRows, targetUnitNo,
-  dueReviews, summaryWritten, decideNext, classifyAnswer;
+  dueReviews, summaryWritten, parseMilestonesFromTaskDoc, detectPendingMilestoneRound2, decideNext, classifyAnswer;
 function loadCore(app) {
   const tpl = app && app.plugins && app.plugins.plugins && app.plugins.plugins['templater-obsidian'];
   const folder = (tpl && tpl.settings && tpl.settings.user_scripts_folder) || 'Scripts';
@@ -39,7 +40,7 @@ function loadCore(app) {
     parseQuizResults, scoreOf, parseEndSections, parseReviewDays, syncProgressReviewHeaders, settleProgressText,
     skipDueReviews, parseSkippedReviews, splitCardAnswer, extractCheckMistakes,
     collectLessonWeakness, parseProgressRows, parseBlueprintRows, targetUnitNo,
-    dueReviews, summaryWritten, decideNext, classifyAnswer,
+    dueReviews, summaryWritten, parseMilestonesFromTaskDoc, detectPendingMilestoneRound2, decideNext, classifyAnswer,
   } = CORE);
   return CORE;
 }
@@ -88,7 +89,16 @@ function loadCoverage(app) {
   COV = require(file);
   return COV;
 }
-if (typeof __dirname !== 'undefined') { try { loadCore(null); loadLint(null); loadCanvas(null); loadIndex(null); loadLedger(null); loadCoverage(null); } catch (_) {} }
+function loadBrief(app) {
+  const tpl = app && app.plugins && app.plugins.plugins && app.plugins.plugins['templater-obsidian'];
+  const folder = (tpl && tpl.settings && tpl.settings.user_scripts_folder) || 'Scripts';
+  const base = app && app.vault && app.vault.adapter ? app.vault.adapter.getBasePath() : null;
+  const file = base ? path.join(base, folder, 'lib_brief.js') : path.join(__dirname, 'lib_brief.js');
+  try { delete require.cache[require.resolve(file)]; } catch (_) {}
+  BRIEF = require(file);
+  return BRIEF;
+}
+if (typeof __dirname !== 'undefined') { try { loadCore(null); loadLint(null); loadCanvas(null); loadIndex(null); loadLedger(null); loadCoverage(null); loadBrief(null); } catch (_) {} }
 const DEFAULTS = { studyRoot: '学习', quizQuestions: 5, gradeModel: '', askModel: 'haiku', autoSnapshot: true, checkMode: '粘贴', sshHost: '', checkShell: 'bash', reviewCap: 6, reviewIntervals: '3,14,30', resumeDays: 3, auditBatch: 8, lastProject: '', unresolvedLimit: 10, preLessonCheck: '提醒' };
 const KEYS = { 项目文件夹: 'studyRoot', 测验题数: 'quizQuestions', 批改模型: 'gradeModel', 划线提问模型: 'askModel', 自动快照: 'autoSnapshot', 验收方式: 'checkMode', SSH主机: 'sshHost', 每日复习上限: 'reviewCap', 复习周期: 'reviewIntervals', 中断提醒天数: 'resumeDays', 审卡每批: 'auditBatch', 上次项目: 'lastProject', 待解决上限: 'unresolvedLimit', 开课前置检查: 'preLessonCheck' };
 const S = { ...DEFAULTS };
@@ -125,6 +135,7 @@ async function loadSettings(app) {
   try { loadIndex(app); } catch (_) {}
   try { loadLedger(app); } catch (_) {}
 try { loadCoverage(app); } catch (_) {}
+try { loadBrief(app); } catch (_) {}
   AI = loadAI(app);
   const all = [...Object.entries(AI.AI_KEYS).map(([k, [, d]]) => [k, d]), ...Object.entries(KEYS).map(([k, v]) => [k, DEFAULTS[v]])];
   let f = app.vault.getAbstractFileByPath(SETTINGS_FILE);
@@ -1762,6 +1773,53 @@ async function supplementStandardKp(tp, app, Notice, ctx) {
   new Notice(`✅ 已补录 ${id} ${name}（${level}）并写入变更记录`, 6000);
 }
 
+// 阶段 5：0-Token 生成 每周简报.md 与 交付物清单.md
+async function generateWeeklyBrief(app, Notice, ctx) {
+  if (!BRIEF || !LEDGER || !ctx || ctx.projectDir === null || ctx.projectDir === undefined) return;
+  const rel = (p) => (ctx.projectDir ? `${ctx.projectDir}/${p}` : p);
+  const projectName = ctx.name || (ctx.projectDir ? ctx.projectDir.split('/').pop() : '');
+  const quizPrefix = rel('测验/');
+  const quizMdFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(quizPrefix) && !f.path.includes('/.题库/'));
+  const quizFiles = await Promise.all(quizMdFiles.map(async (f) => ({ path: f.path, content: await app.vault.cachedRead(f).catch(() => '') })));
+  const ledgerRes = LEDGER.buildMasteryLedger({
+    projectDir: ctx.projectDir, projectName,
+    dictText: await app.vault.adapter.read(rel('概念词表.md')).catch(() => ''),
+    standardText: await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => ''),
+    progressText: await app.vault.adapter.read(rel('进度.md')).catch(() => ''),
+    quizFiles, today: ctx.today,
+  });
+  const prefix = ctx.projectDir ? `${ctx.projectDir}/` : '';
+  const existingRelPaths = new Set(app.vault.getFiles().filter((f) => f.path.startsWith(prefix)).map((f) => f.path.slice(prefix.length)));
+  const res = BRIEF.buildWeeklyBrief({
+    projectName, today: ctx.today,
+    contractMd: await app.vault.adapter.read(rel('学习契约.md')).catch(() => ''),
+    standardMd: await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => ''),
+    ledgerStats: ledgerRes.stats,
+    progressMd: await app.vault.adapter.read(rel('进度.md')).catch(() => ''),
+    skipMd: await app.vault.adapter.read(rel('跳过记录.md')).catch(() => ''),
+    taskMd: await app.vault.adapter.read(rel('项目/任务书.md')).catch(() => ''),
+    existingRelPaths,
+    externalVerifyMd: await app.vault.adapter.read(rel('标准/外部检验记录.md')).catch(() => ''),
+  });
+  const bf = await writeFile(app, rel('每周简报.md'), res.briefMd);
+  await writeFile(app, rel('交付物清单.md'), res.delivMd);
+  if (bf) await app.workspace.getLeaf(true).openFile(bf);
+  if (Notice) new Notice(`📊 每周简报与交付物清单已更新（有效标准 ${res.summary.stdActive} 条 · 交付物 ${res.summary.doneDeliv}/${res.summary.totalDeliv}）`, 7000);
+}
+
+// 阶段 6：按项目加载最小化领域配置（领域/*.yaml）
+async function loadProjectDomainConfig(app, projectDir) {
+  if (!COV || typeof COV.parseDomainConfig !== 'function') return null;
+  const candidates = [projectDir ? `${projectDir}/领域.yaml` : '', '领域/linux-ops.yaml', '领域/kubernetes.yaml'].filter(Boolean);
+  for (const p of candidates) {
+    if (await app.vault.adapter.exists(p)) {
+      const txt = await app.vault.adapter.read(p).catch(() => '');
+      if (txt) return COV.parseDomainConfig(txt);
+    }
+  }
+  return null;
+}
+
 // 0-Token 掌握账本引擎：重建 掌握账本.md（附带去重建议与错因分布）
 async function rebuildLedger(app, Notice, ctx, quiet = false) {
   if (!LEDGER || !ctx || ctx.projectDir === null || ctx.projectDir === undefined) return null;
@@ -1841,6 +1899,53 @@ async function supplementStandardKp(tp, app, Notice, ctx) {
   if (!res.added) { new Notice(`编号 ${id} 已存在于清单中`); return; }
   await writeFile(app, stdRel, res.text);
   new Notice(`✅ 已补录 ${id} ${name}（${level}）并写入变更记录`, 6000);
+}
+
+// 阶段 5：0-Token 生成 每周简报.md 与 交付物清单.md
+async function generateWeeklyBrief(app, Notice, ctx) {
+  if (!BRIEF || !LEDGER || !ctx || ctx.projectDir === null || ctx.projectDir === undefined) return;
+  const rel = (p) => (ctx.projectDir ? `${ctx.projectDir}/${p}` : p);
+  const projectName = ctx.name || (ctx.projectDir ? ctx.projectDir.split('/').pop() : '');
+  const quizPrefix = rel('测验/');
+  const quizMdFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(quizPrefix) && !f.path.includes('/.题库/'));
+  const quizFiles = await Promise.all(quizMdFiles.map(async (f) => ({ path: f.path, content: await app.vault.cachedRead(f).catch(() => '') })));
+  const ledgerRes = LEDGER.buildMasteryLedger({
+    projectDir: ctx.projectDir, projectName,
+    dictText: await app.vault.adapter.read(rel('概念词表.md')).catch(() => ''),
+    standardText: await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => ''),
+    progressText: await app.vault.adapter.read(rel('进度.md')).catch(() => ''),
+    quizFiles, today: ctx.today,
+  });
+  const prefix = ctx.projectDir ? `${ctx.projectDir}/` : '';
+  const existingRelPaths = new Set(app.vault.getFiles().filter((f) => f.path.startsWith(prefix)).map((f) => f.path.slice(prefix.length)));
+  const res = BRIEF.buildWeeklyBrief({
+    projectName, today: ctx.today,
+    contractMd: await app.vault.adapter.read(rel('学习契约.md')).catch(() => ''),
+    standardMd: await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => ''),
+    ledgerStats: ledgerRes.stats,
+    progressMd: await app.vault.adapter.read(rel('进度.md')).catch(() => ''),
+    skipMd: await app.vault.adapter.read(rel('跳过记录.md')).catch(() => ''),
+    taskMd: await app.vault.adapter.read(rel('项目/任务书.md')).catch(() => ''),
+    existingRelPaths,
+    externalVerifyMd: await app.vault.adapter.read(rel('标准/外部检验记录.md')).catch(() => ''),
+  });
+  const bf = await writeFile(app, rel('每周简报.md'), res.briefMd);
+  await writeFile(app, rel('交付物清单.md'), res.delivMd);
+  if (bf) await app.workspace.getLeaf(true).openFile(bf);
+  if (Notice) new Notice(`📊 每周简报与交付物清单已更新（有效标准 ${res.summary.stdActive} 条 · 交付物 ${res.summary.doneDeliv}/${res.summary.totalDeliv}）`, 7000);
+}
+
+// 阶段 6：按项目加载最小化领域配置（领域/*.yaml）
+async function loadProjectDomainConfig(app, projectDir) {
+  if (!COV || typeof COV.parseDomainConfig !== 'function') return null;
+  const candidates = [projectDir ? `${projectDir}/领域.yaml` : '', '领域/linux-ops.yaml', '领域/kubernetes.yaml'].filter(Boolean);
+  for (const p of candidates) {
+    if (await app.vault.adapter.exists(p)) {
+      const txt = await app.vault.adapter.read(p).catch(() => '');
+      if (txt) return COV.parseDomainConfig(txt);
+    }
+  }
+  return null;
 }
 
 // 批改申诉复核：用户在测验某题下写「申诉：...」后，依据讲义与得分点复核；成立则撤销薄弱点并记入题目质量记录
@@ -2439,16 +2544,13 @@ APPEAL_RESULT: REJECTED`,
 """
 ${ctx.weaknessReport}
 """
-请严格按以下要求修改 ${ctx.filePath}（只改这一个文件，不要碰「进度.md」的表格行，也不要删除或改写我手写的「我的猜测」「我的实操记录」「我的总结」与原始「## 讲义」）：
-1. 把文件顶部 frontmatter 的 \`round\` 更新为 ${ctx.nextRound}（如果没有 \`round\` 字段就补上 \`round: ${ctx.nextRound}\`）。
-2. 在 \`## 讲义\` 这一行**正上方**插入一个独立专节：\`## 🔁 第 ${ctx.nextRound} 轮靶向补强（${ctx.today}）\`，内容包含：
-   - **本轮诊断清单**：逐条列出上面聚合出的真实短板（若历史 0 错题，则明确写「第 1 轮表现扎实，本轮升级为面试深挖与生产边界强化」）；
-   - **逐个短板换角度深挖**：严禁照抄旧讲义！用全新的生活类比、底层因果链、3～8 行正反对比最小命令（命令块与预期输出块严格分开写）与易错边界把每个短板彻底打穿；
-   - **本轮靶向自测（2～3 题）**：每题放在默认折叠的 \`> [!question]- ⏸ 第 ${ctx.nextRound} 轮校验\` 框内，专门狙击旧错点。
-3. 如果本轮有新提炼的关键知识点，在 \`卡片/待审.md\` 末尾追加 1～3 张新卡片，**必须使用双段格式 \`问题::简短核心答案 ||| 详细因果讲解\`**。
-4. 在 \`进度.md\` 的「## 学习日志」末尾追加一行：\`- ${ctx.today} · 开启 [[${ctx.filePath.replace(/\.md$/, '')}]] 第 ${ctx.nextRound} 轮靶向补强\`。
+请严格按以下要求将本轮补强写入独立文件 \`${ctx.roundFilePath || `轮次/第${ctx.nextRound}轮-靶向巩固.md`}\`（**绝对不要修改已学章节的原讲义、进度.md 原有记录或任何用户手写区**）：
+1. 顶部写标准 YAML frontmatter（\`type: 轮次补强\`、\`round: ${ctx.nextRound}\`、\`date: ${ctx.today}\`）。
+2. 逐个补强知识点写出：**本轮诊断（旧错因） → 换一个角度重新讲解（新类比/反例/最小命令） → 2～3 道独立变式题（标明知识点编号）**。
+3. 严禁把「点到」知识点纳入补强；如提炼出新关键卡片，按 \`问题::简短核心答案 ||| 详细因果讲解\` 追加到 \`卡片/待审.md\`。
+4. 在 \`进度.md\` 的「## 学习日志」末尾追加一行：\`- ${ctx.today} · 开启 [[${(ctx.roundFilePath || `轮次/第${ctx.nextRound}轮-靶向巩固.md`).replace(/\.md$/, '')}]] 第 ${ctx.nextRound} 轮靶向补强\`。
 输出：简明列出本轮攻克的薄弱点清单，最后一行单独写：
-OPEN: ${ctx.filePath.replace(ctx.projectDir ? ctx.projectDir + '/' : '', '')}`,
+OPEN: ${ctx.roundFilePath || `轮次/第${ctx.nextRound}轮-靶向巩固.md`}`,
 
   message: (ctx) => header('给 AI 留言', ctx) + `我的留言：
 """
@@ -2743,14 +2845,35 @@ async function gatherInfo(app, ctx, filePath) {
     };
   }
   const next = rows.find((r) => r.status === '未开始' && r.no !== null);
+  const nextNo = next ? next.no : (rows.length ? null : 1);
   const feynmanDoneStage = (progress.match(/阶段费曼/g) || []).length;
+  // 阶段 4：计算里程碑第二轮硬门禁与开课前置检查提醒
+  let pendingMilestoneRound2 = null;
+  let preLessonAlert = null;
+  if (skill && typeof parseMilestonesFromTaskDoc === 'function') {
+    const taskMd = await app.vault.adapter.read(rel('项目/任务书.md')).catch(() => '');
+    const milestones = parseMilestonesFromTaskDoc(taskMd);
+    const doneR2 = new Set(
+      md.filter((f) => f.path.startsWith(rel('轮次/'))).map((f) => {
+        const mm = f.basename.match(/^(M\d+)-第2轮/i);
+        return mm ? mm[1].toUpperCase() : '';
+      }).filter(Boolean)
+    );
+    pendingMilestoneRound2 = detectPendingMilestoneRound2(rows, milestones, doneR2, nextNo);
+  }
+  if (skill && S.preLessonCheck !== '关闭' && LEDGER) {
+    const wkPending = LEDGER.parseWeakPointRows(progress).filter((w) => w.status === '待巩固').length;
+    if (wkPending > (Number(S.unresolvedLimit) || 10)) {
+      preLessonAlert = { triggered: true, reasons: [`待巩固知识错误 ${wkPending} 条已超上限 ${S.unresolvedLimit}`] };
+    }
+  }
   return {
     prep: ctx.prep, skill, rows, due: dueReviews(progress, today, parseReviewDays(S.reviewIntervals) || [3, 14, 30]), gapDays: ctx.gapDays || 0, resumeDays: S.resumeDays, reviewCap: S.reviewCap,
     todayHead: (await app.vault.adapter.read(rel('今日.md')).catch(() => '')).split('\n')[0], today, quizzes, books,
     hasRoadmap: await app.vault.adapter.exists(rel('路线图.md')),
     blueprint, hasBlueprint,
-    feynmanDoneStage,
-    current, nextNo: next ? next.no : (rows.length ? null : 1),
+    feynmanDoneStage, pendingMilestoneRound2, preLessonAlert,
+    current, nextNo,
     nextPlan: next && blueprint[next.no] ? blueprint[next.no].plan : '精读',
     cards: { ...(await cardCounts(app, projectDir, ctx.name, today).catch(() => ({ drafts: 0, due: 0, total: 0 }))), seen: cardsSeen(projectDir, today) },
   };
@@ -2865,6 +2988,22 @@ async function continueLearning(tp, app, Notice, ctx, perform) {
       }
       case 'summary': await app.workspace.getLeaf(true).openFile(d.file); new Notice('✍️ 学完后合上讲义，在「我的总结」里用自己的话写 5 行左右，写完再按「▶ 继续学习」', 10000); return;
       case 'review': return perform('review', d.file, { fromContinue: true });
+      case 'milestoneRound2': return perform('roundBoost', null, { fromContinue: true, milestone: d.milestone, milestoneUnits: d.units, roundFilePath: d.targetPath });
+      case 'preLessonWarn': {
+        const ans = await tp.system.suggester(
+          ['🔁 先做一次按知识点复习', '⏭ 跳过前置检查并记录原因（第一轮允许），直接开新课'],
+          ['recall', 'skip'], false, d.label,
+        );
+        if (!ans) return;
+        if (ans === 'recall') return perform('recall', null, { fromContinue: true });
+        const reason = (await tp.system.prompt('请写一句跳过前置检查的原因（将写入 跳过记录.md 供每周简报统计）：', '第一轮先推进主线') || '未填写').trim();
+        if (LEDGER) {
+          const skipRel = rel('跳过记录.md');
+          const curSkip = await app.vault.adapter.read(skipRel).catch(() => '');
+          await writeFile(app, skipRel, LEDGER.appendSkipRecord(curSkip, { today: ctx.today, unit: d.nextNo || 0, reason }));
+        }
+        return perform('next', null, { fromContinue: true });
+      }
       case 'next': return perform('next', null, { fromContinue: true });
       default: new Notice(`🎉 ${d.label}。可以「💬 给 AI 留言」加新内容，或者只做到期复习`, 10000); return;
     }
@@ -2968,7 +3107,7 @@ async function study(tp, presetAction) {
       if (skippedRevs.length) more.push([`⏭ 补做跳过的复习（${skippedRevs.length} 项待补，有空再做）`, 'recallSkipped']);
       more.push(
         [`🃏 刷卡片（${cc.due} 张到期 / 共 ${cc.total} 张）`, 'cards'], [`🃏 审卡片（${cc.drafts} 张待审）`, 'cardAudit'],
-        ['🧭 接上次的进度', 'resume'], ['🔄 同步划线提问（分析卡点、更新薄弱点）', 'sync'], ['🗺️ 更新知识地图（Canvas）', 'map'], ['🗂️ 重建学习索引（概念词典 / 题目 / 错题本）', 'reindex'], ['📒 重建掌握账本', 'ledger'], ['📋 同步本课回执（收集「没讲清」进漏讲登记）', 'syncReceipt'], ['➕ 补录标准知识点（登记来源并留痕）', 'supplementKp'], ['⚖️ 提交批改申诉（测验文件内写「申诉：…」后触发）', 'appeal'],
+        ['🧭 接上次的进度', 'resume'], ['🔄 同步划线提问（分析卡点、更新薄弱点）', 'sync'], ['🗺️ 更新知识地图（Canvas）', 'map'], ['🗂️ 重建学习索引（概念词典 / 题目 / 错题本）', 'reindex'], ['📒 重建掌握账本', 'ledger'], ['📊 生成每周简报与交付物清单（0-Token）', 'brief'], ['📋 同步本课回执（收集「没讲清」进漏讲登记）', 'syncReceipt'], ['➕ 补录标准知识点（登记来源并留痕）', 'supplementKp'], ['⚖️ 提交批改申诉（测验文件内写「申诉：…」后触发）', 'appeal'],
         ['📋 学习面板（一页看进度）', 'panel'],
         [window.__studySession ? '⏹ 结束学习会话' : '⏱ 学习会话（beta：自动推进 3 步）', window.__studySession ? 'sessionEnd' : 'session'],
         ['🧰 学习准备（环境档案、环境探测、准备清单）', 'prep']);
@@ -3005,6 +3144,7 @@ async function study(tp, presetAction) {
     if (action === 'map') { await generateProjectCanvas(app, Notice, ctx, true); return; }
     if (action === 'reindex') { await reindexProject(app, Notice, ctx, false); return; }
     if (action === 'ledger') { await rebuildLedger(app, Notice, ctx, false); return; }
+    if (action === 'brief') return generateWeeklyBrief(app, Notice, ctx);
     if (action === 'syncReceipt') {
       if (!isChapter) { new Notice('请先打开要同步回执的章节笔记'); return; }
       return syncLessonReceipt(app, Notice, ctx, file);
@@ -3027,27 +3167,27 @@ async function study(tp, presetAction) {
       return action === 'check' ? runCheck(app, Notice, projectDir, file, name, today) : pasteCheckResult(app, Notice, projectDir, file, name, today);
     }
     if (action === 'roundBoost') {
-      if (!isChapter) { new Notice('请先打开要进行新一轮靶向补强的章节笔记'); return; }
-      const no = (file.basename.match(/^(\d+)/) || [])[1];
-      const curRound = Number(fm.round) || 1;
-      const checkMd = no ? await app.vault.adapter.read(rel(`实操/${no}-验收结果.md`)).catch(() => '') : '';
-      const qaFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(rel('问答/')));
-      const qaEntries = [];
-      for (const qf of qaFiles) {
-        const qfm = fmOf(qf);
-        qaEntries.push({ title: qf.basename, source: String(qfm.source || qfm.chapter || '') });
-      }
-      const deckCards = await readDeckCards(app, cardPaths(projectDir, name)).catch(() => []);
-      const w = collectLessonWeakness(no || 0, { lessonTitle: file.basename, progress, checkMd, qaEntries, deckCards });
-      const lines = [];
-      if (w.weakPoints.length) lines.push('【进度.md 待巩固薄弱点】\n' + w.weakPoints.map((x) => `- ${x.highConf ? '[高把握错误] ' : ''}${x.text}`).join('\n'));
-      if (w.failedChecks.length) lines.push('【历史实操验收失败项】\n' + w.failedChecks.map((x) => `- ${x.taskId}（${x.taskDesc}）：${x.hint}`).join('\n'));
-      if (w.qaTopics.length) lines.push('【本课划线提问记录】\n' + w.qaTopics.map((x) => `- ${x.title}`).join('\n'));
-      if (w.hardCards.length) lines.push('【反复遗忘/难记卡片】\n' + w.hardCards.map((x) => `- ${x.q}（ease=${x.ease}, ivl=${x.ivl}）`).join('\n'));
+      const no = isChapter ? (file.basename.match(/^(\d+)/) || [])[1] : null;
+      const curRound = isChapter ? (Number(fm.round) || 1) : 1;
+      const milestone = opt.milestone || (no ? `第${no}课` : '阶段');
+      ctx.roundFilePath = opt.roundFilePath || `轮次/${milestone}-第${curRound + 1}轮.md`;
       ctx.curRound = curRound;
       ctx.nextRound = curRound + 1;
-      ctx.weaknessReport = lines.length ? lines.join('\n\n') : '（本课暂无历史错题或薄弱点记录，请按面试高频深挖与生产边界迁移视角生成进阶补强）';
-      new Notice(`🔄 正在汇总第 ${no || '?'} 课 ${w.totalSignals} 条历史薄弱信号，生成第 ${ctx.nextRound} 轮靶向补强…`, 6000);
+      const lines = [];
+      if (LEDGER) {
+        const stdText = await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => '');
+        const missText = await app.vault.adapter.read(rel('标准/漏讲登记.md')).catch(() => '');
+        const quizMdFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(rel('测验/')) && !f.path.includes('/.题库/'));
+        const quizFiles = await Promise.all(quizMdFiles.map(async (f) => ({ path: f.path, content: await app.vault.cachedRead(f).catch(() => '') })));
+        const lRes = LEDGER.buildMasteryLedger({ projectDir, projectName: name, dictText: await app.vault.adapter.read(rel('概念词表.md')).catch(() => ''), standardText: stdText, progressText: progress, quizFiles, today });
+        const units = opt.milestoneUnits || (no ? [Number(no)] : []);
+        const ranked = LEDGER.selectMilestoneRound2Items({ records: lRes.records, missingLogMd: missText, milestoneUnits: units });
+        if (ranked.length) {
+          lines.push('【掌握账本 + 漏讲登记 按优先级排序（已排除点到项）】\n' + ranked.map((x, i) => `${i + 1}. ${x.id} ${x.name}（优先级 ${x.priority}${x.hasHighConfError ? ' · 高把握错' : ''}）`).join('\n'));
+        }
+      }
+      ctx.weaknessReport = lines.length ? lines.join('\n\n') : '（本里程碑暂无待解决知识错误，请按综合排障与面试深挖视角生成巩固题）';
+      new Notice(`🔄 正在生成独立巩固文件 ${ctx.roundFilePath}…`, 6000);
     }
     if (window.__studyBusy.has(projectDir)) { new Notice('⏳ 这个项目上一个请求还在处理，请稍等几秒再试'); return; }
 
@@ -3083,10 +3223,12 @@ async function study(tp, presetAction) {
         if (stdText) {
           const unitKps = COV.kpsForUnit(COV.parseStandardChecklist(stdText), ctx.unitNo);
           if (unitKps.length) {
+            const domCfg = await loadProjectDomainConfig(app, projectDir).catch(() => null);
+            const safetyLine = domCfg && domCfg.safetyRules.length ? `\n领域安全红线（${domCfg.idPrefix}）：${domCfg.safetyRules.join('；')}` : '';
             ctx.standardKpsText = [
               `【本课按标准必须覆盖的知识点（来自 标准/知识点清单.md，第 ${String(ctx.unitNo).padStart(2, '0')} 课）】`,
               ...unitKps.map((k) => `- ${k.id}｜${k.name}｜等级：${k.level}｜来源：${k.source}${k.distro && k.distro !== '无' ? `｜Ubuntu 差异：${k.distro}` : ''}`),
-              '（要求：详讲/讲清项必须标注 <!-- KP: 编号 -->；详讲项必须含原理/用法/常见错误/实际操作；点到项用 1～2 句话带过且不出闭卷题。）',
+              `（要求：详讲/讲清项必须标注 <!-- KP: 编号 -->；详讲项必须含原理/用法/常见错误/实际操作；点到项用 1～2 句话带过且不出闭卷题。）${safetyLine}`,
             ].join('\n');
           }
         }
@@ -3132,6 +3274,14 @@ async function study(tp, presetAction) {
       );
       if (!choice) return;
       if (choice === 'cards') { markCardsSeen(projectDir, today, 'review'); return reviewCards(tp, app, Notice, projectDir, name, today); }
+      if (choice === 'go' && LEDGER) {
+        const stdText = await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => '');
+        const lRes = LEDGER.buildMasteryLedger({ projectDir, projectName: name, dictText: await app.vault.adapter.read(rel('概念词表.md')).catch(() => ''), standardText: stdText, progressText: progress, quizFiles: [], today });
+        const kpPicks = LEDGER.selectDueKpRecall({ records: lRes.records, today, cap: S.reviewCap });
+        if (kpPicks.length) {
+          ctx.dueList = `${ctx.dueList || ''}\n\n【优先按掌握账本知识点抽题（控制在 15 分钟内，排除点到项）】\n` + kpPicks.map((k) => `- ${k.id} ${k.name}（${k.status}）`).join('\n');
+        }
+      }
       if (choice === 'skip') {
         const pf = app.vault.getAbstractFileByPath(rel('进度.md'));
         let cnt = 0;
@@ -3543,6 +3693,17 @@ async function runAction(app, Notice, tp, action, ctx, file) {
       if (!qLint.ok || qLint.warnings.length) {
         await log(app, ctx, `${LABELS[action]} · 质检报告`, LINT.formatLintReport(qLint));
         if (!qLint.ok) new Notice(`⚠️ 测验题库质检提醒：${qLint.errors[0]}（详情见助手消息）`, 8000);
+      }
+      if (COV && ctx.skill) {
+        const stdText = await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => '');
+        const unitNo = (file && (file.basename.match(/^(\d+)/) || [])[1]) || 99;
+        if (stdText) {
+          const qCov = COV.checkQuizCoverage(rawQuestions.join('\n'), Number(unitNo), COV.parseStandardChecklist(stdText));
+          if (!qCov.ok) {
+            await log(app, ctx, `${LABELS[action]} · 测验覆盖违规`, qCov.errors.join('\n'));
+            new Notice(`⚠️ 测验越界提醒：${qCov.errors[0]}（详情见助手消息）`, 9000);
+          }
+        }
       }
     }
     const rubrics = {};
