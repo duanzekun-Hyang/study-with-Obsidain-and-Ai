@@ -34,11 +34,15 @@ concepts:
 3. `logrotate -d /etc/logrotate.d/xxx` 跑完屏幕打了一堆 `renaming ...` 字样，此时磁盘上的日志文件真的被切分了吗？
    - 我的猜测：
 
+## 前置回顾
+> 本课前置课为 [[学习/linux运维/章节/14-systemd服务管理]]（`LX-RHCSA-01` `systemd` 服务托管与 `SIGHUP` 信号）与 [[学习/linux运维/章节/07-磁盘分区与挂载]]（`LX-104.2-01` `inode` 概念）。
+
 ## 讲义
 
+<!-- KP: LX-108.2-01 -->
 ### 一、`journalctl`：统一按服务、时间与严重级别精准捞日志
 
-**生活类比**：传统 `/var/log/` 下每个软件各写各的纯文本日记，排障时得在十几个文件里靠肉眼对时间；`systemd-journald` 像带索引数据库的中央黑匣子，把内核与所有 `systemd` 服务的 stdout/stderr 加上精确时间戳、PID、服务名和级别统一归档。
+**生活类比与底层原理**：传统 `/var/log/` 下每个软件各写各的纯文本日记，排障时得在十几个文件里靠肉眼对时间；`systemd-journald` 的底层原理是结构化二进制索引日志库（中央黑匣子），把内核与所有 `systemd` 服务的 stdout/stderr 加上精确时间戳、PID、服务名和级别统一归档，支持毫秒级多维过滤。
 
 **主角命令一：`journalctl`（Journal Control，systemd 日志检索器）**
 - **常用黄金组合**：
@@ -48,6 +52,7 @@ concepts:
   - `-n 30 --no-pager`（最后 30 行且直接打印不进翻页器，方便管道处理或复制）；
   - `-f`（follow，实时滚动追踪）。
 - **容量防爆边界**：`/etc/systemd/journald.conf` 可设 `SystemMaxUse=200M`，临时瘦身用 `sudo journalctl --vacuum-size=100M`。
+- **常见错误与避坑**：忘记加 `--no-pager` 在脚本里触发翻页卡死；查错服务名（忘记 `.service` 或拼错单位名）导致返回空结果误以为无报错。
 
 命令（查看第 14 课 `demo-app.service` 最近 1 小时的运行日志）：
 ```bash
@@ -61,6 +66,7 @@ Dec 16 12:00:01 iZbp128c7gtbt4q4v14htmZ systemd[1]: Started demo-app.service - P
 
 ---
 
+<!-- KP: LX-108.2-02 -->
 ### 二、`inode` 与 `logrotate` 双策略上下分步拆解（核心必考）
 
 **为什么直接 `mv app.log app.log.1` 切不断日志？** 运行中的进程手里的文件描述符（`FD`）直接绑在旧文件的 **`inode`** 编号上，根本不认目录里的文件名！改名不改 `inode`，进程照写不误。
@@ -153,6 +159,9 @@ Dec 16 12:00:01 iZbp128c7gtbt4q4v14htmZ systemd[1]: Started demo-app.service - P
 ### 我的实操记录
 %% 遇到的报错、自己的发现贴在这里（用代码块）。 %%
 
+## 下一步衔接
+学会捞日志与防日志爆盘后，下一课 [[学习/linux运维/章节/16-cron与systemd-timer]] 将带你把巡检与清理任务交给 `cron + flock` 或 `systemd.timer` 自动定时跑起来。
+
 ## 排障与扩展附录
 
 > [!warning]- 常见踩坑与排错记录
@@ -165,3 +174,8 @@ Dec 16 12:00:01 iZbp128c7gtbt4q4v14htmZ systemd[1]: Started demo-app.service - P
 ## AI 反馈
 
 ## 测验记录
+
+## 本课回执（学完后勾选）
+> 下面是本课按标准必须讲到的知识点。讲清楚了就勾选，没讲清楚就在后面写“没讲清：……”。
+- [ ] LX-108.2-01 systemd 日志查询（`journalctl -u/--since/-p`、`systemd-journald`）（详讲）
+- [ ] LX-108.2-02 日志轮转机制（`logrotate` 的 `create+postrotate` vs `copytruncate` 与 inode 变化）（详讲）

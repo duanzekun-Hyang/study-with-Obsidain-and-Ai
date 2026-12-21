@@ -37,8 +37,21 @@ concepts:
 3. `systemctl restart` 和 `systemctl reload` 有什么区别？如果你给一个普通的 `python3 -m http.server` 服务配了 `ExecReload=/bin/kill -HUP $MAINPID`，执行 `reload` 会发生什么？
    - 我的猜测：
 
+## 前置回顾
+> 本课前置课为 [[学习/linux运维/章节/13-函数参数与退出码]]（`LX-105.2-02` 退出码语义）与 [[学习/linux运维/章节/08-进程资源与信号]]（`LX-103.5-02` `SIGHUP`/`SIGTERM` 信号机制）。
+
 ## 讲义
 
+<!-- KP: LX-101.2-01 -->
+<!-- KP: LX-102.2-01 -->
+<!-- KP: LX-101.3-01 -->
+### 零、前置全景：Linux 启动链、GRUB 2 与 `systemd` Target（3 分钟看懂 PID 1 从哪来）
+- **Linux 启动全流程（`LX-101.2-01`）**：按下电源后按 **UEFI/BIOS → 引导器 GRUB 2 → 加载 Linux 内核（Kernel）与临时内存根文件系统 `initramfs` → 挂载真实根分区 `/` → 启动 1 号进程 `systemd`（PID 1）** 依次交棒。排查开机异常或内核级报错（如 OOM、磁盘 I/O 错）时，用 `dmesg -T` 看内核环缓冲区日志，用 `journalctl -b` 看本次开机以来的系统日志。
+  - **Ubuntu 26.04 差异**：Ubuntu 26.04 由 `dracut` 替代传统 `initramfs-tools` 生成 `initramfs` 镜像。
+- **GRUB 2 引导配置（`LX-102.2-01`）**：管理员不直接改 `/boot/grub/grub.cfg`，而是改 `/etc/default/grub`（如内核启动参数 `GRUB_CMDLINE_LINUX`），再执行 `sudo update-grub` 重新生成配置（RHEL 系对应 `grub2-mkconfig`）。
+- **`systemd` Target 与安全关机/重启（`LX-101.3-01`）**：现代 Linux 用 **target** 取代老式 SysVinit 运行级别——无图形服务器默认是 `multi-user.target`（相当于旧 runlevel 3），桌面是 `graphical.target`，紧急排障是 `rescue.target`。查看默认目标用 `systemctl get-default`，切换用 `systemctl set-default` / `systemctl isolate`；安全关机/重启优先用 `sudo shutdown -h now`（`-h` = halt 停止系统并关机，`now` 立即执行）或 `sudo reboot`（会先优雅通知服务停止并刷盘）。
+
+<!-- KP: LX-RHCSA-01 -->
 ### 一、`systemd`（PID 1）与 `cgroup` 进程牢笼 + 五种 `Type=`
 
 **生活类比**：传统 SysV init 像只记了包工头手机号（PID 文件）的甲方——包工头跑路了，工地上剩下的小工（孤儿子进程）还在偷吃电，你根本停不干净。而 **`systemd`（系统 1 号大管家）** 为每个服务建了一间透明玻璃房（Linux 内核 **`cgroup` 控制组**），主进程和它生出来的全部子进程统统关在同一个 `cgroup` 里，统计 CPU/内存（如 `MemoryMax=128M`——注意它是**硬上限**，超过触发回收或 OOM，不是预留内存！）和停止服务时一个都逃不掉！
@@ -129,6 +142,9 @@ concepts:
 ### 我的实操记录
 %% 遇到的报错、自己的发现贴在这里（用代码块）。 %%
 
+## 下一步衔接
+把服务交给 `systemd` 托管之后，下一课 [[学习/linux运维/章节/15-journalctl与logrotate]] 将教你如何用 `journalctl` 捞取服务日志，并用 `logrotate` 防止日志把磁盘撑爆。
+
 ## 排障与扩展附录
 
 > [!note]- `systemctl` 常用运维命令速查
@@ -146,3 +162,10 @@ concepts:
 ## AI 反馈
 
 ## 测验记录
+
+## 本课回执（学完后勾选）
+> 下面是本课按标准必须讲到的知识点。讲清楚了就勾选，没讲清楚就在后面写“没讲清：……”。
+- [ ] LX-101.2-01 Linux 启动全流程（UEFI/GRUB → Kernel → initramfs → systemd）与启动日志（`dmesg`、`journalctl -b`）（讲清）
+- [ ] LX-101.3-01 systemd target（运行级别替代）与安全关机/重启（`systemctl isolate/set-default`、`shutdown`、`reboot`）（讲清）
+- [ ] LX-102.2-01 GRUB 2 引导配置结构（`/etc/default/grub`、`update-grub`）（讲清）
+- [ ] LX-RHCSA-01 systemd 服务单元管理（`systemctl`、Unit 结构、`Type=`、Drop-in 覆写、`reload` vs `restart`、`systemd-analyze verify`）（详讲）
