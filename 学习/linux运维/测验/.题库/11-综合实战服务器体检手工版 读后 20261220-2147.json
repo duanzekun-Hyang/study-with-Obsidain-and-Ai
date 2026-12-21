@@ -1,4 +1,3 @@
 [
- "## 第 4 题\n> [!question] 题型：命令\n> 手工体检报告 `~/practice/11/report.txt` 生成后，需要做归档打包与防篡改留证。\n> 1. 将 `~/practice/11/report.txt` 打包并 gzip 压缩为 `~/practice/11/m2-report.tar.gz`（使用 `-C` 去掉多余目录层级）的命令？\n> 2. 为 `~/practice/11/m2-report.tar.gz` 生成 SHA-256 指纹文件 `~/practice/11/m2-report.sha256` 并立即执行校验的命令？\n\n**我的回答：**",
  "## 第 5 题\n> [!question] 题型：排障场景\n> 刚接手项目服务器，业务反馈响应变慢。你登录机器后发现 `uptime` 显示 1 分钟 Load 为 `3.20`、`free -h` 显示 `available` 仍有 `900Mi`，同时业务往 `/tmp` 写临时文件时报错空间不足（`df -hT /` 显示根分区还剩 `25G`）。\n> 1. 为什么 `available` 充裕但 Load 达到 `3.20`？应分别用哪两条命令确认本机 CPU 核数和实时查看负载与资源占用异常的进程？\n> 2. 为什么根分区还剩 `25G`，往 `/tmp` 写大文件却报空间不足？用哪条命令可以核实 `/tmp` 的真实文件系统类型和容量上限？\n\n**我的回答：**"
 ]
