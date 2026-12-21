@@ -29,7 +29,7 @@ concepts:
    - 我的猜测：
 2. 签发自签证书时为什么要加 `-nodes`（no DES）参数让私钥不设密码短语？如果不加，以后 `nginx reload` 会怎样？
    - 我的猜测：
-3. 很多老博客签证书只写 `-subj "/CN=8.154.20.146"`，没有加 `subjectAltName`（SAN），在现代 Chrome、Go、Python 和新版 `curl` 下为什么会直接报错拒连？
+3. 很多老博客签证书只写 `-subj "/CN=<SERVER_IP>"`，没有加 `subjectAltName`（SAN），在现代 Chrome、Go、Python 和新版 `curl` 下为什么会直接报错拒连？
    - 我的猜测：
 
 ## 讲义
@@ -42,7 +42,7 @@ concepts:
 - **生产换真证书思路（面试必问）**：自签证书只用于实验或纯内网；正式有域名后用 **Let's Encrypt + `certbot --nginx`**（`--nginx` 插件自动修改 Nginx 配置并注入证书与续期钩子）自动签发并靠 `systemd.timer` 到期前 30 天自动续期并 `reload nginx`，或在阿里云买/领免费 DV 证书挂在 SLB/Nginx 上。
 
 **主角命令一：`openssl req`（签发）与 `openssl x509`（查证书内容）**
-- `-x509`：直接生成自签证书；`-nodes`：私钥不加密口令（防每次 `nginx reload` 卡住等你手工输密码）；`-addext "subjectAltName=IP:8.154.20.146,IP:127.0.0.1"`：写入现代必校的 IP SAN 扩展；
+- `-x509`：直接生成自签证书；`-nodes`：私钥不加密口令（防每次 `nginx reload` 卡住等你手工输密码）；`-addext "subjectAltName=IP:<SERVER_IP>,IP:127.0.0.1"`：写入现代必校的 IP SAN 扩展；
 - **私钥权限红线**：生成后必须立刻 `chmod 600` 锁死私钥！
 
 > [!question]- ⏸ 停一下自测：测试自签 HTTPS 站点时，为什么推荐用 `curl --cacert /etc/nginx/ssl/p02.crt https://127.0.0.1:8443/` 而不是长期写死 `curl -k`？（先想再展开）
@@ -57,7 +57,7 @@ concepts:
 
 1. **任务 1：签发带 IP SAN 的自签证书并核验有效期与 SAN 扩展**
    - 建立 `~/practice/21` 与 `sudo mkdir -p /etc/nginx/ssl`；
-   - 签发有效期 365 天的 RSA 2048 自签证书到 `/etc/nginx/ssl/p02.crt` 与 `/etc/nginx/ssl/p02.key`（`-addext "subjectAltName=IP:8.154.20.146,IP:127.0.0.1"`），并将私钥权限设为 `600`；
+   - 签发有效期 365 天的 RSA 2048 自签证书到 `/etc/nginx/ssl/p02.crt` 与 `/etc/nginx/ssl/p02.key`（`-addext "subjectAltName=IP:<SERVER_IP>,IP:127.0.0.1"`），并将私钥权限设为 `600`；
    - 运行 `openssl x509 -in /etc/nginx/ssl/p02.crt -noout -dates -ext subjectAltName > ~/practice/21/cert-info.txt`；
    - 记录私钥八进制权限：`sudo stat -c '%a' /etc/nginx/ssl/p02.key > ~/practice/21/key-perm.txt`。
    - 验收标准：`/etc/nginx/ssl/p02.crt` 存在、`cert-info.txt` 含 `notAfter` 与 `IP Address:127.0.0.1`、`key-perm.txt` 为 `600`。
@@ -66,7 +66,7 @@ concepts:
 > ```bash
 > mkdir -p ~/practice/21
 > sudo mkdir -p /etc/nginx/ssl
-> PUBLIC_IP="$(curl -s --max-time 3 ifconfig.me || echo '8.154.20.146')"
+> PUBLIC_IP="$(curl -s --max-time 3 ifconfig.me || echo '<SERVER_IP>')"
 > sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
 >   -keyout /etc/nginx/ssl/p02.key \
 >   -out /etc/nginx/ssl/p02.crt \

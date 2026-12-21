@@ -1,0 +1,24 @@
+# 最小化领域配置：Linux 运维（仅保留任务书阶段 6 规定的 5 项字段）
+id_prefix: LX
+standard_sources:
+  - priority: 1
+    name: LPIC-1 v5.0 (Exam 101-500 & 102-500)
+    url: https://www.lpi.org/our-certifications/exam-101-102-objectives/
+  - priority: 2
+    name: Red Hat RHCSA (EX200)
+    url: https://www.redhat.com/en/services/training/ex200-red-hat-certified-system-administrator-rhcsa-exam
+  - priority: 3
+    name: 项目任务书（云服务器运维实战）
+    url: 项目/任务书.md
+depth_rules:
+  distro_target: Ubuntu 26.04 LTS
+  exclude_topics:
+    - 桌面图形界面（X11/Wayland/GNOME/KDE/Accessibility）
+    - 打印服务（CUPS）与自建邮件服务器（MTA）
+    - RPM/YUM 深挖实操（仅保留与 APT 概念对照）
+verification_mode:
+  primary: 脚本（只读 check.sh 通过 SSH 执行）
+  fallback: 粘贴终端输出
+safety_rules:
+  - 高危配置变更（sshd_config、sudoers、netplan、ufw）必须先做语法检查、保留已登录会话并写明回滚方案
+  - 破坏性实验仅限 ~/practice/ 沙箱目录，严禁触碰宿主机既有生产/保留端口（80、8080、3306）

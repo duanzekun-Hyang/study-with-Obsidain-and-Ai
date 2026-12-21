@@ -18,9 +18,11 @@ let CORE = null;
 let LINT = null;
 let CANVAS = null;
 let INDEX = null;
+let LEDGER = null;
+let COV = null;
 let JUDGE, JUDGE_SCORE, isNone, isEmpty, notShellEnv, addDays, daysBetween, fmtScore,
   parseFrontmatter, getMode, isSkillMode, getBookMeta, extractRubric, judgeOf,
-  parseQuizResults, scoreOf, parseEndSections, parseReviewDays, settleProgressText,
+  parseQuizResults, scoreOf, parseEndSections, parseReviewDays, syncProgressReviewHeaders, settleProgressText,
   skipDueReviews, parseSkippedReviews, splitCardAnswer, extractCheckMistakes,
   collectLessonWeakness, parseProgressRows, parseBlueprintRows, targetUnitNo,
   dueReviews, summaryWritten, decideNext, classifyAnswer;
@@ -34,7 +36,7 @@ function loadCore(app) {
   ({
     JUDGE, JUDGE_SCORE, isNone, isEmpty, notShellEnv, addDays, daysBetween, fmtScore,
     parseFrontmatter, getMode, isSkillMode, getBookMeta, extractRubric, judgeOf,
-    parseQuizResults, scoreOf, parseEndSections, parseReviewDays, settleProgressText,
+    parseQuizResults, scoreOf, parseEndSections, parseReviewDays, syncProgressReviewHeaders, settleProgressText,
     skipDueReviews, parseSkippedReviews, splitCardAnswer, extractCheckMistakes,
     collectLessonWeakness, parseProgressRows, parseBlueprintRows, targetUnitNo,
     dueReviews, summaryWritten, decideNext, classifyAnswer,
@@ -68,9 +70,27 @@ function loadIndex(app) {
   INDEX = require(file);
   return INDEX;
 }
-if (typeof __dirname !== 'undefined') { try { loadCore(null); loadLint(null); loadCanvas(null); loadIndex(null); } catch (_) {} }
-const DEFAULTS = { studyRoot: '学习', quizQuestions: 5, gradeModel: '', askModel: 'haiku', autoSnapshot: true, checkMode: '粘贴', sshHost: '', checkShell: 'bash', reviewCap: 6, reviewIntervals: '3,14,30', resumeDays: 3, auditBatch: 8, lastProject: '' };
-const KEYS = { 项目文件夹: 'studyRoot', 测验题数: 'quizQuestions', 批改模型: 'gradeModel', 划线提问模型: 'askModel', 自动快照: 'autoSnapshot', 验收方式: 'checkMode', SSH主机: 'sshHost', 每日复习上限: 'reviewCap', 复习周期: 'reviewIntervals', 中断提醒天数: 'resumeDays', 审卡每批: 'auditBatch', 上次项目: 'lastProject' };
+function loadLedger(app) {
+  const tpl = app && app.plugins && app.plugins.plugins && app.plugins.plugins['templater-obsidian'];
+  const folder = (tpl && tpl.settings && tpl.settings.user_scripts_folder) || 'Scripts';
+  const base = app && app.vault && app.vault.adapter ? app.vault.adapter.getBasePath() : null;
+  const file = base ? path.join(base, folder, 'lib_ledger.js') : path.join(__dirname, 'lib_ledger.js');
+  try { delete require.cache[require.resolve(file)]; } catch (_) {}
+  LEDGER = require(file);
+  return LEDGER;
+}
+function loadCoverage(app) {
+  const tpl = app && app.plugins && app.plugins.plugins && app.plugins.plugins['templater-obsidian'];
+  const folder = (tpl && tpl.settings && tpl.settings.user_scripts_folder) || 'Scripts';
+  const base = app && app.vault && app.vault.adapter ? app.vault.adapter.getBasePath() : null;
+  const file = base ? path.join(base, folder, 'lib_coverage.js') : path.join(__dirname, 'lib_coverage.js');
+  try { delete require.cache[require.resolve(file)]; } catch (_) {}
+  COV = require(file);
+  return COV;
+}
+if (typeof __dirname !== 'undefined') { try { loadCore(null); loadLint(null); loadCanvas(null); loadIndex(null); loadLedger(null); loadCoverage(null); } catch (_) {} }
+const DEFAULTS = { studyRoot: '学习', quizQuestions: 5, gradeModel: '', askModel: 'haiku', autoSnapshot: true, checkMode: '粘贴', sshHost: '', checkShell: 'bash', reviewCap: 6, reviewIntervals: '3,14,30', resumeDays: 3, auditBatch: 8, lastProject: '', unresolvedLimit: 10, preLessonCheck: '提醒' };
+const KEYS = { 项目文件夹: 'studyRoot', 测验题数: 'quizQuestions', 批改模型: 'gradeModel', 划线提问模型: 'askModel', 自动快照: 'autoSnapshot', 验收方式: 'checkMode', SSH主机: 'sshHost', 每日复习上限: 'reviewCap', 复习周期: 'reviewIntervals', 中断提醒天数: 'resumeDays', 审卡每批: 'auditBatch', 上次项目: 'lastProject', 待解决上限: 'unresolvedLimit', 开课前置检查: 'preLessonCheck' };
 const S = { ...DEFAULTS };
 let AI = null;
 // 共用的 AI 后端模块（Scripts/lib_ai.js），每次重新加载，改了设置或升级套件后立即生效
@@ -103,6 +123,8 @@ async function loadSettings(app) {
   try { loadLint(app); } catch (_) {}
   try { loadCanvas(app); } catch (_) {}
   try { loadIndex(app); } catch (_) {}
+  try { loadLedger(app); } catch (_) {}
+try { loadCoverage(app); } catch (_) {}
   AI = loadAI(app);
   const all = [...Object.entries(AI.AI_KEYS).map(([k, [, d]]) => [k, d]), ...Object.entries(KEYS).map(([k, v]) => [k, DEFAULTS[v]])];
   let f = app.vault.getAbstractFileByPath(SETTINGS_FILE);
@@ -128,7 +150,7 @@ async function loadSettings(app) {
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v3.21.0';
+const VERSION = 'v4.0.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
 const ANSWER_RE = /\*\*我的回答[^*\n]*\*\*/g;
@@ -840,7 +862,8 @@ async function settleQuiz(app, ctx, file, aiBody) {
   let changed = [];
   if (prog && sc.total) {
     await app.vault.process(prog, (c) => {
-      const r = settleProgressText(c, { kind, chapter, review, today, score: sc.text, weak: end.weak, solid: end.solid, quiz: quizLink, reviewDays });
+      const hdr = syncProgressReviewHeaders(c, reviewDays).text;
+      const r = settleProgressText(hdr, { kind, chapter, review, today, score: sc.text, weak: end.weak, solid: end.solid, quiz: quizLink, reviewDays });
       changed = r.changed;
       let nextText = r.text;
       if (kind === '复习' && review.length) {
@@ -906,6 +929,7 @@ async function settleQuiz(app, ctx, file, aiBody) {
   await updateCalibration(app, ctx.projectDir).catch(() => {});
   await generateProjectCanvas(app, null, ctx, false).catch(() => {});
   await reindexProject(app, null, ctx, true).catch(() => {});
+  await rebuildLedger(app, null, ctx, true).catch(() => {});
   return { ...sc, newCards: end.cards.length };
 }
 
@@ -1679,13 +1703,204 @@ async function reindexProject(app, Notice, ctx, quiet = false) {
   return res.stats;
 }
 
+// 阶段 3：同步本课回执（若缺回执则补齐；若用户写了「没讲清：...」则写入 标准/漏讲登记.md）
+async function syncLessonReceipt(app, Notice, ctx, file) {
+  if (!COV || !file) return;
+  const rel = (p) => (ctx.projectDir ? `${ctx.projectDir}/${p}` : p);
+  const stdText = await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => '');
+  if (!stdText) { if (Notice) new Notice('未找到 标准/知识点清单.md，跳过回执同步'); return; }
+  const unitM = file.basename.match(/^(\d+)/);
+  if (!unitM) return;
+  const unitNo = unitM[1];
+  const kps = COV.parseStandardChecklist(stdText);
+  let md = await readLatest(app, file);
+  if (!/^##\s+本课回执/m.test(md)) {
+    const block = COV.buildLessonReceipt(unitNo, kps);
+    if (block) {
+      await appendToFile(app, file, `\n\n${block}\n`);
+      md = `${md}\n\n${block}\n`;
+      if (Notice) new Notice(`📋 已为第 ${unitNo} 课生成「本课回执」`);
+    }
+  }
+  const unclear = COV.parseReceiptUnclear(md, unitNo, file.path);
+  if (unclear.length) {
+    const logRel = rel('标准/漏讲登记.md');
+    const curLog = await app.vault.adapter.read(logRel).catch(() => '');
+    const { text, added } = COV.appendUnclearToMissingLog(curLog, unclear, ctx.today);
+    if (added > 0) {
+      await writeFile(app, logRel, text);
+      if (Notice) new Notice(`📝 已将 ${added} 条「没讲清」写入 标准/漏讲登记.md，将进入补讲队列`, 7000);
+    } else if (Notice) {
+      new Notice('📋 本课回执已同步，无新增「没讲清」项');
+    }
+  } else if (Notice) {
+    new Notice('📋 本课回执已检查，无「没讲清」反馈');
+  }
+}
+
+// 阶段 3：标准外知识点补录流程（来源 + 规则等级 + 用户确认 + 变更记录留痕）
+async function supplementStandardKp(tp, app, Notice, ctx) {
+  if (!COV) return;
+  const rel = (p) => (ctx.projectDir ? `${ctx.projectDir}/${p}` : p);
+  const stdRel = rel('标准/知识点清单.md');
+  const stdText = await app.vault.adapter.read(stdRel).catch(() => '');
+  if (!stdText) { new Notice('未找到 标准/知识点清单.md，请先建立标准清单'); return; }
+  const id = (await tp.system.prompt('知识点编号（如 LX-SUP-01）：', 'LX-SUP-01') || '').trim();
+  if (!id) return;
+  const name = (await tp.system.prompt('知识点名称：', '') || '').trim();
+  if (!name) return;
+  const source = (await tp.system.prompt('权威来源（标准/岗位/项目）：', '用户补充') || '').trim();
+  const level = await tp.system.suggester(['详讲', '讲清', '点到'], ['详讲', '讲清', '点到'], false, '选择讲解等级（按附录 B 规则）');
+  if (!level) return;
+  const basis = (await tp.system.prompt('判定依据：', '用户明确决定') || '用户明确决定').trim();
+  const unit = (await tp.system.prompt('分配到哪一课（两位序号，留空为未分配）：', '') || '').trim();
+  const ok = await tp.system.suggester(['✅ 确认补录并写入变更记录', '❌ 取消'], [true, false], false, `确认补录 ${id} ${name}（${level}）？`);
+  if (!ok) return;
+  const res = COV.appendSupplementToChecklist(stdText, { id, name, source, weight: 3, level, basis, unit, distro: '无' }, '用户手动补录', ctx.today, true);
+  if (!res.added) { new Notice(`编号 ${id} 已存在于清单中`); return; }
+  await writeFile(app, stdRel, res.text);
+  new Notice(`✅ 已补录 ${id} ${name}（${level}）并写入变更记录`, 6000);
+}
+
+// 0-Token 掌握账本引擎：重建 掌握账本.md（附带去重建议与错因分布）
+async function rebuildLedger(app, Notice, ctx, quiet = false) {
+  if (!LEDGER || !ctx || ctx.projectDir === null || ctx.projectDir === undefined) return null;
+  const rel = (p) => (ctx.projectDir ? `${ctx.projectDir}/${p}` : p);
+  const dictText = await app.vault.adapter.read(rel('概念词表.md')).catch(() => '');
+  const standardText = await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => '');
+  const progressText = await app.vault.adapter.read(rel('进度.md')).catch(() => '');
+  const quizPrefix = rel('测验/');
+  const quizMdFiles = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(quizPrefix) && !f.path.includes('/.题库/'));
+  const quizFiles = await Promise.all(quizMdFiles.map(async (f) => ({
+    path: f.path,
+    content: await app.vault.cachedRead(f).catch(() => ''),
+  })));
+  const projectName = ctx.name || (ctx.projectDir ? ctx.projectDir.split('/').pop() : '');
+  const res = LEDGER.buildMasteryLedger({ projectDir: ctx.projectDir, projectName, dictText, standardText, progressText, quizFiles, today: ctx.today });
+  await writeFile(app, rel('掌握账本.md'), res.ledgerMd);
+  if (!quiet && Notice) {
+    new Notice(`📒 掌握账本已更新：不稳 ${res.stats.counts.不稳} · 稳定 ${res.stats.counts.稳定} · 学过 ${res.stats.counts.学过}`, 7000);
+  }
+  return res.stats;
+}
+
+// 阶段 3：同步本课回执（若缺回执则补齐；若用户写了「没讲清：...」则写入 标准/漏讲登记.md）
+async function syncLessonReceipt(app, Notice, ctx, file) {
+  if (!COV || !file) return;
+  const rel = (p) => (ctx.projectDir ? `${ctx.projectDir}/${p}` : p);
+  const stdText = await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => '');
+  if (!stdText) { if (Notice) new Notice('未找到 标准/知识点清单.md，跳过回执同步'); return; }
+  const unitM = file.basename.match(/^(\d+)/);
+  if (!unitM) return;
+  const unitNo = unitM[1];
+  const kps = COV.parseStandardChecklist(stdText);
+  let md = await readLatest(app, file);
+  if (!/^##\s+本课回执/m.test(md)) {
+    const block = COV.buildLessonReceipt(unitNo, kps);
+    if (block) {
+      await appendToFile(app, file, `\n\n${block}\n`);
+      md = `${md}\n\n${block}\n`;
+      if (Notice) new Notice(`📋 已为第 ${unitNo} 课生成「本课回执」`);
+    }
+  }
+  const unclear = COV.parseReceiptUnclear(md, unitNo, file.path);
+  if (unclear.length) {
+    const logRel = rel('标准/漏讲登记.md');
+    const curLog = await app.vault.adapter.read(logRel).catch(() => '');
+    const { text, added } = COV.appendUnclearToMissingLog(curLog, unclear, ctx.today);
+    if (added > 0) {
+      await writeFile(app, logRel, text);
+      if (Notice) new Notice(`📝 已将 ${added} 条「没讲清」写入 标准/漏讲登记.md，将进入补讲队列`, 7000);
+    } else if (Notice) {
+      new Notice('📋 本课回执已同步，无新增「没讲清」项');
+    }
+  } else if (Notice) {
+    new Notice('📋 本课回执已检查，无「没讲清」反馈');
+  }
+}
+
+// 阶段 3：标准外知识点补录流程（来源 + 规则等级 + 用户确认 + 变更记录留痕）
+async function supplementStandardKp(tp, app, Notice, ctx) {
+  if (!COV) return;
+  const rel = (p) => (ctx.projectDir ? `${ctx.projectDir}/${p}` : p);
+  const stdRel = rel('标准/知识点清单.md');
+  const stdText = await app.vault.adapter.read(stdRel).catch(() => '');
+  if (!stdText) { new Notice('未找到 标准/知识点清单.md，请先建立标准清单'); return; }
+  const id = (await tp.system.prompt('知识点编号（如 LX-SUP-01）：', 'LX-SUP-01') || '').trim();
+  if (!id) return;
+  const name = (await tp.system.prompt('知识点名称：', '') || '').trim();
+  if (!name) return;
+  const source = (await tp.system.prompt('权威来源（标准/岗位/项目）：', '用户补充') || '').trim();
+  const level = await tp.system.suggester(['详讲', '讲清', '点到'], ['详讲', '讲清', '点到'], false, '选择讲解等级（按附录 B 规则）');
+  if (!level) return;
+  const basis = (await tp.system.prompt('判定依据：', '用户明确决定') || '用户明确决定').trim();
+  const unit = (await tp.system.prompt('分配到哪一课（两位序号，留空为未分配）：', '') || '').trim();
+  const ok = await tp.system.suggester(['✅ 确认补录并写入变更记录', '❌ 取消'], [true, false], false, `确认补录 ${id} ${name}（${level}）？`);
+  if (!ok) return;
+  const res = COV.appendSupplementToChecklist(stdText, { id, name, source, weight: 3, level, basis, unit, distro: '无' }, '用户手动补录', ctx.today, true);
+  if (!res.added) { new Notice(`编号 ${id} 已存在于清单中`); return; }
+  await writeFile(app, stdRel, res.text);
+  new Notice(`✅ 已补录 ${id} ${name}（${level}）并写入变更记录`, 6000);
+}
+
+// 批改申诉复核：用户在测验某题下写「申诉：...」后，依据讲义与得分点复核；成立则撤销薄弱点并记入题目质量记录
+async function submitAppeal(tp, app, Notice, ctx, file) {
+  const rel = (p) => (ctx.projectDir ? `${ctx.projectDir}/${p}` : p);
+  const content = await readLatest(app, file);
+  const appeals = [...content.matchAll(/^申诉[：:]\s*(.+)$/gm)];
+  if (!appeals.length) {
+    new Notice('请在要申诉的题目反馈下方单独写一行「申诉：你的理由」，再执行批改申诉', 7000);
+    return;
+  }
+  const last = appeals[appeals.length - 1];
+  const heads = [...content.slice(0, last.index).matchAll(/^## 第\s*(\d+)\s*题/gm)];
+  const qno = heads.length ? heads[heads.length - 1][1] : '1';
+  const startIdx = heads.length ? heads[heads.length - 1].index : 0;
+  const nextH = content.slice(last.index).search(/\n---\n## 第\s*\d+\s*题|\n## 测验总结/);
+  const questionSlice = content.slice(startIdx, nextH === -1 ? content.length : last.index + nextH);
+  const rubrics = await readRubrics(app, file.path);
+  const rubric = rubrics[String(qno)] || '';
+  const cwd = path.join(app.vault.adapter.getBasePath(), ctx.projectDir || '');
+  new Notice(`⚖️ 正在依据讲义与得分点复核第 ${qno} 题申诉…`, 5000);
+  const raw = await AI.run(S, ACTIONS.appeal({
+    ...ctx, filePath: file.path, qno, appealReason: last[1].trim(), questionSlice, rubric,
+  }), cwd, { edit: false, minutes: 5, model: S.gradeModel, progressTitle: `${S.ai} · 第 ${qno} 题申诉复核` });
+  const upheld = /APPEAL_RESULT:\s*UPHELD/i.test(raw);
+  const body = raw.replace(/^APPEAL_RESULT:\s*(?:UPHELD|REJECTED)\s*$/gim, '').trim();
+  await appendToFile(app, file, `\n\n${body}\n`);
+  if (upheld) {
+    const quizLink = file.path.replace(/\.md$/, '');
+    const prog = app.vault.getAbstractFileByPath(rel('进度.md'));
+    if (prog) {
+      await app.vault.process(prog, (c) => c.split('\n').map((l) => (
+        /^\|/.test(l) && l.includes(quizLink) && /待巩固/.test(l)
+          ? l.replace(/\|\s*待巩固\s*\|\s*$/, '| 已撤销（题目/批改问题） |')
+          : l
+      )).join('\n'));
+    }
+    const qLogPath = rel('标准/题目质量记录.md');
+    const qLine = `| ${ctx.today} | [[${quizLink}#第 ${qno} 题\\|第 ${qno} 题]] | ${last[1].trim().replace(/\|/g, '/')} | 申诉成立（题目/批改问题） |\n`;
+    if (await app.vault.adapter.exists(qLogPath)) {
+      const f = app.vault.getAbstractFileByPath(qLogPath);
+      if (f) await app.vault.process(f, (c) => c.replace(/\s*$/, '\n') + qLine);
+    } else {
+      await writeFile(app, qLogPath, `# 题目质量记录\n\n| 日期 | 题目 | 申诉理由 | 复核结论 |\n|---|---|---|---|\n${qLine}`);
+    }
+    await rebuildLedger(app, null, ctx, true).catch(() => {});
+    new Notice(`⚖️ 第 ${qno} 题申诉成立：已撤销对应薄弱点并记入「标准/题目质量记录.md」`, 9000);
+  } else {
+    new Notice(`⚖️ 第 ${qno} 题复核完成：维持原判（详情已写入测验文件）`, 7000);
+  }
+}
+
 // 学习面板：一页看当前项目、里程碑、下一步、到期复习、薄弱点、最近问答
 async function buildPanelMd(app, ctx) {
   const { projectDir, skill, name, today } = ctx;
   const rel = (p) => (projectDir ? `${projectDir}/${p}` : p);
   const progress = await app.vault.adapter.read(rel('进度.md')).catch(() => '');
   const rows = parseProgressRows(progress);
-  const due = dueReviews(progress, today);
+  const rDays = parseReviewDays(S.reviewIntervals) || [3, 14, 30];
+  const due = dueReviews(progress, today, rDays);
   const cards = await cardCounts(app, projectDir, name, today).catch(() => ({ drafts: 0, due: 0, total: 0 }));
   const info = await gatherInfo(app, { ...ctx, filePath: '' }, '');
   const d = decideNext(info);
@@ -2052,7 +2267,7 @@ OPEN: 资料/<书名>/<原文名>-双语.md`,
 3. 在这篇笔记的「## AI 反馈」下写入简短核对（120 字以内）：肯定抓到的核心点，若「我的猜测」或总结有明显偏差用 1 句话点明。不要修改「我的总结」和「进度.md」（进度表由脚本自动结算为「已略读」）。
 输出：1～2 句话概括核对结论。`,
 
-  next: (ctx) => header('开始新一课', ctx) + `${ctx.boundRefsText ? `${ctx.boundRefsText}\n\n` : ''}步骤：
+  next: (ctx) => header('开始新一课', ctx) + `${ctx.standardKpsText ? `${ctx.standardKpsText}\n\n` : ''}${ctx.boundRefsText ? `${ctx.boundRefsText}\n\n` : ''}步骤：
 1. 确定这次学哪一${ctx.unit}：如果我当前打开的笔记是 资料/ 里导入书籍的某一章（**不含 资料/参考/ 下的参考资料**）或 章节/ 里的笔记，就学它；否则取进度表里第一个「未开始」的。
 2. 如果 章节/ 里已经有这一${ctx.unit}的笔记且「读前问题」已经写好，不要重写，直接输出 OPEN。
 3. 新建 章节/<两位序号>-<名称>.md：
@@ -2069,7 +2284,7 @@ OPEN: 资料/<书名>/<原文名>-双语.md`,
        - **三级裁决铁律**：\`本项目环境与验收约束（准备.md/任务书/路线图/check.sh） > 环境实测与轨 A 事实源 > 轨 B 教学与实践源\`。从轨 B 教学源只借「痛点引入、生活类比、因果拆解与常见误区（借骨不搬肉）」，绝不把多流派旁支塞爆正文，更严禁照搬外部教程擅自修改项目端口或破坏验收约束；所有进测验的机制必须用统一术语内化写进正文（保持讲义 100% 自包含）。
      · 先读 项目/任务书.md 和 路线图.md，讲义开头写「> [!info] 本课在项目中的位置」：服务哪个里程碑、本课产出什么、放进 项目/ 的哪个文件；
      · 严格按模板分为「## 讲义」「## 实操任务」「## 排障与扩展附录」三部分，**严禁在讲义第一节提前把实操任务的全套命令和长输出抄写一遍**：
-       1) 「## 讲义」：只讲本课最核心的 2～4 个概念/机制。每个小节先给**生活类比或直觉图景**，再讲**为什么存在与底层因果机制**（凡是测验会考到的机制必须在这里讲透，配合简明的 mermaid 图和最小短命令示意）；每个主要小节末尾必须放 1 个默认折叠的 \`> [!question]- ⏸ 停一下自测：……\`（里面写 2 句话答案）。主角命令在正文讲透「为什么存在/能做什么/真实场景」，次要辅助命令收进附录。
+       1) 「## 讲义」：**按本课分配的标准知识点和讲解等级讲**（若上方列出了标准知识点清单，严禁漏讲任何「详讲/讲清」项，每条对应小节前必须标 \`<!-- KP: 编号 -->\`；「详讲」项必须包含原理、用法、常见错误、实际操作四要素；「点到」项用 1～2 句话说明用途；篇幅随知识点数量和等级弹性调整，单课过重时可建议拆为两课；同时在讲义前加「## 前置回顾」并在讲义末尾加「## 下一步衔接」）。每个小节先给**生活类比或直觉图景**，再讲**为什么存在与底层因果机制**（凡是测验会考到的机制必须在这里讲透，配合简明的 mermaid 图和最小短命令示意）；每个主要小节末尾必须放 1 个默认折叠的 \`> [!question]- ⏸ 停一下自测：……\`（里面写 2 句话答案）。主角命令在正文讲透「为什么存在/能做什么/真实场景」，次要辅助命令收进附录。
        2) 「## 实操任务」：2～4 个任务，每个有明确验收标准，至少一项产出到 \`项目/\` 并更新 \`项目/里程碑/Mx-*.md\`。**按安全边界分级渐撤**：凡涉及可能锁死登录或影响现有系统服务的高危操作（如 sudoers、sshd_config、防火墙等），必须给完整已验证步骤、留后路提醒和一句「执行前先预测结果」；凡属于只读查询或 \`~/practice/\` 沙箱目录内的安全操作，只给任务目标与参数提示（或挖掉关键选项/留 1～2 行 \`# TODO\`），让我自己动手拼出命令，不要全程喂现成代码块。需要新前置条件时追加到 准备.md「准备清单」并在输出提醒我。
        3) 「## 排障与扩展附录」：使用默认折叠的 \`> [!note]- 版本差异与命令速查\`（准备.md 标 ⚠️ 的版本差异、非主角命令说明与速查表都放这里）和 \`> [!warning]- 常见踩坑与排错记录\`，最后在「### 参考资料」分别列出本课实际参考的**轨 A 事实源**与**轨 B 教学源**（优先写 \`[[${ctx.projectDir}/资料/参考/ref-...]]\` 本地离线双链 + 原始链接）；
      · 讲义和实操里的命令要能在 准备.md 记录的「终端shell」里直接运行；用到 bash 专有语法而终端不是 bash 时，先写一步「输入 bash 回车」；
@@ -2105,7 +2320,7 @@ STOP: 请先在「我的总结」里自己写 5 行左右，再提交
 5. 在「测验记录」一节追加一行：- ${ctx.today} 读后测验：[[${ctx.quizPath.replace(/\.md$/, '')}]]（进行中）
 6. 把第 3 步读过的问答的 reviewed 改成 true。
 7. 设计 ${S.quizQuestions} 道测验题，优先考：总结里的错误和遗漏、我划线提问过的点、读前问题${ctx.kindHint}。技能模式优先用 项目/任务书.md 里的真实场景（例如项目里这个配置为什么这样改）。
-   - 出题前先核对「要考的知识点 → 讲义里讲它的那一节」，讲义没讲透或只属于查手册级的冷门参数**不许闭卷出题**。
+   - 出题前先核对「要考的知识点 → 讲义里讲它的那一节」，每题显式标明知识点编号（如 \`知识点：LX-103.3-02\`），**只考本课及以前已经讲过的「详讲/讲清」知识点，「点到」与「不讲」的知识点严禁出闭卷题**。
    - 认知层次递进：先考核心机制理解，再考高频应用/命令，最后考真实场景排障；**每题只考 1 个主考点（最多 1～2 个小问），严禁一道题塞 3～4 个小问**。
    - 每题必须附带 2～3 条明确的【得分点】，只覆盖题干直接提问的核心点。
 输出：${bankFormat(S.quizQuestions, '先用 1～3 句话概括总结的检查结论（以 > [!summary] 总结检查 开头的提示框，并提示我详细反馈在笔记「AI 反馈」里）。')}`,
@@ -2147,7 +2362,7 @@ ${ctx.answerKind === 'stuck' && ctx.stuckParts && ctx.stuckParts.length ? `第 $
 - **命中部分得分点，或命令主体选对但漏了影响执行的关键参数** → 判 \`> [!warning] ⚠️ 部分正确\`；
 - **核心得分点答错、因果相反或命令完全不可用** → 判 \`> [!failure] ❌ 不正确\`（只有本题自评把握 ≥4 且判 ❌ 时，才点明「高把握错误」）。
 反馈格式与字数硬约束（整题反馈控制在 **150～250 字** 以内，简明直接，禁止写长篇大论）：
-1. 直接指出哪些得分点答对了、哪一环出错或遗漏（标注错误类型：事实错误 / 概念混淆 / 因果推理错误 / 前提遗漏 / 知识迁移错误，并给出一句正确写法/思考路径）；我若有合理的不同解释，先说明成立条件，不机械判错。
+1. 直接指出哪些得分点答对了、哪一环出错或遗漏（先单独写一行 \`> 错因类型：知识错误 | 表达不完整 | 审题问题 | 题目/批改问题\` 四选一，答对可省略；若属于知识错误，再给出一句正确写法/思考路径）；我若有合理的不同解释，先说明成立条件，不机械判错。
 2. 得分点之外若有一句值得提醒的延伸细节，单独放在提示框最后一行 \`> 💡 补充：……\`，**绝不影响判定档位**。
 ${ctx.hasNext ? '下一题脚本已经展示给我了，测验还没结束：你只输出这道题的反馈，不要出新题，不要写「测验总结」，不要修改任何文件，也不要输出 STATUS 行。' : `题库里已经没有预先出好的题了：
 - 如果这次测验已答题数还不够（读后测验约 ${S.quizQuestions} 题；复习按文件开头的计划），在反馈后空一行，再出一道新题，格式：
@@ -2162,12 +2377,36 @@ ${ctx.existingWeakText || '（当前没有待巩固薄弱点）'}
 在这道题的反馈后面单独输出下面这几段（小标题一字不改，每条一行，以 - 开头；没有就写「- 无」）：
 ## 测验总结
 ### 暴露的薄弱点
-- 只针对本次判为 ❌ 或 ⚠️ 的题提炼，**每道非 ✅ 题最多 1 条**；必须写成**概念/机制级规律**（例如「sudoers.d 片段语法错误同样会导致全局 sudo 锁死」），严禁写「第 2 题没写出某某词」；**凡与上方【现有的待巩固薄弱点】属于同一知识点的，严禁重复输出**（全部答 ✅ 或均已存在时写「- 无」；高把握且判 ❌ 的末尾标「（高把握错误）」）
+- 只针对本次判为 ❌ 或 ⚠️ **且错因类型为「知识错误」**的题提炼（表达不完整、审题问题、题目/批改问题**一律不写入薄弱点**）；**每道题最多 1 条**；必须写成**概念/机制级规律**（例如「sudoers.d 片段语法错误同样会导致全局 sudo 锁死」），严禁写「第 2 题没写出某某词」；**凡与上方【现有的待巩固薄弱点】属于同一知识点的，严禁重复输出**（全部答 ✅、无知识错误或均已存在时写「- 无」；高把握且判 ❌ 的末尾标「（高把握错误）」）
 ### 已巩固
 - 上方【现有的待巩固薄弱点】中，本次测验已经真正答对掌握的条目：原样照抄该条开头的 20 个字以上（没有就写「- 无」）
 ### 卡片草稿
 - 只为上面「暴露的薄弱点」里**本次新增**的每一条各写 1 张：问题::核心答案 ||| 详细讲解（问题只问一个可迁移的底层知识点、命令选项语义或实操技巧，严禁写成「第 NN 课实操任务 X 易错点是什么 / 忘了删 TODO / 缺某输出行」这类作业流水账；换一台服务器依然成立的真知识才配制卡；不能换行，不要加标签；暴露的薄弱点为「- 无」时这里也写「- 无」）
 最后一行单独写：STATUS: 已完成`}`}`,
+
+  appeal: (ctx) => header('批改申诉复核', ctx) + `我对测验文件 ${ctx.filePath} 中第 ${ctx.qno} 题的批改结果提出申诉。
+我的申诉理由：
+"""
+${ctx.appealReason}
+"""
+
+本题完整记录（题干 + 我的回答 + 原批改反馈）：
+"""
+${ctx.questionSlice}
+"""
+
+本题隐藏【得分点】（唯一判分标尺）：
+${ctx.rubric || '（无隐藏得分点，请严格以本课讲义正文和题干直接提问的核心点为准）'}
+
+严格要求：
+1. **只依据本课讲义和上方【得分点】复核**，不偏向原批改也不迁就用户，实事求是。
+2. 输出一个提示框（不要修改任何文件）：
+   - 若确认是题目超纲、题干未问、或原批改误判 → 以 \`> [!success] ⚖️ 申诉成立（题目/批改问题）\` 开头，说明原批改错在哪、本题应改判为何档位（✅/⚠️）；
+   - 若确认是用户核心知识确有偏差 → 以 \`> [!info] ⚖️ 维持原判（知识错误）\` 开头，用 2 句话直接引用讲义原文说明差距。
+3. 最后一行单独输出机器可读标记（二选一）：
+APPEAL_RESULT: UPHELD
+或
+APPEAL_RESULT: REJECTED`,
 
   sync: (ctx) => header('同步提问', ctx) + `步骤：
 1. 找出 问答/ 里所有 reviewed: false 的笔记。没有就只输出：NONE: 没有新的划线提问
@@ -2190,7 +2429,12 @@ ${ctx.existingWeakText || '（当前没有待巩固薄弱点）'}
 - 前置关系用边：{"id":"e1","fromNode":"u01","toNode":"u02","fromSide":"right","toSide":"left"}（课程按顺序也连起来）。
 - 左上角放一个图例 text 节点（颜色含义），坐标整齐、互不重叠，group 从左到右或从上到下排列。`,
 
-  roundBoost: (ctx) => header(`开启第 ${ctx.nextRound} 轮靶向补强`, ctx) + `目标章节：${ctx.filePath}（当前已完成第 ${ctx.curRound} 轮，本次生成第 ${ctx.nextRound} 轮靶向补强）。
+  roundBoost: (ctx) => header(`开启第 ${ctx.nextRound} 轮靶向补强`, ctx) + `输出到**独立文件**：${ctx.roundFilePath || `轮次/第${ctx.nextRound}轮-靶向巩固.md`}（**严禁改动已学章节原讲义，已有插入内容保持原样不迁移**）。
+数据来源：优先读取 \`掌握账本.md\`（本里程碑内状态为「不稳」的知识错误，按「标准权重 × 错误严重度 × 是否高把握错」降序排列，**点到的知识点不进入补强**）与 \`标准/漏讲登记.md\`（待补讲项）。
+每个补强知识点必须包含：
+1. **换一个角度重新讲解**（指出第 1 轮为何容易误解，用新类比或反例重构因果）；
+2. **2～3 道独立变式题**（标明知识点编号；全部独立答对后，账本中该知识点状态方可更新为「稳定」）。
+第 3 轮及以上：仅针对仍「不稳」的知识点，加入跨里程碑综合排障题。
 下面是脚本从「进度.md 薄弱点」「实操验收失败记录」「问答/ 划线提问」「低 ease 难记卡片」四个源头自动聚合出的本课历史短板档案：
 """
 ${ctx.weaknessReport}
@@ -2501,7 +2745,7 @@ async function gatherInfo(app, ctx, filePath) {
   const next = rows.find((r) => r.status === '未开始' && r.no !== null);
   const feynmanDoneStage = (progress.match(/阶段费曼/g) || []).length;
   return {
-    prep: ctx.prep, skill, rows, due: dueReviews(progress, today), gapDays: ctx.gapDays || 0, resumeDays: S.resumeDays, reviewCap: S.reviewCap,
+    prep: ctx.prep, skill, rows, due: dueReviews(progress, today, parseReviewDays(S.reviewIntervals) || [3, 14, 30]), gapDays: ctx.gapDays || 0, resumeDays: S.resumeDays, reviewCap: S.reviewCap,
     todayHead: (await app.vault.adapter.read(rel('今日.md')).catch(() => '')).split('\n')[0], today, quizzes, books,
     hasRoadmap: await app.vault.adapter.exists(rel('路线图.md')),
     blueprint, hasBlueprint,
@@ -2681,7 +2925,7 @@ async function study(tp, presetAction) {
       const quizNames = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(rel('测验/'))).map((f) => f.basename);
       lastDate = lastStudyDate(progress, quizNames, today);
       gapDays = lastDate ? daysBetween(lastDate, today) : 0;
-      due = dueReviews(progress, today);
+      due = dueReviews(progress, today, parseReviewDays(S.reviewIntervals) || [3, 14, 30]);
       prep = await readPrep(app, projectDir);
       if (!isEmpty(prep.fm.验收方式)) S.checkMode = normCheckMode(prep.fm.验收方式);
       if (!isEmpty(prep.fm.SSH主机)) S.sshHost = String(prep.fm.SSH主机).trim();
@@ -2724,7 +2968,7 @@ async function study(tp, presetAction) {
       if (skippedRevs.length) more.push([`⏭ 补做跳过的复习（${skippedRevs.length} 项待补，有空再做）`, 'recallSkipped']);
       more.push(
         [`🃏 刷卡片（${cc.due} 张到期 / 共 ${cc.total} 张）`, 'cards'], [`🃏 审卡片（${cc.drafts} 张待审）`, 'cardAudit'],
-        ['🧭 接上次的进度', 'resume'], ['🔄 同步划线提问（分析卡点、更新薄弱点）', 'sync'], ['🗺️ 更新知识地图（Canvas）', 'map'], ['🗂️ 重建学习索引（概念词典 / 题目 / 错题本）', 'reindex'],
+        ['🧭 接上次的进度', 'resume'], ['🔄 同步划线提问（分析卡点、更新薄弱点）', 'sync'], ['🗺️ 更新知识地图（Canvas）', 'map'], ['🗂️ 重建学习索引（概念词典 / 题目 / 错题本）', 'reindex'], ['📒 重建掌握账本', 'ledger'], ['📋 同步本课回执（收集「没讲清」进漏讲登记）', 'syncReceipt'], ['➕ 补录标准知识点（登记来源并留痕）', 'supplementKp'], ['⚖️ 提交批改申诉（测验文件内写「申诉：…」后触发）', 'appeal'],
         ['📋 学习面板（一页看进度）', 'panel'],
         [window.__studySession ? '⏹ 结束学习会话' : '⏱ 学习会话（beta：自动推进 3 步）', window.__studySession ? 'sessionEnd' : 'session'],
         ['🧰 学习准备（环境档案、环境探测、准备清单）', 'prep']);
@@ -2760,6 +3004,16 @@ async function study(tp, presetAction) {
     if (action === 'model') return switchAIModel(tp, app, Notice);
     if (action === 'map') { await generateProjectCanvas(app, Notice, ctx, true); return; }
     if (action === 'reindex') { await reindexProject(app, Notice, ctx, false); return; }
+    if (action === 'ledger') { await rebuildLedger(app, Notice, ctx, false); return; }
+    if (action === 'syncReceipt') {
+      if (!isChapter) { new Notice('请先打开要同步回执的章节笔记'); return; }
+      return syncLessonReceipt(app, Notice, ctx, file);
+    }
+    if (action === 'supplementKp') return supplementStandardKp(tp, app, Notice, ctx);
+    if (action === 'appeal') {
+      if (!file || fmOf(file).type !== '测验') { new Notice('请先打开要申诉的测验文件'); return; }
+      return submitAppeal(tp, app, Notice, ctx, file);
+    }
     if (action === 'new') return newProject(tp, app, Notice);
     if (action === 'upgrade') return upgradeProject(app, Notice, projectDir, claudeMd, skill);
     if (action === 'cards') { markCardsSeen(projectDir, today, 'review'); return reviewCards(tp, app, Notice, projectDir, name, today); }
@@ -2824,6 +3078,19 @@ async function study(tp, presetAction) {
         }
       }
       ctx.boundRefsText = skill ? await loadBoundRefs(app, projectDir, ctx.unitNo).catch(() => '') : '';
+      if (skill && COV && ctx.unitNo !== null) {
+        const stdText = await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => '');
+        if (stdText) {
+          const unitKps = COV.kpsForUnit(COV.parseStandardChecklist(stdText), ctx.unitNo);
+          if (unitKps.length) {
+            ctx.standardKpsText = [
+              `【本课按标准必须覆盖的知识点（来自 标准/知识点清单.md，第 ${String(ctx.unitNo).padStart(2, '0')} 课）】`,
+              ...unitKps.map((k) => `- ${k.id}｜${k.name}｜等级：${k.level}｜来源：${k.source}${k.distro && k.distro !== '无' ? `｜Ubuntu 差异：${k.distro}` : ''}`),
+              '（要求：详讲/讲清项必须标注 <!-- KP: 编号 -->；详讲项必须含原理/用法/常见错误/实际操作；点到项用 1～2 句话带过且不出闭卷题。）',
+            ].join('\n');
+          }
+        }
+      }
       if (!skill) {
         const bp = parseBlueprintRows(await app.vault.adapter.read(rel('阅读蓝图.md')).catch(() => ''));
         ctx.nextPlan = ctx.unitNo !== null && bp[ctx.unitNo] ? bp[ctx.unitNo].plan : '精读';
@@ -2870,7 +3137,7 @@ async function study(tp, presetAction) {
         let cnt = 0;
         if (pf) {
           await app.vault.process(pf, (c) => {
-            const r = skipDueReviews(c, batchDue, today);
+            const r = skipDueReviews(c, batchDue, today, parseReviewDays(S.reviewIntervals) || [3, 14, 30]);
             cnt = r.skipped.length;
             return r.text;
           });
@@ -3358,6 +3625,18 @@ async function runAction(app, Notice, tp, action, ctx, file) {
           res.ok = false;
         }
       }
+      // 0-Token 标准覆盖门禁（阶段 3）：若存在 标准/知识点清单.md，核查本课详讲/讲清 100% 覆盖与 4 要素
+      const stdRel = rel('标准/知识点清单.md');
+      if (ctx.skill && COV && Number.isFinite(curUnit) && curUnit < 999 && await app.vault.adapter.exists(stdRel)) {
+        const stdText = await app.vault.adapter.read(stdRel).catch(() => '');
+        const kps = COV.parseStandardChecklist(stdText);
+        const covRes = COV.checkLessonCoverage(md, curUnit, kps, { requireLinks: false });
+        if (!covRes.ok) {
+          res.errors.push(...covRes.errors);
+          res.ok = false;
+        }
+        if (covRes.warnings.length) res.warnings.push(...covRes.warnings);
+      }
       return res;
     };
     let lr = await lintOnce();
@@ -3381,6 +3660,10 @@ async function runAction(app, Notice, tp, action, ctx, file) {
       } else if (lr.warnings.length) {
         await log(app, ctx, `${LABELS[action]} · 质检通过（含提醒）`, LINT.formatLintReport(lr));
       }
+    }
+    if (action === 'next' && ctx.skill && COV) {
+      const f = app.vault.getAbstractFileByPath(targetRel);
+      if (f) await syncLessonReceipt(app, null, ctx, f).catch(() => {});
     }
   }
   if (action === 'next' || action === 'blueprint') {

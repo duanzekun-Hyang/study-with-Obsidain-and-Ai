@@ -260,7 +260,7 @@ ssh -G ops
 预期输出（节选，实际有几十行；这是打印结果，不要复制执行）：
 
 ```
-hostname 8.154.20.146
+hostname <SERVER_IP>
 user duanzekun
 identityfile ~/.ssh/id_ed25519_practice
 identitiesonly yes
@@ -271,7 +271,7 @@ identitiesonly yes
 第一次连一台新机器，会看到（这是终端打印的提示，不要复制执行）：
 
 ```
-The authenticity of host '8.154.20.146 (8.154.20.146)' can't be established.
+The authenticity of host '<SERVER_IP> (<SERVER_IP>)' can't be established.
 ED25519 key fingerprint is SHA256:<主机密钥指纹>.
 Are you sure you want to continue connecting (yes/no/[fingerprint])?
 ```
@@ -283,8 +283,8 @@ Are you sure you want to continue connecting (yes/no/[fingerprint])?
 命令（`#` 后是注释）：
 
 ```bash
-ssh-keygen -R 8.154.20.146        # 删掉这个主机的旧记录
-ssh-keygen -F 8.154.20.146        # 查现有记录（有则打印）
+ssh-keygen -R <SERVER_IP>        # 删掉这个主机的旧记录
+ssh-keygen -F <SERVER_IP>        # 查现有记录（有则打印）
 ```
 
 > [!warning] 不要用「删掉 known_hosts 就完事」当常规操作
@@ -402,7 +402,7 @@ pubkeyauthentication yes
    回到 PowerShell 传公钥。命令：
 
    ```powershell
-   scp $env:USERPROFILE\.ssh\id_ed25519_practice.pub duanzekun@8.154.20.146:~/practice/05/
+   scp $env:USERPROFILE\.ssh\id_ed25519_practice.pub duanzekun@<SERVER_IP>:~/practice/05/
    ```
 
    预期输出（一行进度条；速度和时间会不同）：
@@ -494,7 +494,7 @@ pubkeyauthentication yes
    **第 8 步：只用新钥匙登录一次。** 命令：
 
    ```powershell
-   ssh -i $env:USERPROFILE\.ssh\id_ed25519_practice -o IdentitiesOnly=yes duanzekun@8.154.20.146 whoami
+   ssh -i $env:USERPROFILE\.ssh\id_ed25519_practice -o IdentitiesOnly=yes duanzekun@<SERVER_IP> whoami
    ```
 
    预期输出（只有一行，不提示密码）：
@@ -512,8 +512,8 @@ pubkeyauthentication yes
    "# 本机：ssh-keygen -lf id_ed25519_practice.pub" | Out-File -Encoding ascii $out
    ssh-keygen -lf $env:USERPROFILE\.ssh\id_ed25519_practice.pub | Out-File -Append -Encoding ascii $out
    "# 服务器：ssh-keygen -lf ~/.ssh/authorized_keys" | Out-File -Append -Encoding ascii $out
-   ssh duanzekun@8.154.20.146 "ssh-keygen -lf ~/.ssh/authorized_keys" | Out-File -Append -Encoding ascii $out
-   scp $out duanzekun@8.154.20.146:~/practice/05/key-fingerprint.txt
+   ssh duanzekun@<SERVER_IP> "ssh-keygen -lf ~/.ssh/authorized_keys" | Out-File -Append -Encoding ascii $out
+   scp $out duanzekun@<SERVER_IP>:~/practice/05/key-fingerprint.txt
    ```
 
    验收标准：`~/.ssh` 为 `700`、`authorized_keys` 为 `600` 且属主是 `duanzekun`；`authorized_keys` 里至少两把 `ssh-ed25519`，其中一把注释是 `practice@2026-12`；`key-fingerprint.txt` 里出现的每个 `SHA256:` 指纹都能在 `ssh-keygen -lf ~/.ssh/authorized_keys` 的输出里找到；`ssh -i … whoami` 输出 `duanzekun`。
@@ -530,7 +530,7 @@ pubkeyauthentication yes
 
    ```
    Host ops
-       HostName 8.154.20.146
+       HostName <SERVER_IP>
        User duanzekun
        IdentityFile ~/.ssh/id_ed25519_practice
        IdentitiesOnly yes
@@ -556,7 +556,7 @@ pubkeyauthentication yes
 
    ```
    user duanzekun
-   hostname 8.154.20.146
+   hostname <SERVER_IP>
    identitiesonly yes
    identityfile ~/.ssh/id_ed25519_practice
    ```
@@ -580,7 +580,7 @@ pubkeyauthentication yes
    ssh -G ops | Select-String '^(hostname|user|identityfile|identitiesonly) ' | ForEach-Object { $_.Line } | Out-File -Encoding ascii $out
    "# ssh ops whoami" | Out-File -Append -Encoding ascii $out
    ssh ops whoami | Out-File -Append -Encoding ascii $out
-   scp $out duanzekun@8.154.20.146:~/practice/05/ssh-client.txt
+   scp $out duanzekun@<SERVER_IP>:~/practice/05/ssh-client.txt
    ```
 
    验收标准：`ssh ops whoami` 直接输出 `duanzekun`，不提示密码；`ssh -G ops` 里 `hostname` 是服务器 IP、`user` 是 `duanzekun`、`identityfile` 指向 `id_ed25519_practice`、`identitiesonly` 是 `yes`；`~/practice/05/ssh-client.txt` 里有这四行加 `whoami` 的结果。

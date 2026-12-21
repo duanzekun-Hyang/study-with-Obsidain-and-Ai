@@ -1,0 +1,22 @@
+# 最小化领域配置：Kubernetes（CKA 方向，阶段 6 通用性验证用）
+id_prefix: K8S
+standard_sources:
+  - priority: 1
+    name: CNCF Certified Kubernetes Administrator (CKA) Curriculum
+    url: https://github.com/cncf/curriculum
+  - priority: 2
+    name: Kubernetes Official Documentation
+    url: https://kubernetes.io/docs/
+  - priority: 3
+    name: 项目任务书（待第 4 步立项后填写）
+    url: 项目/任务书.md
+depth_rules:
+  cluster_target: kubeadm / kind 或 k3s 实验集群（单机或 1 Master + 1 Worker）
+  exclude_topics:
+    - 商业云厂商专有控制台点击操作（优先掌握通用 kubectl 与声明式 YAML）
+verification_mode:
+  primary: 脚本（kubectl 只读状态校验脚本）
+  fallback: 粘贴 kubectl 输出与 YAML 清单
+safety_rules:
+  - 所有破坏性实验与删除操作限定在专用练习 namespace（如 study-lab），严禁误删 kube-system 核心组件
+  - 修改集群控制面静态 Pod 清单或 etcd 备份恢复前，必须先留存原始配置备份与回滚命令

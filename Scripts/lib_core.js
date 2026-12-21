@@ -115,6 +115,44 @@ function parseReviewDays(spec) {
   return nums.length ? [...new Set(nums)].sort((a, b) => a - b).slice(0, 4) : null;
 }
 
+// 根据复习周期生成 4 列准确标签（不删除旧的第 1 列，保证历史日期逐字保留）
+function reviewColLabels(reviewDays) {
+  const days = Array.isArray(reviewDays) && reviewDays.length ? reviewDays : [1, 3, 7, 14];
+  const labels = ['D+1', 'D+3', 'D+7', 'D+14'];
+  const offset = Math.max(0, 4 - days.length);
+  for (let i = 0; i < offset; i++) labels[i] = `D+${[1, 3, 7, 14][i]}(旧)`;
+  days.slice(0, 4).forEach((d, idx) => { labels[offset + idx] = `D+${d}`; });
+  return labels;
+}
+
+function buildReviewColMap(reviewDays) {
+  const labels = reviewColLabels(reviewDays);
+  const col = { 'D+1': 4, 'D+3': 5, 'D+7': 6, 'D+14': 7 };
+  labels.forEach((lbl, idx) => { col[lbl] = 4 + idx; });
+  const days = Array.isArray(reviewDays) && reviewDays.length ? reviewDays : [1, 3, 7, 14];
+  const offset = Math.max(0, 4 - days.length);
+  const gap = { 4: 0, 5: 2, 6: 4, 7: 7 };
+  for (let idx = 1; idx < days.length; idx++) {
+    gap[4 + offset + idx] = Math.max(1, days[idx] - days[idx - 1]);
+  }
+  return { labels, col, gap };
+}
+
+// 只更新进度表表头中的 4 个复习列名，表格数据行（含所有历史日期）一字不动
+function syncProgressReviewHeaders(progress, reviewDays) {
+  const labels = reviewColLabels(reviewDays);
+  const lines = String(progress || '').split('\n');
+  let changed = false;
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\|\s*课程\s*\|\s*状态\s*\|\s*学习日期\s*\|/.test(lines[i])) {
+      const next = `| 课程 | 状态 | 学习日期 | 复习 ${labels[0]} | 复习 ${labels[1]} | 复习 ${labels[2]} | 复习 ${labels[3]} | 测验得分 |`;
+      if (lines[i] !== next) { lines[i] = next; changed = true; }
+      break;
+    }
+  }
+  return { text: lines.join('\n'), changed, labels };
+}
+
 function settleProgressText(progress, o) {
   const lines = String(progress || '').split('\n');
   const norm = (s) => String(s || '').replace(/\.md$/, '').trim();
@@ -145,8 +183,7 @@ function settleProgressText(progress, o) {
       lines[i] = c.join('|'); changed.push(o.chapter);
     }
   } else {
-    const col = { 'D+1': 4, 'D+3': 5, 'D+7': 6, 'D+14': 7 };
-    const gap = { 4: 0, 5: 2, 6: 4, 7: 7 };
+    const { col, gap } = buildReviewColMap(o.reviewDays);
     for (const r of o.review || []) {
       const i = rowIdx(r.link); const k = col[r.which];
       if (i === -1 || !k) continue;
@@ -163,7 +200,10 @@ function settleProgressText(progress, o) {
         }
       }
       const done = [4, 5, 6, 7].every((j) => /✅|—/.test(c[j] || ''));
-      c[2] = done && !(o.weak || []).length ? ' 已掌握 ' : ' 复习中 ';
+      // 只有该课在薄弱点表中也没有待巩固项时，才允许标为「已掌握」
+      const chUnit = (norm(r.link).split('/').pop().match(/^(\d+)/) || [])[1];
+      const hasOpenWeak = chUnit && lines.some((l) => /^\|/.test(l) && /待巩固/.test(l) && new RegExp(`/${chUnit}-`).test(l));
+      c[2] = done && !(o.weak || []).length && !hasOpenWeak ? ' 已掌握 ' : ' 复习中 ';
       lines[i] = c.join('|'); changed.push(r.link);
     }
   }
@@ -171,8 +211,12 @@ function settleProgressText(progress, o) {
   const wk = text.match(/## 薄弱点\n(?:[^|\n#][^\n]*\n|\n)*(\|[^\n]*\n\|[-| ]+\|(?:\n(?:\|[^\n]*\n?)*)?)/);
   if (wk) {
     let table = wk[1].replace(/\n?$/, '\n');
-    for (const s of o.solid || []) {
-      table = table.split('\n').map((l) => (/^\|/.test(l) && l.includes(s.slice(0, 20)) ? l.replace(/\|\s*待巩固\s*\|\s*$/, '| 已巩固 |') : l)).join('\n');
+    // 解决标准：只有通过独立变式题（复习 / 第二轮 / verifiedByVariant）才允许将薄弱点标为「已巩固」
+    const canResolve = o.verifiedByVariant === true || o.kind === '复习' || o.kind === '第二轮';
+    if (canResolve) {
+      for (const s of o.solid || []) {
+        table = table.split('\n').map((l) => (/^\|/.test(l) && l.includes(s.slice(0, 20)) ? l.replace(/\|\s*待巩固\s*\|\s*$/, '| 已巩固 |') : l)).join('\n');
+      }
     }
     for (const w of o.weak || []) {
       const t = w.replace(/\|/g, '/');
@@ -185,10 +229,10 @@ function settleProgressText(progress, o) {
 }
 
 // 跳过本次到期复习：在进度表对应格标 ⏭（不再骚扰开新课），并登记到「## 跳过的复习（有空补回）」
-function skipDueReviews(progress, items, today) {
+function skipDueReviews(progress, items, today, reviewDays) {
   const lines = String(progress || '').split('\n');
   const norm = (s) => String(s || '').replace(/\.md$/, '').trim();
-  const col = { 'D+1': 4, 'D+3': 5, 'D+7': 6, 'D+14': 7 };
+  const { col } = buildReviewColMap(reviewDays);
   const skipped = [];
   for (const r of items || []) {
     const k = col[r.which];
@@ -356,15 +400,15 @@ function targetUnitNo(projectDir, filePath, rows) {
   return r ? r.no : (rows.length ? null : 1);
 }
 
-function dueReviews(progress, today) {
+function dueReviews(progress, today, reviewDays) {
   const due = [];
+  const names = reviewColLabels(reviewDays);
   for (const line of mainProgressTable(progress).split('\n').filter((l) => /^\|\s*\[\[/.test(l))) {
     const cells = line.split('|');
     if (cells.length < 9) continue;
     const status = (cells[2] || '').trim();
     if (status === '已略读' || status === '已跳过') continue;
     const link = (line.match(/\[\[([^\]|]+)\]\]/) || [])[1];
-    const names = ['D+1', 'D+3', 'D+7', 'D+14'];
     for (let k = 0; k < 4; k++) {
       const c = (cells[4 + k] || '').trim();
       if (/^\d{4}-\d{2}-\d{2}$/.test(c) && c <= today) { due.push({ link, date: c, which: names[k] }); break; }
@@ -376,6 +420,47 @@ function dueReviews(progress, today) {
 function summaryWritten(text) {
   const m = String(text || '').replace(/\r/g, '').match(/## 我的总结\n([\s\S]*?)(?=\n## |$)/);
   return !!(m && m[1].replace(/%%[\s\S]*?%%/g, '').trim());
+}
+
+function parseMilestonesFromTaskDoc(taskMd) {
+  const out = [];
+  const seen = new Set();
+  for (const line of String(taskMd || '').replace(/\r/g, '').split('\n')) {
+    if (!/^\|/.test(line)) continue;
+    const c = line.split('|').slice(1, -1).map((x) => x.trim());
+    if (c.length < 4) continue;
+    const mm = c[0].match(/^(M\d+)/i);
+    const range = c[3].match(/(\d{1,2})\s*[–—\-～~]\s*(\d{1,2})/);
+    if (!mm || !range) continue;
+    const id = mm[1].toUpperCase();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const a = Number(range[1]);
+    const b = Number(range[2]);
+    const units = [];
+    for (let u = a; u <= b; u++) units.push(u);
+    out.push({ id, title: c[0], units });
+  }
+  return out;
+}
+
+function detectPendingMilestoneRound2(rows, milestones, completedRound2Set, nextNo) {
+  if (!Array.isArray(milestones) || !milestones.length) return null;
+  const doneSet = completedRound2Set instanceof Set ? completedRound2Set : new Set(completedRound2Set || []);
+  const rowMap = new Map((rows || []).map((r) => [Number(r.no), r]));
+  for (const m of milestones) {
+    if (doneSet.has(m.id)) continue;
+    const allFinished = m.units.length > 0 && m.units.every((u) => {
+      const r = rowMap.get(u);
+      return r && /已测验|复习中|已掌握|已略读|已跳过/.test(r.status);
+    });
+    if (!allFinished) continue;
+    const maxUnit = Math.max(...m.units);
+    if (nextNo === null || Number(nextNo) > maxUnit) {
+      return { milestone: m.id, title: m.title, units: m.units, targetPath: `轮次/${m.id}-第2轮.md` };
+    }
+  }
+  return null;
 }
 
 function decideNext(info) {
@@ -428,6 +513,25 @@ function decideNext(info) {
   }
   if (nextNo !== null) {
     const nn = String(nextNo).padStart(2, '0');
+    if (skill && info.pendingMilestoneRound2) {
+      const pm = info.pendingMilestoneRound2;
+      return {
+        kind: 'milestoneRound2',
+        milestone: pm.milestone,
+        units: pm.units,
+        targetPath: pm.targetPath,
+        label: `🔄 进入 ${pm.milestone} 第二轮靶向巩固（独立文件 ${pm.targetPath}，完成后再开下一里程碑）`,
+      };
+    }
+    if (skill && info.preLessonAlert && info.preLessonAlert.triggered) {
+      const al = info.preLessonAlert;
+      return {
+        kind: 'preLessonWarn',
+        nextNo,
+        reasons: al.reasons || [],
+        label: `⚠️ 开课前置提醒（${(al.reasons || []).join('；')}）—— 建议先复习，或跳过并记录原因`,
+      };
+    }
     if (!skill && nextPlan === '跳过') return { kind: 'skip', label: `跳过第 ${nn} 章（按阅读蓝图）`, no: nextNo };
     return { kind: 'next', label: `开始第 ${nn} ${U}${!skill && nextPlan === '略读' ? '（略读）' : ''}` };
   }
@@ -489,6 +593,9 @@ Object.assign(lib_core, {
   scoreOf,
   parseEndSections,
   parseReviewDays,
+  reviewColLabels,
+  buildReviewColMap,
+  syncProgressReviewHeaders,
   settleProgressText,
   skipDueReviews,
   parseSkippedReviews,
@@ -500,6 +607,8 @@ Object.assign(lib_core, {
   targetUnitNo,
   dueReviews,
   summaryWritten,
+  parseMilestonesFromTaskDoc,
+  detectPendingMilestoneRound2,
   decideNext,
   isStuckText,
   classifyAnswer,
