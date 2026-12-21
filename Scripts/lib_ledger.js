@@ -40,6 +40,11 @@ function shouldEnterReview(judge, errorType) {
 }
 
 // ---------- 词表解析（兼容 概念词表.md 与 阶段 2 的 标准/知识点清单.md） ----------
+const GENERIC_ALIASES = new Set([
+  '管理', '基础', '配置', '安装', '查看', '系统', '文件', '服务', '安全', '网络', '使用',
+  '重启', '关机', '机制', '原理', '常用', '工具', '命令', '查询', '检查', '排查', '操作',
+  '概念', '思路', '方法', '实战', '综合', '方案', '模式', '规则', '结构', '体系', '控制',
+]);
 function parseKnowledgeItems(dictText, standardText = '') {
   const items = [];
   const seen = new Set();
@@ -54,8 +59,8 @@ function parseKnowledgeItems(dictText, standardText = '') {
       const name = c[1];
       const level = c[4] || '待定';
       const unitM = String(c[6] || '').match(/\d+/);
-      const aliases = [name, ...name.split(/[（()）\/、,，\s]+/).filter((x) => x.length >= 2)];
-      items.push({ id, name, level, unit: unitM ? pad2(unitM[0]) : '', aliases: [...new Set(aliases)] });
+      const rawAliases = [name, ...name.split(/[（()）\/、,，\s`]+/).filter((x) => x.length >= 2 && !GENERIC_ALIASES.has(x))];
+      items.push({ id, name, level, unit: unitM ? pad2(unitM[0]) : '', aliases: [...new Set(rawAliases)] });
     }
     if (items.length) return items;
   }
@@ -96,7 +101,7 @@ function matchItem(text, compiledItems, preferUnit = '') {
       const m = clean.match(re);
       if (m) score += m.length * 2;
     }
-    if (score > 0 && preferUnit && it.unit === preferUnit) score += 1;
+    if (score > 0 && preferUnit && it.unit === preferUnit) score += 5;
     if (score > 0 && (!best || score > best.score)) best = { item: it, score };
   }
   return best ? best.item : null;
@@ -472,7 +477,7 @@ function selectMilestoneRound2Items({ records = [], missingLogMd = '', milestone
   const byId = new Map();
   for (const r of records) {
     if (r.level === '点到' || r.level === '不讲') continue;
-    if (unitSet.size && r.unit && !unitSet.has(pad2(r.unit))) continue;
+    if (unitSet.size && (!r.unit || !unitSet.has(pad2(r.unit)))) continue;
     const knowledgeUnresolved = (r.unresolved || []).filter((u) => !u.errorType || u.errorType === '知识错误');
     if (r.status !== '不稳' && !knowledgeUnresolved.length) continue;
     const weight = Number(weightMap[r.id] || r.weight || 3);

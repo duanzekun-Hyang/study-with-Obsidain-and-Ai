@@ -3006,7 +3006,7 @@ async function continueLearning(tp, app, Notice, ctx, perform) {
           ['recall', 'skip'], false, d.label,
         );
         if (!ans) return;
-        if (ans === 'recall') return perform('recall', null, { fromContinue: true });
+        if (ans === 'recall') return perform('recall', null, { fromContinue: true, fromPreLesson: true });
         const reason = (await tp.system.prompt('请写一句跳过前置检查的原因（将写入 跳过记录.md 供每周简报统计）：', '第一轮先推进主线') || '未填写').trim();
         if (LEDGER) {
           const skipRel = rel('跳过记录.md');
@@ -3195,7 +3195,9 @@ async function study(tp, presetAction) {
         const units = opt.milestoneUnits || (no ? [Number(no)] : []);
         const ranked = LEDGER.selectMilestoneRound2Items({ records: lRes.records, missingLogMd: missText, milestoneUnits: units });
         if (ranked.length) {
-          lines.push('【掌握账本 + 漏讲登记 按优先级排序（已排除点到项）】\n' + ranked.map((x, i) => `${i + 1}. ${x.id} ${x.name}（优先级 ${x.priority}${x.hasHighConfError ? ' · 高把握错' : ''}）`).join('\n'));
+          const topBatch = ranked.slice(0, 5);
+          const restCnt = ranked.length - topBatch.length;
+          lines.push(`【掌握账本 + 漏讲登记 本次聚焦 Top ${topBatch.length} 高优先不稳项（已排除点到项${restCnt > 0 ? `；另有 ${restCnt} 项留待下一批，避免单次文件过长` : ''}）】\n` + topBatch.map((x, i) => `${i + 1}. ${x.id} ${x.name}（优先级 ${x.priority}${x.hasHighConfError ? ' · 高把握错' : ''}）`).join('\n'));
         }
       }
       ctx.weaknessReport = lines.length ? lines.join('\n\n') : '（本里程碑暂无待解决知识错误，请按综合排障与面试深挖视角生成巩固题）';
@@ -3271,8 +3273,26 @@ async function study(tp, presetAction) {
       const cc = await cardCounts(app, projectDir, name, today).catch(() => null);
       ctx.cardLine = cc ? `待审草稿 ${cc.drafts} 张，到期卡片 ${cc.due} 张（共 ${cc.total} 张）` : '（读不到卡片文件，省略卡片相关的计划）';
     }
-    if (action === 'recall' && !due.length) { new Notice('ℹ️ 今天没有要复习的', 6000); return; }
-    if (action === 'recall') {
+    if (action === 'review' && file && COV && skill) {
+      await syncLessonReceipt(app, null, ctx, file).catch(() => {});
+    }
+    if (action === 'recall' && !due.length) {
+      if (LEDGER && (opt.fromPreLesson || skill)) {
+        const stdText = await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => '');
+        const lRes = LEDGER.buildMasteryLedger({ projectDir, projectName: name, dictText: await app.vault.adapter.read(rel('概念词表.md')).catch(() => ''), standardText: stdText, progressText: progress, quizFiles: [], today });
+        const kpPicks = LEDGER.selectDueKpRecall({ records: lRes.records, today, cap: S.reviewCap });
+        if (kpPicks.length) {
+          ctx.dueToday = [];
+          ctx.dueList = '【按掌握账本知识点抽题（今日无日历到期项，直接攻克最高优先不稳知识点，控制在 15 分钟内，排除点到项）】\n' + kpPicks.map((k) => `- ${k.id} ${k.name}（${k.status}）`).join('\n');
+          ctx.quizPath = rel(`测验/知识点巩固 ${tp.date.now('YYYYMMDD-HHmm')}.md`);
+        } else {
+          new Notice('ℹ️ 今天没有要复习的，掌握账本也无不稳知识点', 6000); return;
+        }
+      } else {
+        new Notice('ℹ️ 今天没有要复习的', 6000); return;
+      }
+    }
+    if (action === 'recall' && due.length) {
       const batchDue = due.slice(0, S.reviewCap);
       const choice = await tp.system.suggester(
         [
