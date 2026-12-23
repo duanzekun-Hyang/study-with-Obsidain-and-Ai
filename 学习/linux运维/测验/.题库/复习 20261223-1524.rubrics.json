@@ -1,0 +1,8 @@
+{
+ "1": "- 第一条 `| > bad.log` 会把 `bad.log` 清空成 0 字节（原 5 行丢失），第二条 `| >> bad.log` 会保留原 5 行不变；原因都是管道右边必须是一条会读标准输入的命令，单独的 `>` 或 `>>` 只负责打开文件、不接收管道数据\n- 正确追加命令为 `grep 502 access.log >> bad.log`",
+ "2": "- Linux 的 `load average` 同时统计等待 CPU（`R`）和等待不可中断磁盘 I/O（`D`）的进程，当前 `%wa` 高达 58.0%，说明大量处于 `D` 状态的进程被磁盘 I/O 阻塞并推高了负载\n- 排查顺序及三条命令为：`vmstat 1 3`（看 `b` 列阻塞进程数）→ `iostat -xz 1 2`（看 `%util`/`await` 定位慢盘）→ `sudo iotop -bot -n 3`（定位具体读写进程 PID）",
+ "3": "- `URIs:` 填写软件源仓库地址，`Signed-By:` 填写该软件源专属的 GPG 公钥环文件路径\n- 旧版 `apt-key` 将所有仓库公钥混放在全局信任库中，任意一家源私钥泄露都会危及全系统；`Signed-By:` 实现逐源公钥隔离，防止单一源被攻破后伪造其他软件源的包",
+ "4": "- 使用 `tar -czf`（必须包含创建参数 `-c` 和 `-z`、`-f`）并紧跟目标路径 `~/practice/10/nginx-logs.tar.gz`\n- 使用 `-C /var/log nginx` 先切换工作目录再打包 `nginx`，避免带入 `var/log/` 层级",
+ "5": "- 路径上某一级父目录对 `www-data` 缺少执行（`x`）进入权限（如 `/home/duanzekun` 为 `750` 导致 `www-data` 无法穿过）；排查命令为 `namei -l /home/duanzekun/web/index.html`\n- 使用 ACL 只授予 `www-data` 执行权限：`setfacl -m u:www-data:x /home/duanzekun`（加 `sudo` 亦可）",
+ "6": "- `uniq` 只会合并相邻的重复行，因此必须在 `awk '{print $3}' app.log` 之后、`uniq -c` 之前插入 `sort` 把相同行排到一起\n- 在 `uniq -c` 后接 `awk '{print $2, $1}'`（必须有单引号防 shell 展开 `$1`/`$2`，且 `$2` 与 `$1` 之间有逗号分隔）"
+}

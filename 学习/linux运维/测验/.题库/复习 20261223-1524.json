@@ -1,0 +1,7 @@
+[
+ "## 第 2 题\n> [!question] 题型：排障场景\n> 你的 2 核阿里云服务器突然响应变慢，`top -bn1` 显示 `load average: 4.20, 3.15, 2.05`，但 `%Cpu(s)` 行里 `us` 只有 `6.0%`，`id` 有 `35.0%`，而 `wa` 高达 `58.0%`。\n> 1. 为什么 CPU 用户态使用率很低且仍有空闲，系统负载（`load average`）却超过了 2 核上限的两倍？\n> 2. 接下来依次使用哪三条命令，分别确认阻塞进程数、定位慢盘延迟并揪出正在读写磁盘的进程 PID？\n\n**我的回答：**",
+ "## 第 3 题\n> [!question] 题型：概念解释\n> 在 Ubuntu 26.04（APT 3.1）服务器上配置 Docker 官方软件源时，新版 `.sources` 文件采用 `deb822` 格式，不再使用旧教程里的 `apt-key add`，而是使用 `URIs:` 和 `Signed-By:` 字段。\n> 1. `URIs:` 和 `Signed-By:` 这两个字段分别用来填写什么内容？\n> 2. 为什么说用 `Signed-By:` 替代 `apt-key` 解决了旧版的一处安全隐患？\n\n**我的回答：**",
+ "## 第 4 题\n> [!question] 题型：命令\n> 需要将 `/var/log/nginx` 目录打包并用 gzip 压缩为 `~/practice/10/nginx-logs.tar.gz`，要求压缩包内顶层目录直接是 `nginx/`（不要在包里套出 `var/log/nginx/`），写出这条完整的命令？\n\n**我的回答：**",
+ "## 第 5 题\n> [!question] 题型：排障场景\n> 网站上线后，Nginx（以 `www-data` 用户运行）访问 `/home/duanzekun/web/index.html` 时返回 `403 Permission denied`，但 `ls -l` 显示 `index.html` 的权限是 `-rw-r--r--`。\n> 1. 为什么 `index.html` 已经有其他人读权限，Nginx 依然报 `403`？写出一次性列出整条路径每一级目录权限与属主的命令？\n> 2. 若查出 `/home/duanzekun` 目录权限为 `750`，在不放开整个家目录给所有其他用户、也不把 `www-data` 加进个人主组的前提下，只给 `www-data` 补上穿过该目录所需权限的命令？\n\n**我的回答：**",
+ "## 第 6 题\n> [!question] 题型：应用\n> 巡检脚本用 `awk '{print $3}' app.log | uniq -c` 统计日志级别时，输出了多行分散的 `1 ERROR`、`1 WARN`，而不是合并后的 `2 ERROR`、`1 WARN`，且格式是「次数在前、级别在后」。\n> 1. 为什么相同的级别没有合并计数，应该在管道的哪个位置补上什么命令？\n> 2. 要把合并后的输出反过来变成 `ERROR 2` 这种「级别 次数」格式，在 `uniq -c` 后面接什么完整命令？\n\n**我的回答：**"
+]
