@@ -1,10 +1,10 @@
 ---
 type: 章节
 lesson: "12"
-status: 未开始
+status: 读前
 round: 1
-project: "linux运维"
-mode: "skill"
+project: linux运维
+mode: skill
 unit: "12"
 concepts:
   - "[[学习/linux运维/概念/Shell Shebang 与静态语法检查]]"
