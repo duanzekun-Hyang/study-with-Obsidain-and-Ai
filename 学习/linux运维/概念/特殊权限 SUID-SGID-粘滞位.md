@@ -24,7 +24,7 @@ question_count: 5
 wrong_count: 5
 high_conf_wrong: 0
 weak_open: 2
-card_count: 3
+card_count: 4
 qa_count: 3
 last_wrong: 2026-12-23
 mastery: "待巩固"
@@ -71,10 +71,11 @@ mastery: "待巩固"
 - 🟢 粘滞位 `t` 不限制读写，只限制其他用户删除/重命名；能删的是文件属主、目录属主和 root（2026-12-02 · 已巩固）
 - 🔴 `chmod` 数字模式不能省：只写路径会报 missing operand，粘滞位要写成 `chmod 1777 目录`（2026-12-09 · 待巩固）
 
-## 🃏 相关卡片（3）
+## 🃏 相关卡片（4）
 - 给 bash 脚本加 SUID（chmod 4755）后它会以 root 运行吗？
 - 粘滞位 `t` 限制的是什么？
 - 给目录设置粘滞位（1777）的完整命令是什么？
+- 本机 2 核 1.6Gi 阿里云 ECS 手工体检中，必须写进风险提示的两条物理边界是什么？
 
 ## ❓ 相关提问（3）
 - [[学习/linux运维/问答/属主那一组的 x 位置变成了小写 s ，表示 SUID。 p 20261114-215338|属主那一组的 x 位置变成了小写 s ，表示 SUID。 p…]]

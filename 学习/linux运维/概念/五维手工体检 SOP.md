@@ -19,7 +19,7 @@ question_count: 1
 wrong_count: 1
 high_conf_wrong: 0
 weak_open: 0
-card_count: 0
+card_count: 1
 qa_count: 0
 last_wrong: 2026-12-23
 mastery: "待巩固"
@@ -46,8 +46,8 @@ mastery: "待巩固"
 ## 🩹 薄弱点记录（待巩固 0 / 共 0）
 - 暂无
 
-## 🃏 相关卡片（0）
-- 暂无（可在章节里划线 →「🃏 提炼成卡片」）
+## 🃏 相关卡片（1）
+- 本机 2 核 1.6Gi 阿里云 ECS 手工体检中，必须写进风险提示的两条物理边界是什么？
 
 ## ❓ 相关提问（0）
 - 暂无

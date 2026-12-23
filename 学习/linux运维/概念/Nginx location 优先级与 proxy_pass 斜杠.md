@@ -16,13 +16,14 @@ chapters:
   - "[[学习/linux运维/章节/23-综合实战P02Web站点HTTPS上线]]"
   - "[[学习/linux运维/章节/28-综合实战P03Compose应用部署]]"
 chapter_count: 3
-question_count: 0
-wrong_count: 0
+question_count: 1
+wrong_count: 1
 high_conf_wrong: 0
 weak_open: 0
 card_count: 0
 qa_count: 0
-mastery: "未考"
+last_wrong: 2026-12-23
+mastery: "待巩固"
 ---
 # Nginx location 优先级与 proxy_pass 斜杠
 
@@ -35,8 +36,10 @@ mastery: "未考"
 - 🔗 也涉及：[[学习/linux运维/章节/23-综合实战P02Web站点HTTPS上线#实操任务|23 · 实操任务]]（未学）（提到 6 次）
 - 🔗 也涉及：[[学习/linux运维/章节/28-综合实战P03Compose应用部署#实操任务|28 · 实操任务]]（未学）（提到 4 次）
 
-## ❌ 错题与半对题（0）
-- 暂无错题 🎉
+## ❌ 错题与半对题（1）
+> [!warning]- 复习 2026-12-23 第1题 ⚠️ · 把握 4/5（2026-12-23）
+> 记录页：[[学习/linux运维/题目/复习 20261223-1524 第1题|复习 2026-12-23 第1题]]
+> ![[学习/linux运维/测验/复习 20261223-1524#第 1 题]]
 
 ## ✅ 答对的题（0）
 - 暂无

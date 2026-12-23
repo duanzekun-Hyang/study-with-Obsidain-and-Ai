@@ -20,7 +20,7 @@ question_count: 5
 wrong_count: 4
 high_conf_wrong: 0
 weak_open: 4
-card_count: 7
+card_count: 8
 qa_count: 1
 last_wrong: 2026-12-19
 mastery: "待巩固"
@@ -61,7 +61,7 @@ mastery: "待巩固"
 - 🔴 Bash 在双引号内仍会展开 `$` 变量（如 `${Package}`），只有单引号是强引用；当参数模板需原样交给 `dpkg-query` 等工具自己解析时，外层必须用单引号（2026-12-19 · 待巩固）
 - 🔴 `apt install` 报 `404 Not Found` 说明网络连通但本地软件源索引缓存过期、旧包已下架；`apt update` 仅刷新本地包目录清单，不下载安装也不会改动或重启已运行服务（2026-12-19 · 待巩固）
 
-## 🃏 相关卡片（7）
+## 🃏 相关卡片（8）
 - `dpkg` 和 `apt` 在 Ubuntu 包管理体系里各负责什么？
 - Ubuntu 26.04（APT 3.1）为什么废除 `apt-key` 改用 `deb822` 格式里的 `Signed-By`？
 - 如何反查 `/usr/bin/ss` 属于哪个安装包（分别写出 Ubuntu 与 RHEL 系命令）？
@@ -69,6 +69,7 @@ mastery: "待巩固"
 - Ubuntu deb822 软件源格式中 URIs: 与 Signed-By: 分别填什么，Signed-By: 解决了 apt-key 的什么隐患？
 - 为什么 dpkg-query -W -f='${Package}=${Version}\n' 的格式模板外层必须用单引号而非双引号？
 - apt install 报 404 Not Found 为什么先跑 apt update，这会重启正在运行的 nginx 吗？
+- 新接手一台陌生 Linux 服务器，5 分钟手工体检的五个标准维度是什么？
 
 ## ❓ 相关提问（1）
 - [[学习/linux运维/问答/09-dpkg-query -W -f=' {Package}= 20261219-102149|09-dpkg-query -W -f=' {Package…]]

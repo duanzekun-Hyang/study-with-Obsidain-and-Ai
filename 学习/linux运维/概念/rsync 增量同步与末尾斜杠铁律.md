@@ -18,7 +18,7 @@ question_count: 2
 wrong_count: 1
 high_conf_wrong: 0
 weak_open: 1
-card_count: 0
+card_count: 2
 qa_count: 0
 last_wrong: 2026-12-19
 mastery: "待巩固"
@@ -43,8 +43,9 @@ mastery: "待巩固"
 ## 🩹 薄弱点记录（待巩固 1 / 共 1）
 - 🔴 `rsync` 镜像同步前不仅要用 `-n`（`--dry-run`）预演 `--delete` 清单防误删，还须核对源路径末尾是否带 `/` 以防目标端多套一层目录（2026-12-19 · 待巩固）
 
-## 🃏 相关卡片（0）
-- 暂无（可在章节里划线 →「🃏 提炼成卡片」）
+## 🃏 相关卡片（2）
+- `rsync -avz src/ dst/`（带斜杠）和 `rsync -avz src dst/`（不带斜杠）有什么区别？
+- 执行 `rsync -avz --delete` 做目录镜像同步前，安全预演必须同时核对哪两件事？
 
 ## ❓ 相关提问（0）
 - 暂无
