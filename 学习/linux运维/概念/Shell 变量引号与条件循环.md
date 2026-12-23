@@ -15,10 +15,10 @@ chapter_count: 1
 question_count: 0
 wrong_count: 0
 high_conf_wrong: 0
-weak_open: 0
+weak_open: 1
 card_count: 0
 qa_count: 0
-mastery: "未考"
+mastery: "待巩固"
 ---
 # Shell 变量引号与条件循环
 
@@ -35,8 +35,8 @@ mastery: "未考"
 ## ✅ 答对的题（0）
 - 暂无
 
-## 🩹 薄弱点记录（待巩固 0 / 共 0）
-- 暂无
+## 🩹 薄弱点记录（待巩固 1 / 共 1）
+- 🔴 Bash 中未加双引号的 `$VAR` 会被 Shell 按空格分词拆成多个参数，而 `[ ]` 里的 `>` 会被解释成输出重定向而非大于号，整数比较应使用 `(( ))`（2026-12-23 · 待巩固）
 
 ## 🃏 相关卡片（0）
 - 暂无（可在章节里划线 →「🃏 提炼成卡片」）

@@ -1,3 +1,0 @@
-[
- "## 第 5 题\n> [!question] 题型：排障场景\n> 知识点：LX-105.1-01\n> 你在 `~/.bashrc` 里配了一个别名 `alias mycheck='ss -tln'`，在自己的 SSH 登录终端里敲 `mycheck` 一切正常；但当你把 `mycheck` 写进巡检脚本并放进 `cron` 定时任务里跑时，却报错 `mycheck: command not found`。\n> 1. 为什么在交互终端里好使的 `alias`，在脚本或 `cron` 里会失效？\n> 2. 在编写运维脚本和配置 `cron` 时，应该用哪两种做法来彻底避免这类问题？\n\n**我的回答：**"
-]
