@@ -24,10 +24,10 @@
 `grep -E 'WARN|ERROR' app.log` 里单引号和 `-E` 各解决什么问题？::单引号防止 shell 把 `|` 当管道拆开，`-E` 打开扩展正则让 `|` 表示「或」。 <!--SR:!2027-02-01,44,290-->
 把 errors.txt 里的 ERROR 全部替换后写入 errors_clean.txt 的命令是什么？::`sed 's/ERROR/[E]/g' errors.txt > errors_clean.txt`，`g` 表示每行全部替换，`>` 把结果写到新文件。 <!--SR:!2027-01-01,14,230-->
 为什么 `awk '{print $3}' app.log | sort | uniq -c` 不能省掉 sort？::`uniq` 只合并相邻的相同行，`sort` 先把相同级别排到一起，否则会输出多个 1 ERROR。 <!--SR:!2027-02-01,44,290-->
-`uniq -c` 输出的两列顺序是什么？::次数在前、内容在后，例如 `2 ERROR`。 <!--SR:!2026-12-23,6,190-->
+`uniq -c` 输出的两列顺序是什么？::次数在前、内容在后，例如 `2 ERROR`。 <!--SR:!2027-01-03,11,190-->
 `/usr` 放什么，能不能手工改？::放系统自带的程序和共享数据（`/usr/bin`、`/usr/share`），基本只读，不要手工改。 <!--SR:!2026-12-25,8,190-->
 排障时配置、日志、数据分别先去哪个目录？::配置去 `/etc`，日志去 `/var/log`，数据去 `/var/lib`；`/home` 只放普通用户文件，没有 `/user` 目录。 <!--SR:!2026-12-24,7,230-->
-在 `/home/duanzekun` 执行 `cd scratch`，shell 实际找的是哪个路径？::相对路径拼在当前目录后面，找的是 `/home/duanzekun/scratch`。 <!--SR:!2026-12-23,4,290-->
+在 `/home/duanzekun` 执行 `cd scratch`，shell 实际找的是哪个路径？::相对路径拼在当前目录后面，找的是 `/home/duanzekun/scratch`。 <!--SR:!2027-01-08,16,310-->
 `find /srv/app/conf -maxdepth 1 '*.conf'` 为什么报 `paths must precede expression`？::正确写法：find /srv/app/conf -maxdepth 1 -name '*.conf'   `'*.conf'` 被当成路径（起点），不是通配符；`-maxdepth 1` 后已进入表达式，非 `-` 开头的参数被判成路径。 <!--SR:!2026-12-31,8,250-->
 不加引号的 `*.conf` 展开后，`find` 实际收到哪些参数？::`nginx.conf php.conf`，整条变成 `find /srv/app/conf -maxdepth 1 nginx.conf php.conf`，这两个名字来自当前目录，照样报错、`wc -l` 为 0。 <!--SR:!2027-01-09,30,270-->
 `echo *.conf` 和 `echo '*.conf'` 分别输出什么？::前者输出 `nginx.conf php.conf`（当前目录的文件名），后者原样输出 `*.conf`；`echo` 是 shell 内建命令。 <!--SR:!2027-01-17,30,270-->
@@ -47,14 +47,14 @@ umask 077 会把已存在的 a.txt 变成 600 吗？::不会，umask 只在创�
 给目录设置粘滞位（1777）的完整命令是什么？::`chmod 1777 目录`；数字模式不能省，只写路径会报 missing operand。 <!--SR:!2027-01-02,15,290-->
 文件属主被 root 拿走，普通用户怎样把它改回自己？::`sudo chown 用户名:组名 文件`；改属主要 root 权限，直接 chown 会报 Operation not permitted。 <!--SR:!2026-12-30,12,230-->
 查另一个用户的 sudo 授权用哪条命令？::`sudo -l -U 用户名`（需要 root）；`sudo -l` 只列调用者自己的规则。 <!--SR:!2027-01-02,10,250-->
-能不能把 `sudo /usr/bin/systemctl status nginx` 这一整条抄进 sudoers 片段？::不能，那是执行命令；规则要写「用户 主机=(Runas) 标签: 绝对路径命令」，不能带 `sudo` 前缀。 <!--SR:!2026-12-23,5,230-->
-sudoers 里授权 `systemctl status nginx --no-pager` 时规则怎么写？::`opsdeploy ALL=(root) NOPASSWD: /usr/bin/systemctl status nginx --no-pager`，参数顺序与实际执行一致。 <!--SR:!2026-12-23,5,230-->
+能不能把 `sudo /usr/bin/systemctl status nginx` 这一整条抄进 sudoers 片段？::不能，那是执行命令；规则要写「用户 主机=(Runas) 标签: 绝对路径命令」，不能带 `sudo` 前缀。 <!--SR:!2027-01-04,12,230-->
+sudoers 里授权 `systemctl status nginx --no-pager` 时规则怎么写？::`opsdeploy ALL=(root) NOPASSWD: /usr/bin/systemctl status nginx --no-pager`，参数顺序与实际执行一致。 <!--SR:!2027-01-04,12,230-->
 `visudo -c -f` 后面为什么必须带文件？::不带文件会报缺参数；sudo-rs 的 `-c` 默认只查 `/etc/sudoers`，要检查草稿或片段必须用 `-f` 指过去。 <!--SR:!2026-12-28,5,230-->
 SSH 密码登录也走加密通道，为什么密钥登录依然比密码更安全？::密钥无法被暴力枚举或撞库，且可一设备一把，泄露时只需从 authorized_keys 删掉对应那一行即可逐把吊销。 <!--SR:!2026-12-26,8,250-->
-sshd 的 StrictModes 拒绝过宽权限的 authorized_keys，防的是什么风险？::防的是白名单被他人写入篡改（追加攻击者公钥冒用身份），而非防公钥被读取，因此严禁家目录、~/.ssh 和 authorized_keys 对组/其他人可写。 <!--SR:!2026-12-23,5,230-->
-如何让 sshd 打印合并裁决后的最终生效配置并忽略大小写筛选多个关键词？::执行 sudo sshd -T | grep -Ei '关键词1|关键词2'（大写 -T 输出最终生效值，小写 -t 只校验语法）。 <!--SR:!2026-12-23,5,230-->
-在 ~/.ssh/config 里配置 IdentitiesOnly yes 是为了防止什么问题？::防止 ssh 挨个尝试默认目录和 ssh-agent 里的所有密钥，在轮到正确私钥前就触发服务端 MaxAuthTries 上限被断开连接。 <!--SR:!2026-12-23,5,230-->
-为什么 /etc/ssh/sshd_config.d/ 里的 50-cloud-init.conf 会让 99-hardening.conf 中的同名配置失效？::因为 sshd_config.d/*.conf 按文件名字母序依次读取，且 sshd 对同一关键字遵循「第一个值胜出」原则，先读到的 50- 生效、后面的 99- 被忽略。 <!--SR:!2026-12-23,5,230-->
+sshd 的 StrictModes 拒绝过宽权限的 authorized_keys，防的是什么风险？::防的是白名单被他人写入篡改（追加攻击者公钥冒用身份），而非防公钥被读取，因此严禁家目录、~/.ssh 和 authorized_keys 对组/其他人可写。 <!--SR:!2027-01-04,12,230-->
+如何让 sshd 打印合并裁决后的最终生效配置并忽略大小写筛选多个关键词？::执行 sudo sshd -T | grep -Ei '关键词1|关键词2'（大写 -T 输出最终生效值，小写 -t 只校验语法）。 <!--SR:!2027-01-04,12,230-->
+在 ~/.ssh/config 里配置 IdentitiesOnly yes 是为了防止什么问题？::防止 ssh 挨个尝试默认目录和 ssh-agent 里的所有密钥，在轮到正确私钥前就触发服务端 MaxAuthTries 上限被断开连接。 <!--SR:!2027-01-04,12,230-->
+为什么 /etc/ssh/sshd_config.d/ 里的 50-cloud-init.conf 会让 99-hardening.conf 中的同名配置失效？::因为 sshd_config.d/*.conf 按文件名字母序依次读取，且 sshd 对同一关键字遵循「第一个值胜出」原则，先读到的 50- 生效、后面的 99- 被忽略。 <!--SR:!2027-01-04,12,230-->
 为什么放到 /etc/sudoers.d/monitor.conf 的授权规则既不生效也不报错？::sudo 加载 /etc/sudoers.d/ 时会静默跳过文件名包含 . 或以 ~ 结尾的文件，去掉后缀改名后需用 visudo -c -f 验语法并用 sudo -l -U 验证生效。 <!--SR:!2026-12-25,2,210-->
 做服务器基线加固时，对机上既有运行的服务（如 80、8080）应遵循什么边界？::只做只读盘点与记录，不可随意停止或修改，防止破坏既有业务。 <!--SR:!2026-12-26,8,250-->
 在 UsePAM yes 的服务器上，为何本机默认已是 no 仍要在 SSH 加固片段里显式写 KbdInteractiveAuthentication no？::既防止 PAM 通过键盘交互认证绕过密码禁用，又保证加固基线自包含、不依赖发行版或上游默认值。 <!--SR:!2026-12-26,8,250-->
@@ -85,8 +85,8 @@ Ubuntu 26.04（APT 3.1）为什么废除 `apt-key` 改用 `deb822` 格式里的 
 如何反查 `/usr/bin/ss` 属于哪个安装包（分别写出 Ubuntu 与 RHEL 系命令）？::Ubuntu 用 `dpkg -S /usr/bin/ss`；RHEL 系用 `rpm -qf /usr/bin/ss` ||| 两边包名往往和命令名不同（`ss` 属于 `iproute2` 包），接手新机或补命令时极高频。 <!--SR:!2026-12-24,1,210-->
 apt 与 dpkg 在安装软件时各自负责什么，最终谁把文件写进系统？::apt 负责拉索引、算依赖、下载并验签，最终仍交由 dpkg 完成本地 .deb 拆箱安装。 ||| dpkg 是底层拆箱工，只负责本地 .deb 解包与状态记账，不联网也不自动解决依赖；apt 是上层包管理器，完成联网下载和 GPG 验签后，底层依然调用 dpkg 写入文件。 <!--SR:!2026-12-31,8,250-->
 Ubuntu deb822 软件源格式中 URIs: 与 Signed-By: 分别填什么，Signed-By: 解决了 apt-key 的什么隐患？::URIs: 填源地址，Signed-By: 绑定专属公钥；它实现了逐源公钥隔离，解决了 apt-key 全局信任库一损俱损的安全隐患。 ||| 旧版 apt-key 把所有第三方源公钥混放在全局信任库中，任一源私钥泄露都可能伪造并替换系统核心包；deb822 用 Signed-By: 为每个源指定独立公钥文件（常放 /etc/apt/keyrings/），做到谁的印章只认谁家的货。 <!--SR:!2026-12-31,8,250-->
-为什么 dpkg-query -W -f='${Package}=${Version}\n' 的格式模板外层必须用单引号而非双引号？::Bash 在双引号内仍会展开 ${...} 变量，只有单引号强引用能把原始模板原样交给 dpkg-query 解析。 ||| 若外层用双引号，Bash 会把 ${Package} 和 ${Version} 当成环境变量提前展开为空值，导致命令只收到 =\n；使用单引号可阻止 Bash 解析，让 dpkg-query 自己填充包名与版本。 <!--SR:!2026-12-22,3,250-->
-apt install 报 404 Not Found 为什么先跑 apt update，这会重启正在运行的 nginx 吗？::404 说明本地索引缓存过期、旧包已在镜像站下架；apt update 只刷新本地目录清单，不会下载安装或重启已运行服务。 ||| 能返回 404 代表网络已连上镜像站，只是本地记录的旧版本号文件已被移除；sudo apt update 仅更新软件包目录缓存，不改动任何已装软件，真正升级软件的是 apt upgrade。 <!--SR:!2026-12-22,3,250-->
+为什么 dpkg-query -W -f='${Package}=${Version}\n' 的格式模板外层必须用单引号而非双引号？::Bash 在双引号内仍会展开 ${...} 变量，只有单引号强引用能把原始模板原样交给 dpkg-query 解析。 ||| 若外层用双引号，Bash 会把 ${Package} 和 ${Version} 当成环境变量提前展开为空值，导致命令只收到 =\n；使用单引号可阻止 Bash 解析，让 dpkg-query 自己填充包名与版本。 <!--SR:!2026-12-24,1,230-->
+apt install 报 404 Not Found 为什么先跑 apt update，这会重启正在运行的 nginx 吗？::404 说明本地索引缓存过期、旧包已在镜像站下架；apt update 只刷新本地目录清单，不会下载安装或重启已运行服务。 ||| 能返回 404 代表网络已连上镜像站，只是本地记录的旧版本号文件已被移除；sudo apt update 仅更新软件包目录缓存，不改动任何已装软件，真正升级软件的是 apt upgrade。 <!--SR:!2026-12-31,8,250-->
 为什么 Linux 压缩包常叫 `.tar.gz`，打包时加 `-C` 有什么作用？::`tar` 只打包不压缩、`gzip` 负责压缩；`-C` 切目录防解压套出深层绝对路径 ||| `tar -czf bak.tar.gz -C /etc nginx` 让包内顶层干干净净只有 `nginx/`，且 `-f` 后面必须紧跟归档文件名。 <!--SR:!2026-12-26,3,250-->
 `rsync -avz src/ dst/`（带斜杠）和 `rsync -avz src dst/`（不带斜杠）有什么区别？::带 `/` 只拷 `src` 里面的内容；不带 `/` 会把 `src` 目录壳本身一起拷进 `dst/src/` ||| 同步生产配置或网站根目录时最易踩坑，尤其是加 `--delete` 前必须先加 `-n` 做 dry-run 空跑预演！ <!--SR:!2026-12-26,3,250-->
 为什么备份打包完成后必须追加 `test -s` 和 `sha256sum -c`？::防止磁盘满静默生成 0 字节空包或跨机传输出现静默比特损坏 ||| `test -s` 验证文件存在且大于 0 字节，`sha256sum` 验证全字节指纹一比特不差。 <!--SR:!2026-12-26,3,250-->
