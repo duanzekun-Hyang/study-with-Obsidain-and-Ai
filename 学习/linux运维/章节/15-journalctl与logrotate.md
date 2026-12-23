@@ -11,10 +11,10 @@ concepts:
   - "[[学习/linux运维/概念/journalctl 日志检索与容量防爆]]"
   - "[[学习/linux运维/概念/stat 与 inode 元数据]]"
   - "[[学习/linux运维/概念/管道与重定向]]"
-  - "[[学习/linux运维/概念/grep 文本过滤]]"
-  - "[[学习/linux运维/概念/sed 流编辑器]]"
   - "[[学习/linux运维/概念/systemd 与 cgroup 进程托管]]"
+  - "[[学习/linux运维/概念/grep 文本过滤]]"
   - "[[学习/linux运维/概念/信号机制与 kill 优雅停服]]"
+  - "[[学习/linux运维/概念/sed 流编辑器]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：用 `journalctl -u / --since / -p` 精准检索服务日志；彻底吃透 `logrotate` 两种轮转策略（`create+postrotate` 换新 `inode` vs `copytruncate` 保旧 `inode`）并学会用 `-d` 预演
 

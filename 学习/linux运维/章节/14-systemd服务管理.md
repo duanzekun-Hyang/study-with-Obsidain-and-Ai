@@ -10,13 +10,14 @@ concepts:
   - "[[学习/linux运维/概念/systemd 与 cgroup 进程托管]]"
   - "[[学习/linux运维/概念/systemd 配置优先级与 Drop-in 覆写]]"
   - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
-  - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"
   - "[[学习/linux运维/概念/信号机制与 kill 优雅停服]]"
+  - "[[学习/linux运维/概念/监听端口与 ss 盘点]]"
   - "[[学习/linux运维/概念/进程状态与 top-ps 排查]]"
   - "[[学习/linux运维/概念/内存与 Page Cache 理解]]"
-  - "[[学习/linux运维/概念/Docker 容器隔离本质与镜像分层]]"
   - "[[学习/linux运维/概念/严格模式与退出码聚合]]"
+  - "[[学习/linux运维/概念/Docker 容器隔离本质与镜像分层]]"
   - "[[学习/linux运维/概念/管道与重定向]]"
+  - "[[学习/linux运维/概念/journalctl 日志检索与容量防爆]]"
   - "[[学习/linux运维/概念/业务级探活与连续失败熔断]]"
 ---
 所属：[[学习/linux运维/路线图]] · 本课目标：掌握 `systemd`（PID 1）与 `cgroup` 进程组托管原理、五种 `Type=`、三层配置优先级与 Drop-in、`limits.conf` 失效真相及 `SIGHUP` 陷阱，亲手托管一个 `127.0.0.1:9000` 练习服务

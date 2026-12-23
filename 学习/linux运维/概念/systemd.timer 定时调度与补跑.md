@@ -27,7 +27,7 @@ mastery: "未考"
 
 <!-- AUTO-INDEX:BEGIN 以下由「🗂️ 重建学习索引」自动生成，重建时会被覆盖，请勿手改 -->
 ## 📚 哪些章节讲到它（1）
-- 🎯 **主讲**：[[学习/linux运维/章节/16-cron与systemd-timer#二、现代替代品：systemd.timer 与 systemd-analyze calendar 校验|16 · 二、现代替代品：systemd.timer 与 sy…]]（未学）（提到 20 次）
+- 🎯 **主讲**：[[学习/linux运维/章节/16-cron与systemd-timer#二、现代替代品：systemd.timer 与 systemd-analyze calendar 校验|16 · 二、现代替代品：systemd.timer 与 sy…]]（未学）（提到 22 次）
 
 ## ❌ 错题与半对题（0）
 - 暂无错题 🎉
