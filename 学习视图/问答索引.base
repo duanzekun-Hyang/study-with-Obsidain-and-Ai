@@ -1,7 +1,8 @@
 filters:
   and:
-    - file.inFolder("学习")
-    - type == "提问"
+    - 'file.inFolder("学习")'
+    - 'type == "提问"'
+
 properties:
   project:
     displayName: 项目
@@ -17,12 +18,16 @@ properties:
     displayName: 创建时间
   source:
     displayName: 来源笔记
+
 views:
   - type: table
-    name: ⏳ 待同步提问
+    name: "⏳ 待同步提问"
     filters:
       and:
-        - reviewed == false
+        - 'reviewed == false'
+    sort:
+      - property: created
+        direction: DESC
     order:
       - project
       - unit
@@ -30,14 +35,17 @@ views:
       - concepts
       - mode
       - created
-    sort:
-      - property: created
-        direction: DESC
+
   - type: table
-    name: 📚 全部问答（按项目与章节）
+    name: "📚 全部问答（按项目与章节）"
     groupBy:
       property: project
       direction: ASC
+    sort:
+      - property: unit
+        direction: ASC
+      - property: created
+        direction: DESC
     order:
       - unit
       - file.name
@@ -46,8 +54,3 @@ views:
       - reviewed
       - created
       - source
-    sort:
-      - property: unit
-        direction: ASC
-      - property: created
-        direction: DESC

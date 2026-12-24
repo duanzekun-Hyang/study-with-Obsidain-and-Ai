@@ -484,7 +484,7 @@ function buildCall(s, { edit = true, model = '' } = {}) {
     return { cmd: s.dshPath || 'dsh', args, env: {} };
   }
   if (s.backend === 'codex') {
-    const m = FAST.test(model) ? s.codexFastModel : CLAUDE_ALIAS.test(model) || !model ? s.codexModel : model;
+    const m = FAST.test(model) ? (s.codexFastModel || s.codexModel) : CLAUDE_ALIAS.test(model) || !model ? s.codexModel : model;
     const args = ['exec', '--skip-git-repo-check', '--color', 'never', '--sandbox', edit ? 'workspace-write' : 'read-only'];
     if (m) args.push('-m', m);
     if (edit) args.push('-c', 'web_search=live');
@@ -683,12 +683,33 @@ const MODEL_PRESETS = {
   ],
   codex: [
     { label: '🔵 默认模型（留空使用 Codex CLI 默认配置）', model: '', fast: '' },
-    { label: '🟢 省额度 · gpt-5-mini', model: 'gpt-5-mini', fast: 'gpt-5-mini' },
   ],
   dsh: [
     { label: '🔵 默认模型（由 DeepSeek Harness 配置决定）', model: '', fast: '' },
   ],
 };
+
+/** 从 Codex CLI 本机缓存读取账号模型；缓存不代表实时额度或调用成功。 */
+function listCodexModels(home = process.env.CODEX_HOME || path.join(os.homedir(), '.codex')) {
+  try {
+    const cache = JSON.parse(fs.readFileSync(path.join(home, 'models_cache.json'), 'utf8').replace(/^\uFEFF/, ''));
+    if (!Array.isArray(cache.models)) return [];
+    const seen = new Set();
+    return cache.models.filter((m) => {
+      if (!m || m.visibility !== 'list' || typeof m.slug !== 'string' || !m.slug.trim() || seen.has(m.slug)) return false;
+      seen.add(m.slug);
+      return true;
+    }).map((m) => ({ model: m.slug, title: m.display_name || m.slug }));
+  } catch (_) { return []; }
+}
+
+function modelPresets(s) {
+  const presets = MODEL_PRESETS[s.backend] || [];
+  if (s.backend !== 'codex') return presets;
+  return [...presets, ...listCodexModels().map((m) => ({
+    label: `${m.title}（${m.model}；本机列表）`, model: m.model, fast: m.model,
+  }))];
+}
 
 function currentModelLabel(s) {
   if (!s) return '';
@@ -717,5 +738,5 @@ function listAgyModels(s) {
 
 // Templater 要求 Scripts 文件夹里每个文件都导出函数，所以导出一个函数并把工具挂在上面
 function lib_ai() { return 'lib_ai 是学习工作流的内部模块，不用直接调用'; }
-Object.assign(lib_ai, { AI_KEYS, AI_HELP, BACKENDS, MODEL_PRESETS, currentModelLabel, listAgyModels, readAISettings, buildCall, run, terminalLauncher, label, terminalName, resolveProgram, hasNativeSearch, resolveScoutSettings, cleanOutput, quotaError, fixTablePipes, parseAgyEventLine, createProgressBox });
+Object.assign(lib_ai, { AI_KEYS, AI_HELP, BACKENDS, MODEL_PRESETS, modelPresets, listCodexModels, currentModelLabel, listAgyModels, readAISettings, buildCall, run, terminalLauncher, label, terminalName, resolveProgram, hasNativeSearch, resolveScoutSettings, cleanOutput, quotaError, fixTablePipes, parseAgyEventLine, createProgressBox });
 module.exports = lib_ai;

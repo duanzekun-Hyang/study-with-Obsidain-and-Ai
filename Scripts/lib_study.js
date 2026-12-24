@@ -161,7 +161,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.0.0';
+const VERSION = 'v4.0.1';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
 const ANSWER_RE = /\*\*我的回答[^*\n]*\*\*/g;
@@ -3420,7 +3420,7 @@ async function switchAIModel(tp, app, Notice) {
   const sf = app.vault.getAbstractFileByPath(SETTINGS_FILE);
   if (!sf) { new Notice(`找不到 ${SETTINGS_FILE}`); return; }
   const cur = AI.currentModelLabel(S);
-  const presets = (AI.MODEL_PRESETS && AI.MODEL_PRESETS[S.backend]) || [];
+  const presets = AI.modelPresets(S);
   const opts = presets.map((p) => {
     const active = p.model === (S.backend === 'agy' ? S.agyModel : S.backend === 'deepseek' ? S.apiModel : S.backend === 'codex' ? S.codexModel : S.gradeModel);
     return [`${active ? '✓ ' : '  '}${p.label}`, { kind: 'preset', ...p }];
