@@ -317,7 +317,7 @@ function parseCodexEventLine(line, state) {
   let obj;
   try { obj = JSON.parse(String(line || '').trim()); } catch (_) { return null; }
   if (!obj || typeof obj !== 'object') return null;
-  if (obj.type === 'thread.started') return { status: '🚀 Codex 已启动，等待任务开始…', log: '🚀 Codex 已启动' };
+  if (obj.type === 'thread.started') { state.started = true; return { status: '🚀 Codex 已启动，等待任务开始…', log: '🚀 Codex 已启动' }; }
   if (obj.type === 'turn.started') return { status: '正在处理任务，等待操作事件…', log: null };
   if (obj.type === 'turn.failed' || obj.type === 'error') {
     state.failure = String((obj.error && obj.error.message) || obj.message || 'Codex 执行失败');
@@ -615,7 +615,7 @@ function run(s, prompt, cwd, opts = {}) {
       if (typeof onProgress === 'function') { try { onProgress({ status, log: logLine }); } catch (_) {} }
     };
     const agyState = { buf: '', seenTools: new Set(), textLen: 0, genLogged: false, lastRetryLogAt: 0 };
-    const codexState = { buf: '', seenTools: new Set(), failure: '' };
+    const codexState = { buf: '', seenTools: new Set(), failure: '', started: false };
     const decoder = new (require('string_decoder').StringDecoder)('utf8');
     const feedCodex = (chunk) => {
       codexState.buf += chunk;
@@ -673,7 +673,10 @@ function run(s, prompt, cwd, opts = {}) {
         try { finalText = fs.readFileSync(finalFile, 'utf8').trim(); } catch (_) {}
       }
       if (done) return; done = true; cleanup();
-      if (code === 9009 || /不是内部或外部命令|is not recognized as an internal or external command/i.test(err + out)) {
+      // Only a shell launch failure is a startup error. Tool output and the model's
+      // final answer may quote the same words after Codex has already started.
+      const shellLaunchError = code === 9009 || (code !== 0 && /不是内部或外部命令|is not recognized as an internal or external command/i.test(err) && !out.trim());
+      if (shellLaunchError && !(s.backend === 'codex' && (codexState.started || finalText))) {
         return reject(programError(`本机无法启动 ${label(s)}，尚未调用模型。请检查程序路径。${(err || out).trim().slice(0, 200)}`));
       }
       if (s.backend === 'codex') {
