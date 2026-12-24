@@ -347,7 +347,7 @@ function collectLessonWeakness(lessonNo, opts = {}) {
   weakPoints.sort((a, b) => Number(b.highConf) - Number(a.highConf));
   const failedChecks = extractCheckMistakes(opts.checkMd || '', num);
   const qaTopics = (opts.qaEntries || []).filter((q) => matchLesson(q.source) || matchLesson(q.title)).slice(0, 8);
-  const hardCards = (opts.deckCards || []).filter((c) => (c.ease <= 230 || c.ivl <= 3) && (matchLesson(c.q) || matchLesson(c.a))).slice(0, 8);
+  const hardCards = (opts.deckCards || []).filter((c) => (c.fsrs?.state ? c.difficulty >= 7 || c.lapses > 0 || c.ivl <= 3 : c.ease <= 230 || c.ivl <= 3) && (matchLesson(c.q) || matchLesson(c.a))).slice(0, 8);
   return {
     lessonNo: nn,
     weakPoints,

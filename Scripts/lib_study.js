@@ -101,8 +101,34 @@ function loadBrief(app) {
 if (typeof __dirname !== 'undefined') { try { loadCore(null); loadLint(null); loadCanvas(null); loadIndex(null); loadLedger(null); loadCoverage(null); loadBrief(null); } catch (_) {} }
 const DEFAULTS = { studyRoot: '学习', quizQuestions: 5, gradeModel: '', askModel: 'haiku', autoSnapshot: true, checkMode: '粘贴', sshHost: '', checkShell: 'bash', reviewCap: 6, reviewIntervals: '3,14,30', resumeDays: 3, auditBatch: 8, lastProject: '', unresolvedLimit: 10, preLessonCheck: '提醒' };
 const KEYS = { 项目文件夹: 'studyRoot', 测验题数: 'quizQuestions', 批改模型: 'gradeModel', 划线提问模型: 'askModel', 自动快照: 'autoSnapshot', 验收方式: 'checkMode', SSH主机: 'sshHost', 每日复习上限: 'reviewCap', 复习周期: 'reviewIntervals', 中断提醒天数: 'resumeDays', 审卡每批: 'auditBatch', 上次项目: 'lastProject', 待解决上限: 'unresolvedLimit', 开课前置检查: 'preLessonCheck' };
+Object.assign(DEFAULTS, { cardScheduler: 'fsrs', cardRetention: 0.9 });
+Object.assign(KEYS, { 卡片调度器: 'cardScheduler', FSRS目标记忆率: 'cardRetention' });
 const S = { ...DEFAULTS };
 let AI = null;
+let FSRS = null;
+function loadFSRS(app) {
+  const base = app && app.vault && app.vault.adapter ? app.vault.adapter.getBasePath() : null;
+  const tpl = app && app.plugins && app.plugins.plugins && app.plugins.plugins['templater-obsidian'];
+  const folder = (tpl && tpl.settings && tpl.settings.user_scripts_folder) || 'Scripts';
+  const file = base ? path.join(base, folder, 'lib_fsrs.js') : path.join(__dirname, 'lib_fsrs.js');
+  FSRS = require(file); return FSRS;
+}
+function cardEngine() { return FSRS || loadFSRS(null); }
+async function isolateCardPlugin(app, name) {
+  const id = 'obsidian-spaced-repetition';
+  const plugin = app.plugins?.plugins?.[id];
+  if (!plugin) return;
+  const data = await plugin.loadData();
+  if (!data?.settings || !Array.isArray(data.settings.flashcardTagsToIgnore)) throw Error('无法确认卡片插件隔离配置，暂不写入排期');
+  const tag = `#flashcards/${tagName(name)}`;
+  if (data.settings.flashcardTagsToIgnore.some(t => tag === t || tag.startsWith(t + '/'))) return;
+  const next = { ...data, settings: { ...data.settings, flashcardTagsToIgnore: [...data.settings.flashcardTagsToIgnore, tag] } };
+  await app.plugins.disablePlugin(id);
+  try { await plugin.saveData(next); }
+  finally { await app.plugins.enablePlugin(id); }
+  const saved = await app.plugins.plugins[id].loadData();
+  if (!saved.settings.flashcardTagsToIgnore.includes(tag)) throw Error('卡片插件隔离保存失败，暂不写入排期');
+}
 // 共用的 AI 后端模块（Scripts/lib_ai.js），每次重新加载，改了设置或升级套件后立即生效
 function loadAI(app) {
   const tpl = app.plugins && app.plugins.plugins && app.plugins.plugins['templater-obsidian'];
@@ -137,6 +163,7 @@ async function loadSettings(app) {
 try { loadCoverage(app); } catch (_) {}
 try { loadBrief(app); } catch (_) {}
   AI = loadAI(app);
+  loadFSRS(app);
   const all = [...Object.entries(AI.AI_KEYS).map(([k, [, d]]) => [k, d]), ...Object.entries(KEYS).map(([k, v]) => [k, DEFAULTS[v]])];
   let f = app.vault.getAbstractFileByPath(SETTINGS_FILE);
   if (!f) {
@@ -161,7 +188,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.0.1';
+const VERSION = 'v4.1.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
 const ANSWER_RE = /\*\*我的回答[^*\n]*\*\*/g;
@@ -409,7 +436,7 @@ const hasLine = (t, marker) => new RegExp(`^\\s*${marker}\\s*$`, 'm').test(Strin
 
 // ---------- 卡片：审卡片、刷卡片（套件自带，不需要 Spaced Repetition 插件） ----------
 // 卡片格式和 Spaced Repetition 插件一样：一行一张 `问题::答案`，复习记录写在行尾 `<!--SR:!下次日期,间隔天数,难度系数-->`。
-// 所以以后想改用插件，已有的卡片和复习记录都能接着用。
+// FSRS 由助手独占排期；SR 注释只保留兼容日期投影，SWFSRS 同时保存状态与日志。
 const tagName = (name) => String(name).replace(/[^\p{L}\p{N}_\-]/gu, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || '卡片';
 const DRAFT_TIP = (deck) => `> [!tip] 怎么审\n> AI 在每次测验结束后，把答错和高把握错误的知识点写成卡片草稿追加在这里。\n> 按 Ctrl+Shift+S →「▶ 继续学习」或「⋯ 更多 → 🃏 审卡片」，弹窗里一张一张改成自己的话，点「收下」就自动存进 [[${deck}]]，不用手动剪切。`;
 const DECK_TIP = (draft) => `> [!tip] 正式复习卡片\n> 按 Ctrl+Shift+S →「▶ 继续学习」或「⋯ 更多 → 🃏 刷卡片」复习。新卡片从 [[${draft}]] 审过后自动加到下面。\n> 一行一张：问题和答案之间用两个英文冒号隔开。行尾的 \`<!--SR:...-->\` 是复习记录（下次日期、间隔、难度），不要删。`;
@@ -434,14 +461,7 @@ async function ensureCardFiles(app, projectDir, name) {
 // 一行是不是卡片：有 `::`，且不是标题、引用、列表外的说明
 const SR_RE = /\s*<!--SR:!(\d{4}-\d{2}-\d{2}),(\d+),(\d+)-->\s*$/;
 function parseCardLine(line) {
-  const raw = String(line).replace(/\r$/, '');
-  if (!raw.includes('::') || /^\s*(#|>|```|%%)/.test(raw)) return null;
-  const sr = raw.match(SR_RE);
-  const body = sr ? raw.slice(0, sr.index) : raw;
-  const i = body.indexOf('::');
-  const q = body.slice(0, i).trim(), a = body.slice(i + 2).trim();
-  if (!q || !a) return null;
-  return { q, a, due: sr ? sr[1] : null, ivl: sr ? Number(sr[2]) : 0, ease: sr ? Number(sr[3]) : 250, raw };
+  return cardEngine().parse(line);
 }
 // 卡片里不能换行：弹窗里的换行存成 <br>
 const oneLine = (s) => String(s || '').replace(/\r/g, '').trim().split('\n').map((x) => x.trim()).filter(Boolean).join('<br>');
@@ -459,12 +479,13 @@ async function readDrafts(app, P) {
   return out;
 }
 async function readDeckCards(app, P) {
-  const files = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(P.dir + '/') && f.path !== P.draft && f.path !== P.pool);
+  const files = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(P.dir + '/') && f.path !== P.draft && f.path !== P.pool && !/(^|\/)归档(?:\/|\.md$)/.test(f.path));
   const out = [];
   for (const f of files) {
     const t = await app.vault.cachedRead(f);
-    t.split('\n').forEach((l) => { const c = parseCardLine(l); if (c) out.push({ ...c, file: f }); });
+    t.split('\n').forEach((l, i) => { try { const c = parseCardLine(l); if (c) out.push({ ...c, file: f }); } catch (e) { throw new Error(`${f.path}:${i + 1}：${e.message}`); } });
   }
+  cardEngine().assertUnique(out);
   return out;
 }
 
@@ -498,7 +519,7 @@ async function cardCounts(app, projectDir, name, today) {
   const P = cardPaths(projectDir, name);
   const drafts = (await readDrafts(app, P)).length;
   const cards = await readDeckCards(app, P);
-  return { drafts, total: cards.length, due: cards.filter((c) => !c.due || c.due <= today).length };
+  return { drafts, total: cards.length, due: cards.filter((c) => cardEngine().isDue(c)).length };
 }
 
 // 把 old 那一行换成 next（next 为 null 就删掉）；按整行文字找，找不到就不动
@@ -512,7 +533,15 @@ async function replaceCardLine(app, file, oldRaw, next) {
     if (next === null) lines.splice(i, 1); else lines[i] = next;
     return lines.join('\n');
   });
+  if (!hit) throw new Error('卡片已被其他窗口或同步修改，本次未保存评分，请重新打开刷卡');
   return hit;
+}
+async function archiveCard(app, P, card, today, label = '') {
+  const p = `${P.dir}/归档.md`;
+  let archive = app.vault.getAbstractFileByPath(p);
+  if (!archive) archive = await app.vault.create(p, '# 归档卡片\n\n');
+  await app.vault.process(archive, text => text.includes(card.raw) ? text : `${text.trimEnd()}\n- ${today} ${label}${card.raw}\n`);
+  await replaceCardLine(app, card.file, card.raw, null);
 }
 // 删掉下面已经没有卡片的「### 日期 来自 …」标题
 async function tidyDrafts(app, P) {
@@ -531,18 +560,6 @@ async function tidyDrafts(app, P) {
     }
     return keep.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n\n';
   });
-}
-
-// 间隔重复（和 Spaced Repetition 插件同一套规则的简化版）：
-//   忘了 → 明天再来，难度系数 -20；记得 → 间隔 × 系数；很轻松 → 间隔 × 系数 × 1.3，系数 +20
-function schedule(card, grade, today) {
-  let { ivl, ease } = card;
-  const isNew = !card.due;
-  if (grade === 'again') { ease = Math.max(130, ease - 20); ivl = 1; }
-  else if (grade === 'good') ivl = isNew ? 3 : Math.max(ivl + 1, Math.round(ivl * ease / 100));
-  else { ease += 20; ivl = isNew ? 4 : Math.max(ivl + 2, Math.round(ivl * ease / 100 * 1.3)); }
-  const d = new Date(Date.parse(today) + ivl * 86400000).toISOString().slice(0, 10);
-  return { ivl, ease, due: d };
 }
 
 // 弹窗的公共部分：Obsidian 自带的 Modal，关闭时返回结果
@@ -593,6 +610,7 @@ const area = (parent, label, value, rows) => {
 // 审卡片：一屏列出全部草稿，逐张改或一键收下（v3.10.1）
 async function auditCards(tp, app, Notice, projectDir, name) {
   await ensureCardFiles(app, projectDir, name);
+  await isolateCardPlugin(app, name);
   const P = cardPaths(projectDir, name);
   const drafts = await readDrafts(app, P);
   if (!drafts.length) { new Notice('ℹ️ 没有待审的卡片草稿。测验结束后，AI 会把错题的知识点写成草稿放进来', 8000); return; }
@@ -655,7 +673,8 @@ async function auditCards(tp, app, Notice, projectDir, name) {
     if (!d || d.act === 'skip') { skip++; continue; }
     if (d.act === 'drop') { drop++; await replaceCardLine(app, draftFile, shown[i].raw, null); continue; }
     keep++;
-    await app.vault.process(deckFile, (c) => c.replace(/\s*$/, '\n') + cardText(d.q, d.a) + '\n');
+    const fresh = parseCardLine(cardText(d.q, d.a));
+    await app.vault.process(deckFile, (c) => c.replace(/\s*$/, '\n') + cardEngine().initialize(fresh) + '\n');
     await replaceCardLine(app, draftFile, shown[i].raw, null);
   }
   await tidyDrafts(app, P);
@@ -666,20 +685,20 @@ async function auditCards(tp, app, Notice, projectDir, name) {
 // 刷卡片：先自己回忆，再看答案，自己评分；忘了的这一轮最后再考一次
 async function reviewCards(tp, app, Notice, projectDir, name, today) {
   await ensureCardFiles(app, projectDir, name);
+  await isolateCardPlugin(app, name);
   const P = cardPaths(projectDir, name);
   const all = await readDeckCards(app, P);
   if (!all.length) { new Notice(`ℹ️ 还没有正式卡片。先「🃏 审卡片」收下几张（${(await readDrafts(app, P)).length} 张待审）`, 8000); return; }
-  const queue = all.filter((c) => !c.due || c.due <= today).sort((a, b) => (a.due || '0000') < (b.due || '0000') ? -1 : 1);
+  let queue = all.filter((c) => cardEngine().isDue(c)).sort((a, b) => Date.parse(cardEngine().dueTime(a)) - Date.parse(cardEngine().dueTime(b)));
   if (!queue.length) {
-    const next = all.map((c) => c.due).filter(Boolean).sort()[0];
+    const next = all.map((c) => cardEngine().dueTime(c)).filter(Boolean).sort()[0];
     new Notice(`🎉 今天没有到期的卡片${next ? `，下一张在 ${next}` : ''}`, 8000); return;
   }
-  const total = queue.length; const stat = { again: 0, good: 0, easy: 0 }; const retry = new Set();
+  const total = queue.length; const stat = { again: 0, hard: 0, good: 0, easy: 0 };
   let k = 0;
   while (queue.length) {
     const c = queue.shift(); k++;
-    const again = retry.has(c);
-    const r = await cardModal(tp, `🃏 刷卡片 ${Math.min(k, total)}/${total}${again ? '（再考一次）' : ''}`, (m, done) => {
+    const r = await cardModal(tp, `🃏 ${S.cardScheduler === 'legacy' ? '兼容旧调度' : 'FSRS'} 刷卡片 ${Math.min(k, total)}/${total}`, (m, done) => {
       m.modalEl.style.width = 'min(680px, 92vw)';
       const el = m.contentEl;
       el.style.maxHeight = '76vh';
@@ -693,15 +712,19 @@ async function reviewCards(tp, app, Notice, projectDir, name, today) {
       const rate = (g) => done({ grade: g });
       const show = () => {
         if (shown) return; shown = true;
-        mine.blur();   // 显示答案后把焦点移出回忆框，1/2/3 直接生效
+        mine.blur();   // 显示答案后把焦点移出回忆框，1/2/3/4 直接生效
         const { answer, explain } = splitCardAnswer(c.a);
         renderMd(tp, m, box(ansWrap, '✅ 核心答案'), answer, c.file.path);
         row.empty();
-        const hint = row.createEl('div', { text: '对照答案，你刚才想起来了吗？（懂了直接按键盘 1 / 2 / 3 切下一张；不懂往下看讲解）' });
+        const hint = row.createEl('div', { text: '1 忘了 / 想错了；2 费力但独立答对；3 正常答对；4 轻松答对。看答案才想起请选择 1。' });
         hint.style.cssText = 'color:var(--text-muted);font-size:var(--font-ui-small);margin-bottom:6px';
-        btn(row, '1 😵 忘了 / 想错了', 'mod-warning', () => rate('again'));
-        btn(row, '2 🙂 想起来了', 'mod-cta', () => rate('good'));
-        btn(row, '3 😎 很轻松', '', () => rate('easy'));
+        const labels = [['again', '1 😵 忘了'], ['hard', '2 😐 费力想起'], ['good', '3 🙂 正常想起'], ['easy', '4 😎 轻松想起']];
+        for (const [grade, title] of labels) {
+          const preview = cardEngine().next(c, grade, new Date(), S.cardRetention, S.cardScheduler).data.state;
+          const minutes = Math.max(1, Math.round((Date.parse(preview.due) - Date.now()) / 60000));
+          const interval = minutes < 60 ? `${minutes}分钟` : minutes < 1440 ? `${Math.round(minutes / 60)}小时` : `${Math.round(minutes / 1440)}天`;
+          btn(row, `${title}（${interval}）`, grade === 'again' ? 'mod-warning' : grade === 'good' ? 'mod-cta' : '', () => rate(grade));
+        }
         const more = row.createEl('div'); more.style.marginTop = '8px';
         btn(more, '✏️ 这张卡写得不好，改一下', '', () => done({ edit: true }));
         btn(more, '🗑 移出归档', '', () => done({ archive: true }));
@@ -716,8 +739,9 @@ async function reviewCards(tp, app, Notice, projectDir, name, today) {
       btn(row, '⏹ 结束', '', () => done(null));
       m.scope.register([], ' ', (e) => { if (!shown && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); show(); return false; } });
       m.scope.register([], '1', (e) => { if (shown && e.target.tagName !== 'TEXTAREA') { rate('again'); return false; } });
-      m.scope.register([], '2', (e) => { if (shown && e.target.tagName !== 'TEXTAREA') { rate('good'); return false; } });
-      m.scope.register([], '3', (e) => { if (shown && e.target.tagName !== 'TEXTAREA') { rate('easy'); return false; } });
+      m.scope.register([], '2', (e) => { if (shown && e.target.tagName !== 'TEXTAREA') { rate('hard'); return false; } });
+      m.scope.register([], '3', (e) => { if (shown && e.target.tagName !== 'TEXTAREA') { rate('good'); return false; } });
+      m.scope.register([], '4', (e) => { if (shown && e.target.tagName !== 'TEXTAREA') { rate('easy'); return false; } });
       m.scope.register(['Ctrl'], 'Enter', (e) => { e.preventDefault(); show(); });
       el.addEventListener('keydown', (e) => {
         if (e.key === ' ' && !shown && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); show(); return; }
@@ -734,11 +758,8 @@ async function reviewCards(tp, app, Notice, projectDir, name, today) {
     });
     if (!r) break;
     if (r.archive) {
-      await replaceCardLine(app, c.file, c.raw, null);
-      const archPath = `${P.dir}/归档.md`;
-      let af = app.vault.getAbstractFileByPath(archPath);
-      if (!af) af = await app.vault.create(archPath, '# 归档卡片\n\n> 已移出日常复习队列的卡片，随时可复制回正式卡库。\n\n');
-      await app.vault.process(af, (txt) => `${txt.trimEnd()}\n- ${today} ${c.raw.replace(SR_RE, '').trim()}\n`);
+      await archiveCard(app, P, c, today);
+      all.splice(all.indexOf(c), 1);
       new Notice('🗑 已移出复习队列并归档到 卡片/归档.md', 4000);
       continue;
     }
@@ -751,30 +772,41 @@ async function reviewCards(tp, app, Notice, projectDir, name, today) {
         btn(row, '🗑 删掉这张卡', 'mod-warning', () => done({ del: true }));
         btn(row, '取消', '', () => done(null));
       });
-      if (e && e.del) { await replaceCardLine(app, c.file, c.raw, null); continue; }
+      if (e && e.del) {
+        await archiveCard(app, P, c, today, '[删除保留历史] ');
+        all.splice(all.indexOf(c), 1); continue;
+      }
       if (e) {
-        const keepSr = c.due ? ` <!--SR:!${c.due},${c.ivl},${c.ease}-->` : '';
-        const raw = cardText(e.q, e.a) + keepSr;
+        const raw = cardEngine().serialize({ ...c, q: oneLine(e.q), a: oneLine(e.a) });
         await replaceCardLine(app, c.file, c.raw, raw);
         Object.assign(c, parseCardLine(raw));
       }
       queue.unshift(c); k--; continue;   // 改完马上考这张
     }
-    stat[r.grade]++;
-    if (again) { if (r.grade === 'again') queue.push(c); else retry.delete(c); continue; }   // 再考只为巩固，不再改排期
-    const s = schedule(c, r.grade, today);
-    const raw = `${cardText(c.q, c.a)} <!--SR:!${s.due},${s.ivl},${s.ease}-->`;
+    await readDeckCards(app, P); // Recheck IDs/conflicts after the modal was open.
+    const { raw } = cardEngine().next(c, r.grade, new Date(), S.cardRetention, S.cardScheduler);
     await replaceCardLine(app, c.file, c.raw, raw);
-    Object.assign(c, s, { raw });
-    if (r.grade === 'again') { retry.add(c); queue.push(c); }
+    stat[r.grade]++;
+    Object.assign(c, parseCardLine(raw));
+    queue = all.filter(item => cardEngine().isDue(item)).sort((a, b) => Date.parse(cardEngine().dueTime(a)) - Date.parse(cardEngine().dueTime(b)));
   }
-  const done = stat.again + stat.good + stat.easy;
+  const done = stat.again + stat.hard + stat.good + stat.easy;
   if (done) {
     const ctx = { projectDir };
-    await appendLearningLog(app, projectDir, `${today} · 刷卡片 ${done} 次：忘了 ${stat.again}、想起来 ${stat.good}、很轻松 ${stat.easy}`).catch((e) => logIssue(app, ctx, '刷卡片写学习日志', e, '卡片排期已保存'));
+    await appendLearningLog(app, projectDir, `${today} · 刷卡片 ${done} 次：忘了 ${stat.again}、费力想起 ${stat.hard}、正常想起 ${stat.good}、轻松想起 ${stat.easy}`).catch((e) => logIssue(app, ctx, '刷卡片写学习日志', e, '卡片排期已保存'));
   }
   const left = (await cardCounts(app, projectDir, name, today)).due;
-  new Notice(`🃏 刷完 ${done} 次（忘了 ${stat.again}、想起来 ${stat.good}、很轻松 ${stat.easy}）${left ? `，还有 ${left} 张到期，下次接着刷` : '，今天的卡片刷完了 🎉'}`, 10000);
+  const nextTime = all.map(c => cardEngine().dueTime(c)).sort()[0];
+  new Notice(`🃏 刷完 ${done} 次（忘了 ${stat.again}、费力 ${stat.hard}、正常 ${stat.good}、轻松 ${stat.easy}）${left ? `，还有 ${left} 张到期` : nextTime ? `，下一张 ${new Date(nextTime).toLocaleString()}，到时可继续` : ''}`, 10000);
+}
+
+async function undoLastCard(app, Notice, projectDir, name) {
+  const cards = await readDeckCards(app, cardPaths(projectDir, name));
+  const latest = cards.filter(c => cardEngine().latestReview(c)).sort((a, b) => Date.parse(cardEngine().latestReview(b).at) - Date.parse(cardEngine().latestReview(a).at))[0];
+  if (!latest) { new Notice('没有可撤销的 FSRS 评分'); return; }
+  await replaceCardLine(app, latest.file, latest.raw, cardEngine().undo(latest));
+  await appendLearningLog(app, projectDir, `${cardEngine().day(new Date())} · 撤销最近一次刷卡评分，已恢复原排期；评分日志保留撤销标记`).catch(() => {});
+  new Notice('已撤销最近一次评分并恢复排期；原评分保留撤销标记', 6000);
 }
 
 // ---------- 把握校准 ----------
@@ -2006,7 +2038,7 @@ async function buildPanelMd(app, ctx) {
   const rows = parseProgressRows(progress);
   const rDays = parseReviewDays(S.reviewIntervals) || [3, 14, 30];
   const due = dueReviews(progress, today, rDays);
-  const cards = await cardCounts(app, projectDir, name, today).catch(() => ({ drafts: 0, due: 0, total: 0 }));
+  const cards = await cardCounts(app, projectDir, name, today);
   const info = await gatherInfo(app, { ...ctx, filePath: '' }, '');
   const d = decideNext(info);
   const weak = parseWeakPoints(progress);
@@ -2878,7 +2910,7 @@ async function gatherInfo(app, ctx, filePath) {
     feynmanDoneStage, pendingMilestoneRound2, preLessonAlert,
     current, nextNo,
     nextPlan: next && blueprint[next.no] ? blueprint[next.no].plan : '精读',
-    cards: { ...(await cardCounts(app, projectDir, ctx.name, today).catch(() => ({ drafts: 0, due: 0, total: 0 }))), seen: cardsSeen(projectDir, today) },
+    cards: { ...(await cardCounts(app, projectDir, ctx.name, today)), seen: cardsSeen(projectDir, today) },
   };
 }
 
@@ -3108,7 +3140,7 @@ async function study(tp, presetAction) {
       const more = [];
       if (isChapter && skill && S.checkMode !== 'none') { more.push([CHECK_LABEL[S.checkMode](S), 'check']); if (S.checkMode !== 'wsl') more.push(['📥 手动粘贴验收结果（自动写回没成功时用）', 'checkPaste']); }
       if (isChapter) more.push(['📝 总结写好了 → 检查并开始测验', 'review'], ['🎓 费曼讲解（可选：讲给新手听，AI 追问 3 次）', 'feynman']);
-      const cc = await cardCounts(app, projectDir, name, today).catch(() => ({ drafts: 0, due: 0, total: 0 }));
+      const cc = await cardCounts(app, projectDir, name, today);
       const skippedRevs = parseSkippedReviews(progress);
       if (isChapter) {
         const curRound = Number(fm.round) || 1;
@@ -3118,6 +3150,7 @@ async function study(tp, presetAction) {
       if (skippedRevs.length) more.push([`⏭ 补做跳过的复习（${skippedRevs.length} 项待补，有空再做）`, 'recallSkipped']);
       more.push(
         [`🃏 刷卡片（${cc.due} 张到期 / 共 ${cc.total} 张）`, 'cards'], [`🃏 审卡片（${cc.drafts} 张待审）`, 'cardAudit'],
+        ['↩ 撤销最近一次刷卡评分', 'cardUndo'],
         ['🧭 接上次的进度', 'resume'], ['🔄 同步划线提问（分析卡点、更新薄弱点）', 'sync'], ['🗺️ 更新知识地图（Canvas）', 'map'], ['🗂️ 重建学习索引（概念词典 / 题目 / 错题本）', 'reindex'], ['📒 重建掌握账本', 'ledger'], ['📊 生成每周简报与交付物清单（0-Token）', 'brief'], ['📋 同步本课回执（收集「没讲清」进漏讲登记）', 'syncReceipt'], ['➕ 补录标准知识点（登记来源并留痕）', 'supplementKp'], ['⚖️ 提交批改申诉（测验文件内写「申诉：…」后触发）', 'appeal'],
         ['📋 学习面板（一页看进度）', 'panel'],
         [window.__studySession ? '⏹ 结束学习会话' : '⏱ 学习会话（beta：自动推进 3 步）', window.__studySession ? 'sessionEnd' : 'session'],
@@ -3169,6 +3202,7 @@ async function study(tp, presetAction) {
     if (action === 'upgrade') return upgradeProject(app, Notice, projectDir, claudeMd, skill);
     if (action === 'cards') { markCardsSeen(projectDir, today, 'review'); return reviewCards(tp, app, Notice, projectDir, name, today); }
     if (action === 'cardAudit') { markCardsSeen(projectDir, today, 'audit'); return auditCards(tp, app, Notice, projectDir, name); }
+    if (action === 'cardUndo') return undoLastCard(app, Notice, projectDir, name);
     if (action === 'feynman') return startFeynman(tp, app, Notice, projectDir, file);
     if (action === 'prep') return prepMenu(tp, app, Notice, ctx);
     if (action === 'health') return healthMenu(tp, app, Notice, ctx, await healthCheck(app, ctx));
@@ -3270,7 +3304,7 @@ async function study(tp, presetAction) {
       ctx.reviewCap = S.reviewCap;
       ctx.dueList = due.length ? due.map((d, i) => `${i < S.reviewCap ? '✔ 本次' : '… 顺延'} ${d.date}（${d.which}）[[${d.link}]]`).join('\n') : '（没有到期的复习）';
       ctx.dueToday = due.slice(0, S.reviewCap);
-      const cc = await cardCounts(app, projectDir, name, today).catch(() => null);
+      const cc = await cardCounts(app, projectDir, name, today);
       ctx.cardLine = cc ? `待审草稿 ${cc.drafts} 张，到期卡片 ${cc.due} 张（共 ${cc.total} 张）` : '（读不到卡片文件，省略卡片相关的计划）';
     }
     if (action === 'review' && file && COV && skill) {
@@ -4197,4 +4231,5 @@ async function newProject(tp, app, Notice) {
 
 study.buildClaudeMd = buildClaudeMd;
 study.buildProgressMd = buildProgressMd;
+study.cards = { parseCardLine, readDeckCards, cardCounts, replaceCardLine, reviewCards, undoLastCard, archiveCard, isolateCardPlugin, loadFSRS };
 module.exports = study;

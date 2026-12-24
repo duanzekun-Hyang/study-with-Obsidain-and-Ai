@@ -3,7 +3,9 @@
     "flashcardTags": [
       "#flashcards"
     ],
-    "flashcardTagsToIgnore": [],
+    "flashcardTagsToIgnore": [
+      "#flashcards/linux运维"
+    ],
     "convertFoldersToDecks": false,
     "burySiblingCards": false,
     "flashcardCardOrder": "DueFirstRandom",
