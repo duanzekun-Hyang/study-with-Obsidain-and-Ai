@@ -1,587 +1,76 @@
 {
-  "nodes": [
-    {
-      "id": "group-m1",
-      "type": "group",
-      "label": "模块一：登录与账号权限（11-02 ～ 11-04）",
-      "x": 0,
-      "y": 0,
-      "width": 2002,
-      "height": 246
-    },
-    {
-      "id": "group-m2",
-      "type": "group",
-      "label": "模块二：磁盘、进程与软件包（11-05 ～ 11-07）",
-      "x": 0,
-      "y": 336,
-      "width": 1672,
-      "height": 246
-    },
-    {
-      "id": "group-m3",
-      "type": "group",
-      "label": "模块三：Shell 脚本与服务管理（11-08 ～ 11-10）",
-      "x": 0,
-      "y": 672,
-      "width": 2002,
-      "height": 246
-    },
-    {
-      "id": "group-m4",
-      "type": "group",
-      "label": "模块四：网络与 Web 服务（11-11 ～ 11-13）",
-      "x": 0,
-      "y": 1008,
-      "width": 2002,
-      "height": 246
-    },
-    {
-      "id": "group-m5",
-      "type": "group",
-      "label": "模块五：容器与应用部署（11-14 ～ 11-16）",
-      "x": 0,
-      "y": 1344,
-      "width": 1672,
-      "height": 246
-    },
-    {
-      "id": "group-m6",
-      "type": "group",
-      "label": "模块六：排障与求职准备（11-17 ～ 11-18）",
-      "x": 0,
-      "y": 1680,
-      "width": 1342,
-      "height": 246
-    },
-    {
-      "id": "legend",
-      "type": "text",
-      "x": 0,
-      "y": -170,
-      "width": 680,
-      "height": 120,
-      "color": "6",
-      "text": "# 🗺️ linux运维 · 知识地图（技能模式）\n进度：已掌握 **0** · 已测验/复习 **12** · 进行中 **0** · 总计 **32**\n颜色：🟢 已掌握 · 🟡 已测验/复习中 · 🔵 读前 · 🔴 有待巩固薄弱点 · ⚪ 未开始"
-    },
-    {
-      "id": "unit-01",
-      "type": "file",
-      "file": "学习/linux运维/章节/01-目录结构与基础命令.md",
-      "x": 36,
-      "y": 60,
-      "width": 280,
-      "height": 150,
-      "color": "1"
-    },
-    {
-      "id": "unit-02",
-      "type": "file",
-      "file": "学习/linux运维/章节/02-文本处理grep-sed-awk.md",
-      "x": 366,
-      "y": 60,
-      "width": 280,
-      "height": 150,
-      "color": "1"
-    },
-    {
-      "id": "unit-03",
-      "type": "file",
-      "file": "学习/linux运维/章节/03-文件权限与umask.md",
-      "x": 696,
-      "y": 60,
-      "width": 280,
-      "height": 150,
-      "color": "1"
-    },
-    {
-      "id": "unit-04",
-      "type": "file",
-      "file": "学习/linux运维/章节/04-用户组与sudo.md",
-      "x": 1026,
-      "y": 60,
-      "width": 280,
-      "height": 150,
-      "color": "1"
-    },
-    {
-      "id": "unit-05",
-      "type": "file",
-      "file": "学习/linux运维/章节/05-SSH登录与密钥.md",
-      "x": 1356,
-      "y": 60,
-      "width": 280,
-      "height": 150,
-      "color": "1"
-    },
-    {
-      "id": "unit-06",
-      "type": "file",
-      "file": "学习/linux运维/章节/06-综合实战P01服务器基线加固.md",
-      "x": 1686,
-      "y": 60,
-      "width": 280,
-      "height": 150,
-      "color": "1"
-    },
-    {
-      "id": "unit-07",
-      "type": "file",
-      "file": "学习/linux运维/章节/07-磁盘分区与挂载.md",
-      "x": 36,
-      "y": 396,
-      "width": 280,
-      "height": 150,
-      "color": "1"
-    },
-    {
-      "id": "unit-08",
-      "type": "file",
-      "file": "学习/linux运维/章节/08-进程资源与信号.md",
-      "x": 366,
-      "y": 396,
-      "width": 280,
-      "height": 150,
-      "color": "1"
-    },
-    {
-      "id": "unit-09",
-      "type": "file",
-      "file": "学习/linux运维/章节/09-软件包与软件源.md",
-      "x": 696,
-      "y": 396,
-      "width": 280,
-      "height": 150,
-      "color": "1"
-    },
-    {
-      "id": "unit-10",
-      "type": "file",
-      "file": "学习/linux运维/章节/10-归档备份与同步.md",
-      "x": 1026,
-      "y": 396,
-      "width": 280,
-      "height": 150,
-      "color": "1"
-    },
-    {
-      "id": "unit-11",
-      "type": "file",
-      "file": "学习/linux运维/章节/11-综合实战服务器体检手工版.md",
-      "x": 1356,
-      "y": 396,
-      "width": 280,
-      "height": 150,
-      "color": "1"
-    },
-    {
-      "id": "unit-12",
-      "type": "file",
-      "file": "学习/linux运维/章节/12-Shell变量条件与循环.md",
-      "x": 36,
-      "y": 732,
-      "width": 280,
-      "height": 150,
-      "color": "1"
-    },
-    {
-      "id": "unit-13",
-      "type": "file",
-      "file": "学习/linux运维/章节/13-函数参数与退出码.md",
-      "x": 366,
-      "y": 732,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-14",
-      "type": "file",
-      "file": "学习/linux运维/章节/14-systemd服务管理.md",
-      "x": 696,
-      "y": 732,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-15",
-      "type": "file",
-      "file": "学习/linux运维/章节/15-journalctl与logrotate.md",
-      "x": 1026,
-      "y": 732,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-16",
-      "type": "file",
-      "file": "学习/linux运维/章节/16-cron与systemd-timer.md",
-      "x": 1356,
-      "y": 732,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-17",
-      "type": "file",
-      "file": "学习/linux运维/章节/17-综合实战服务健康检查脚本.md",
-      "x": 1686,
-      "y": 732,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-18",
-      "type": "file",
-      "file": "学习/linux运维/章节/18-网络基础IP路由与端口.md",
-      "x": 36,
-      "y": 1068,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-19",
-      "type": "file",
-      "file": "学习/linux运维/章节/19-DNS与连通性排查.md",
-      "x": 366,
-      "y": 1068,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-20",
-      "type": "file",
-      "file": "学习/linux运维/章节/20-Nginx站点与反向代理.md",
-      "x": 696,
-      "y": 1068,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-21",
-      "type": "file",
-      "file": "学习/linux运维/章节/21-HTTPS自签证书.md",
-      "x": 1026,
-      "y": 1068,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-22",
-      "type": "file",
-      "file": "学习/linux运维/章节/22-防火墙ufw与安全组.md",
-      "x": 1356,
-      "y": 1068,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-23",
-      "type": "file",
-      "file": "学习/linux运维/章节/23-综合实战P02Web站点HTTPS上线.md",
-      "x": 1686,
-      "y": 1068,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-24",
-      "type": "file",
-      "file": "学习/linux运维/章节/24-Docker回顾.md",
-      "x": 36,
-      "y": 1404,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-25",
-      "type": "file",
-      "file": "学习/linux运维/章节/25-DockerCompose编排.md",
-      "x": 366,
-      "y": 1404,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-26",
-      "type": "file",
-      "file": "学习/linux运维/章节/26-数据库容器与备份.md",
-      "x": 696,
-      "y": 1404,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-27",
-      "type": "file",
-      "file": "学习/linux运维/章节/27-容器资源与日志排查.md",
-      "x": 1026,
-      "y": 1404,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-28",
-      "type": "file",
-      "file": "学习/linux运维/章节/28-综合实战P03Compose应用部署.md",
-      "x": 1356,
-      "y": 1404,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-29",
-      "type": "file",
-      "file": "学习/linux运维/章节/29-分层排障方法.md",
-      "x": 36,
-      "y": 1740,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-30",
-      "type": "file",
-      "file": "学习/linux运维/章节/30-常见故障演练.md",
-      "x": 366,
-      "y": 1740,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-31",
-      "type": "file",
-      "file": "学习/linux运维/章节/31-面试题与项目表述.md",
-      "x": 696,
-      "y": 1740,
-      "width": 280,
-      "height": 150
-    },
-    {
-      "id": "unit-32",
-      "type": "file",
-      "file": "学习/linux运维/章节/32-综合实战P04盲排障.md",
-      "x": 1026,
-      "y": 1740,
-      "width": 280,
-      "height": 150
-    }
-  ],
-  "edges": [
-    {
-      "id": "edge-unit-01-unit-02",
-      "fromNode": "unit-01",
-      "fromSide": "right",
-      "toNode": "unit-02",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-02-unit-03",
-      "fromNode": "unit-02",
-      "fromSide": "right",
-      "toNode": "unit-03",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-03-unit-04",
-      "fromNode": "unit-03",
-      "fromSide": "right",
-      "toNode": "unit-04",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-04-unit-05",
-      "fromNode": "unit-04",
-      "fromSide": "right",
-      "toNode": "unit-05",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-05-unit-06",
-      "fromNode": "unit-05",
-      "fromSide": "right",
-      "toNode": "unit-06",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-group-m1-group-m2",
-      "fromNode": "group-m1",
-      "fromSide": "bottom",
-      "toNode": "group-m2",
-      "toSide": "top"
-    },
-    {
-      "id": "edge-unit-07-unit-08",
-      "fromNode": "unit-07",
-      "fromSide": "right",
-      "toNode": "unit-08",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-08-unit-09",
-      "fromNode": "unit-08",
-      "fromSide": "right",
-      "toNode": "unit-09",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-09-unit-10",
-      "fromNode": "unit-09",
-      "fromSide": "right",
-      "toNode": "unit-10",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-10-unit-11",
-      "fromNode": "unit-10",
-      "fromSide": "right",
-      "toNode": "unit-11",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-group-m2-group-m3",
-      "fromNode": "group-m2",
-      "fromSide": "bottom",
-      "toNode": "group-m3",
-      "toSide": "top"
-    },
-    {
-      "id": "edge-unit-12-unit-13",
-      "fromNode": "unit-12",
-      "fromSide": "right",
-      "toNode": "unit-13",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-13-unit-14",
-      "fromNode": "unit-13",
-      "fromSide": "right",
-      "toNode": "unit-14",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-14-unit-15",
-      "fromNode": "unit-14",
-      "fromSide": "right",
-      "toNode": "unit-15",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-15-unit-16",
-      "fromNode": "unit-15",
-      "fromSide": "right",
-      "toNode": "unit-16",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-16-unit-17",
-      "fromNode": "unit-16",
-      "fromSide": "right",
-      "toNode": "unit-17",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-group-m3-group-m4",
-      "fromNode": "group-m3",
-      "fromSide": "bottom",
-      "toNode": "group-m4",
-      "toSide": "top"
-    },
-    {
-      "id": "edge-unit-18-unit-19",
-      "fromNode": "unit-18",
-      "fromSide": "right",
-      "toNode": "unit-19",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-19-unit-20",
-      "fromNode": "unit-19",
-      "fromSide": "right",
-      "toNode": "unit-20",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-20-unit-21",
-      "fromNode": "unit-20",
-      "fromSide": "right",
-      "toNode": "unit-21",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-21-unit-22",
-      "fromNode": "unit-21",
-      "fromSide": "right",
-      "toNode": "unit-22",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-22-unit-23",
-      "fromNode": "unit-22",
-      "fromSide": "right",
-      "toNode": "unit-23",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-group-m4-group-m5",
-      "fromNode": "group-m4",
-      "fromSide": "bottom",
-      "toNode": "group-m5",
-      "toSide": "top"
-    },
-    {
-      "id": "edge-unit-24-unit-25",
-      "fromNode": "unit-24",
-      "fromSide": "right",
-      "toNode": "unit-25",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-25-unit-26",
-      "fromNode": "unit-25",
-      "fromSide": "right",
-      "toNode": "unit-26",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-26-unit-27",
-      "fromNode": "unit-26",
-      "fromSide": "right",
-      "toNode": "unit-27",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-27-unit-28",
-      "fromNode": "unit-27",
-      "fromSide": "right",
-      "toNode": "unit-28",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-group-m5-group-m6",
-      "fromNode": "group-m5",
-      "fromSide": "bottom",
-      "toNode": "group-m6",
-      "toSide": "top"
-    },
-    {
-      "id": "edge-unit-29-unit-30",
-      "fromNode": "unit-29",
-      "fromSide": "right",
-      "toNode": "unit-30",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-30-unit-31",
-      "fromNode": "unit-30",
-      "fromSide": "right",
-      "toNode": "unit-31",
-      "toSide": "left"
-    },
-    {
-      "id": "edge-unit-31-unit-32",
-      "fromNode": "unit-31",
-      "fromSide": "right",
-      "toNode": "unit-32",
-      "toSide": "left"
-    }
-  ]
+	"nodes":[
+		{"id":"group-m1","type":"group","label":"模块一：登录与账号权限（11-02 ～ 11-04）","x":0,"y":0,"width":2002,"height":246},
+		{"id":"group-m2","type":"group","label":"模块二：磁盘、进程与软件包（11-05 ～ 11-07）","x":0,"y":336,"width":1672,"height":246},
+		{"id":"group-m3","type":"group","label":"模块三：Shell 脚本与服务管理（11-08 ～ 11-10）","x":0,"y":672,"width":2002,"height":246},
+		{"id":"group-m4","type":"group","label":"模块四：网络与 Web 服务（11-11 ～ 11-13）","x":0,"y":1008,"width":2002,"height":246},
+		{"id":"group-m5","type":"group","label":"模块五：容器与应用部署（11-14 ～ 11-16）","x":0,"y":1344,"width":1672,"height":246},
+		{"id":"group-m6","type":"group","label":"模块六：排障与求职准备（11-17 ～ 11-18）","x":0,"y":1680,"width":1342,"height":246},
+		{"id":"legend","type":"text","x":0,"y":-170,"width":680,"height":120,"color":"6","text":"# 🗺️ linux运维 · 知识地图（技能模式）\n进度：已掌握 **0** · 已测验/复习 **12** · 进行中 **0** · 总计 **32**\n颜色：🟢 已掌握 · 🟡 已测验/复习中 · 🔵 读前 · 🔴 有待巩固薄弱点 · ⚪ 未开始"},
+		{"id":"unit-01","type":"file","file":"学习/linux运维/章节/01-目录结构与基础命令.md","x":36,"y":60,"width":280,"height":150,"color":"1"},
+		{"id":"unit-02","type":"file","file":"学习/linux运维/章节/02-文本处理grep-sed-awk.md","x":366,"y":60,"width":280,"height":150,"color":"1"},
+		{"id":"unit-03","type":"file","file":"学习/linux运维/章节/03-文件权限与umask.md","x":696,"y":60,"width":280,"height":150,"color":"1"},
+		{"id":"unit-04","type":"file","file":"学习/linux运维/章节/04-用户组与sudo.md","x":1026,"y":60,"width":280,"height":150,"color":"1"},
+		{"id":"unit-05","type":"file","file":"学习/linux运维/章节/05-SSH登录与密钥.md","x":1356,"y":60,"width":280,"height":150,"color":"1"},
+		{"id":"unit-06","type":"file","file":"学习/linux运维/章节/06-综合实战P01服务器基线加固.md","x":1686,"y":60,"width":280,"height":150,"color":"1"},
+		{"id":"unit-07","type":"file","file":"学习/linux运维/章节/07-磁盘分区与挂载.md","x":36,"y":396,"width":280,"height":150,"color":"1"},
+		{"id":"unit-08","type":"file","file":"学习/linux运维/章节/08-进程资源与信号.md","x":366,"y":396,"width":280,"height":150,"color":"1"},
+		{"id":"unit-09","type":"file","file":"学习/linux运维/章节/09-软件包与软件源.md","x":696,"y":396,"width":280,"height":150,"color":"1"},
+		{"id":"unit-10","type":"file","file":"学习/linux运维/章节/10-归档备份与同步.md","x":1026,"y":396,"width":280,"height":150,"color":"1"},
+		{"id":"unit-11","type":"file","file":"学习/linux运维/章节/11-综合实战服务器体检手工版.md","x":1356,"y":396,"width":280,"height":150,"color":"1"},
+		{"id":"unit-12","type":"file","file":"学习/linux运维/章节/12-Shell变量条件与循环.md","x":36,"y":732,"width":280,"height":150,"color":"1"},
+		{"id":"unit-13","type":"file","file":"学习/linux运维/章节/13-函数参数与退出码.md","x":366,"y":732,"width":280,"height":150},
+		{"id":"unit-14","type":"file","file":"学习/linux运维/章节/14-systemd服务管理.md","x":696,"y":732,"width":280,"height":150},
+		{"id":"unit-15","type":"file","file":"学习/linux运维/章节/15-journalctl与logrotate.md","x":1026,"y":732,"width":280,"height":150},
+		{"id":"unit-16","type":"file","file":"学习/linux运维/章节/16-cron与systemd-timer.md","x":1356,"y":732,"width":280,"height":150},
+		{"id":"unit-17","type":"file","file":"学习/linux运维/章节/17-综合实战服务健康检查脚本.md","x":1686,"y":732,"width":280,"height":150},
+		{"id":"unit-18","type":"file","file":"学习/linux运维/章节/18-网络基础IP路由与端口.md","x":36,"y":1068,"width":280,"height":150},
+		{"id":"unit-19","type":"file","file":"学习/linux运维/章节/19-DNS与连通性排查.md","x":366,"y":1068,"width":280,"height":150},
+		{"id":"unit-20","type":"file","file":"学习/linux运维/章节/20-Nginx站点与反向代理.md","x":696,"y":1068,"width":280,"height":150},
+		{"id":"unit-21","type":"file","file":"学习/linux运维/章节/21-HTTPS自签证书.md","x":1026,"y":1068,"width":280,"height":150},
+		{"id":"unit-22","type":"file","file":"学习/linux运维/章节/22-防火墙ufw与安全组.md","x":1356,"y":1068,"width":280,"height":150},
+		{"id":"unit-23","type":"file","file":"学习/linux运维/章节/23-综合实战P02Web站点HTTPS上线.md","x":1686,"y":1068,"width":280,"height":150},
+		{"id":"unit-24","type":"file","file":"学习/linux运维/章节/24-Docker回顾.md","x":36,"y":1404,"width":280,"height":150},
+		{"id":"unit-25","type":"file","file":"学习/linux运维/章节/25-DockerCompose编排.md","x":366,"y":1404,"width":280,"height":150},
+		{"id":"unit-26","type":"file","file":"学习/linux运维/章节/26-数据库容器与备份.md","x":696,"y":1404,"width":280,"height":150},
+		{"id":"unit-27","type":"file","file":"学习/linux运维/章节/27-容器资源与日志排查.md","x":1026,"y":1404,"width":280,"height":150},
+		{"id":"unit-28","type":"file","file":"学习/linux运维/章节/28-综合实战P03Compose应用部署.md","x":1356,"y":1404,"width":280,"height":150},
+		{"id":"unit-29","type":"file","file":"学习/linux运维/章节/29-分层排障方法.md","x":36,"y":1740,"width":280,"height":150},
+		{"id":"unit-30","type":"file","file":"学习/linux运维/章节/30-常见故障演练.md","x":366,"y":1740,"width":280,"height":150},
+		{"id":"unit-31","type":"file","file":"学习/linux运维/章节/31-面试题与项目表述.md","x":696,"y":1740,"width":280,"height":150},
+		{"id":"unit-32","type":"file","file":"学习/linux运维/章节/32-综合实战P04盲排障.md","x":1026,"y":1740,"width":280,"height":150}
+	],
+	"edges":[
+		{"id":"edge-unit-01-unit-02","fromNode":"unit-01","fromSide":"right","toNode":"unit-02","toSide":"left"},
+		{"id":"edge-unit-02-unit-03","fromNode":"unit-02","fromSide":"right","toNode":"unit-03","toSide":"left"},
+		{"id":"edge-unit-03-unit-04","fromNode":"unit-03","fromSide":"right","toNode":"unit-04","toSide":"left"},
+		{"id":"edge-unit-04-unit-05","fromNode":"unit-04","fromSide":"right","toNode":"unit-05","toSide":"left"},
+		{"id":"edge-unit-05-unit-06","fromNode":"unit-05","fromSide":"right","toNode":"unit-06","toSide":"left"},
+		{"id":"edge-group-m1-group-m2","fromNode":"group-m1","fromSide":"bottom","toNode":"group-m2","toSide":"top"},
+		{"id":"edge-unit-07-unit-08","fromNode":"unit-07","fromSide":"right","toNode":"unit-08","toSide":"left"},
+		{"id":"edge-unit-08-unit-09","fromNode":"unit-08","fromSide":"right","toNode":"unit-09","toSide":"left"},
+		{"id":"edge-unit-09-unit-10","fromNode":"unit-09","fromSide":"right","toNode":"unit-10","toSide":"left"},
+		{"id":"edge-unit-10-unit-11","fromNode":"unit-10","fromSide":"right","toNode":"unit-11","toSide":"left"},
+		{"id":"edge-group-m2-group-m3","fromNode":"group-m2","fromSide":"bottom","toNode":"group-m3","toSide":"top"},
+		{"id":"edge-unit-12-unit-13","fromNode":"unit-12","fromSide":"right","toNode":"unit-13","toSide":"left"},
+		{"id":"edge-unit-13-unit-14","fromNode":"unit-13","fromSide":"right","toNode":"unit-14","toSide":"left"},
+		{"id":"edge-unit-14-unit-15","fromNode":"unit-14","fromSide":"right","toNode":"unit-15","toSide":"left"},
+		{"id":"edge-unit-15-unit-16","fromNode":"unit-15","fromSide":"right","toNode":"unit-16","toSide":"left"},
+		{"id":"edge-unit-16-unit-17","fromNode":"unit-16","fromSide":"right","toNode":"unit-17","toSide":"left"},
+		{"id":"edge-group-m3-group-m4","fromNode":"group-m3","fromSide":"bottom","toNode":"group-m4","toSide":"top"},
+		{"id":"edge-unit-18-unit-19","fromNode":"unit-18","fromSide":"right","toNode":"unit-19","toSide":"left"},
+		{"id":"edge-unit-19-unit-20","fromNode":"unit-19","fromSide":"right","toNode":"unit-20","toSide":"left"},
+		{"id":"edge-unit-20-unit-21","fromNode":"unit-20","fromSide":"right","toNode":"unit-21","toSide":"left"},
+		{"id":"edge-unit-21-unit-22","fromNode":"unit-21","fromSide":"right","toNode":"unit-22","toSide":"left"},
+		{"id":"edge-unit-22-unit-23","fromNode":"unit-22","fromSide":"right","toNode":"unit-23","toSide":"left"},
+		{"id":"edge-group-m4-group-m5","fromNode":"group-m4","fromSide":"bottom","toNode":"group-m5","toSide":"top"},
+		{"id":"edge-unit-24-unit-25","fromNode":"unit-24","fromSide":"right","toNode":"unit-25","toSide":"left"},
+		{"id":"edge-unit-25-unit-26","fromNode":"unit-25","fromSide":"right","toNode":"unit-26","toSide":"left"},
+		{"id":"edge-unit-26-unit-27","fromNode":"unit-26","fromSide":"right","toNode":"unit-27","toSide":"left"},
+		{"id":"edge-unit-27-unit-28","fromNode":"unit-27","fromSide":"right","toNode":"unit-28","toSide":"left"},
+		{"id":"edge-group-m5-group-m6","fromNode":"group-m5","fromSide":"bottom","toNode":"group-m6","toSide":"top"},
+		{"id":"edge-unit-29-unit-30","fromNode":"unit-29","fromSide":"right","toNode":"unit-30","toSide":"left"},
+		{"id":"edge-unit-30-unit-31","fromNode":"unit-30","fromSide":"right","toNode":"unit-31","toSide":"left"},
+		{"id":"edge-unit-31-unit-32","fromNode":"unit-31","fromSide":"right","toNode":"unit-32","toSide":"left"}
+	]
 }
