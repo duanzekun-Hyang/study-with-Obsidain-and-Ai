@@ -8,7 +8,7 @@ reading_language: zh
 ---
 # 学习项目：读书-《共智 co-intelligence》
 
-> 本文件是这个学习项目的说明书（学习工作流 v4.1.0）。AI 助手（Claude Code / Codex / DeepSeek / DeepSeek Harness / Antigravity 等）每次在本文件夹运行时都会先读它。
+> 本文件是这个学习项目的说明书（学习工作流 v4.2.0）。AI 助手（Claude Code / Codex / DeepSeek / DeepSeek Harness / Antigravity 等）每次在本文件夹运行时都会先读它。
 
 ## 关于我和这个项目
 - 学习方式：读书模式（以 资料/ 里的书或网页为准）
