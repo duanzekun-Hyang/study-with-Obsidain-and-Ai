@@ -3,6 +3,16 @@ filters:
     - 'file.inFolder("学习")'
     - 'type == "章节"'
 
+formulas:
+  projection_file: 'file(file.folder.slice(0, -3) + "/课程进度视图.md")'
+  lesson_no: 'file.basename.split("-")[0]'
+  projected: 'formula.projection_file && formula.projection_file.properties.projection_schema == 1'
+  workflow_stage: 'if(formula.projected, formula.projection_file.properties["status_" + formula.lesson_no], status)'
+  workflow_next: 'if(formula.projected, formula.projection_file.properties["next_" + formula.lesson_no], next_review)'
+  workflow_score: 'if(formula.projected, formula.projection_file.properties["score_" + formula.lesson_no], quiz_score)'
+  course: 'link(file.path, if(formula.projected, formula.projection_file.properties["short_" + formula.lesson_no], file.basename))'
+  module: 'if(formula.projected, formula.projection_file.properties["module_" + formula.lesson_no], project)'
+
 properties:
   project:
     displayName: 项目
@@ -10,12 +20,16 @@ properties:
     displayName: 模式
   unit:
     displayName: 序号
-  status:
-    displayName: 状态
-  quiz_score:
+  formula.workflow_stage:
+    displayName: 课程阶段（进度表）
+  formula.workflow_score:
     displayName: 测验得分
-  next_review:
-    displayName: 下次复习
+  formula.workflow_next:
+    displayName: 计划日期（进度表）
+  formula.course:
+    displayName: 课程
+  formula.module:
+    displayName: 模块
   weak_count:
     displayName: 薄弱点数
   concepts:
@@ -32,10 +46,10 @@ views:
         direction: ASC
     order:
       - unit
-      - file.name
-      - status
-      - quiz_score
-      - next_review
+      - formula.course
+      - formula.workflow_stage
+      - formula.workflow_score
+      - formula.workflow_next
       - concepts
       - mode
 
@@ -43,14 +57,14 @@ views:
     name: "进行中（读前）"
     filters:
       and:
-        - 'status == "读前"'
+        - 'formula.workflow_stage == "读前"'
     sort:
       - property: unit
         direction: ASC
     order:
       - project
       - unit
-      - file.name
+      - formula.course
       - concepts
       - file.mtime
 
@@ -58,16 +72,29 @@ views:
     name: "已测验与已掌握"
     filters:
       or:
-        - 'status == "已测验"'
-        - 'status == "复习中"'
-        - 'status == "已掌握"'
+        - 'formula.workflow_stage == "已测验"'
+        - 'formula.workflow_stage == "复习中"'
+        - 'formula.workflow_stage == "已掌握"'
     sort:
       - property: unit
         direction: ASC
     order:
       - project
       - unit
-      - file.name
-      - status
-      - quiz_score
-      - next_review
+      - formula.course
+      - formula.workflow_stage
+      - formula.workflow_score
+      - formula.workflow_next
+  - type: table
+    name: "模块进度（短标题）"
+    groupBy:
+      property: formula.module
+      direction: ASC
+    sort:
+      - property: unit
+        direction: ASC
+    order:
+      - formula.course
+      - formula.workflow_stage
+      - formula.workflow_next
+      - formula.workflow_score

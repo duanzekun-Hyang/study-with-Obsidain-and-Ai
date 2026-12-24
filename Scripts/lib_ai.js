@@ -13,6 +13,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
+const { Buffer } = require('buffer');
 
 const WIN = process.platform === 'win32';
 const BACKENDS = {
@@ -122,9 +123,50 @@ function findClaude(s) {
   global.__studyClaudeWhere = found;
   return found;
 }
+// Codex desktop adds a versioned binary directory that an already-running Obsidian may not inherit.
+// Never cache a failed lookup or persist the versioned path into the user's settings.
+function findCodex(s, options = {}) {
+  const win = options.win === undefined ? WIN : options.win;
+  const io = options.fs || fs, env = options.env || process.env;
+  const home = options.home || os.homedir();
+  const exec = options.execFileSync || require('child_process').execFileSync;
+  const isFile = p => { try { return !!p && io.statSync(p).isFile(); } catch (_) { return false; } };
+  const configured = String(s.codexPath || 'codex').replace(/%([^%]+)%/g, (m,k) => env[k] || env[k.toUpperCase()] || m);
+  if (isFile(configured)) return configured;
+  try {
+    const out = exec(win ? 'where.exe' : 'which', [configured], { encoding: 'utf8', timeout: 3000, windowsHide: true });
+    const found = String(out).split(/\r?\n/).map(x => x.trim()).find(isFile);
+    if (found) return found;
+  } catch (_) {}
+  if (!win) return null;
+  const npm = path.join(env.APPDATA || path.join(home, 'AppData', 'Roaming'), 'npm', 'codex.cmd');
+  if (isFile(npm)) return npm;
+  const desktopRoot = options.desktopRoot || path.join(env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'OpenAI', 'Codex', 'bin');
+  try {
+    const direct = path.join(desktopRoot, 'codex.exe');
+    if (isFile(direct)) return direct;
+    const candidates = io.readdirSync(desktopRoot, { withFileTypes: true }).filter(e => e.isDirectory())
+      .map(e => path.join(desktopRoot, e.name, 'codex.exe')).filter(isFile)
+      .sort((a,b) => io.statSync(b).mtimeMs - io.statSync(a).mtimeMs || a.localeCompare(b));
+    return candidates[0] || null;
+  } catch (_) { return null; }
+}
+function decodeCliOutput(value) {
+  const bytes = Buffer.isBuffer(value) ? value : Buffer.from(String(value || ''), 'utf8');
+  const { TextDecoder } = require('util');
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+  catch (_) { return WIN ? new TextDecoder('gb18030').decode(bytes) : bytes.toString('utf8'); }
+}
+function programError(message) {
+  const error = new Error(message); error.code = 'PROGRAM_NOT_FOUND'; error.phase = 'startup'; return error;
+}
 /** 检查当前后端的程序能不能找到：找到返回 null（顺便把找到的路径写进 s），找不到返回一句说明 */
 function resolveProgram(s) {
-  if (s.backend === 'codex') return null;   // codex 一般在 PATH 里，找不到时调用会给出明确提示
+  if (s.backend === 'codex') {
+    const found = findCodex(s);
+    if (found) { s.codexPath = found; return null; }
+    return `找不到 Codex 程序（配置：${s.codexPath || 'codex'}）。尚未调用模型；请检查本机安装或 codex路径。已检查当前进程 PATH 和桌面版常见位置。`;
+  }
   if (s.backend === 'dsh') {
     const p = findDsh(s);
     if (p) { s.dshPath = p; return null; }
@@ -509,7 +551,7 @@ function run(s, prompt, cwd, opts = {}) {
   const { edit = true, minutes = 10, model = '', progressTitle = '', onProgress = null } = opts;
   const once = () => new Promise((resolve, reject) => {
     let call;
-    if (s.backend !== 'codex') { const miss = resolveProgram(s); if (miss) return reject(new Error(miss)); }
+    const miss = resolveProgram(s); if (miss) return reject(programError(miss));
     try { call = buildCall(s, { edit, model }); } catch (e) { return reject(e); }
     const shell = needShell(call.cmd);
     let child;
@@ -519,6 +561,7 @@ function run(s, prompt, cwd, opts = {}) {
         : spawn(call.cmd, call.args, { cwd, env: { ...process.env, ...call.env }, windowsHide: true });
     } catch (e) { return reject(e); }
     let out = '', err = '', done = false;
+    const rawOut = [], rawErr = [];
     const progressBox = s.backend === 'agy' && progressTitle ? createProgressBox(progressTitle, { minutes }) : null;
     const emitProgress = (status, logLine) => {
       if (progressBox) progressBox.update(status, logLine);
@@ -527,8 +570,9 @@ function run(s, prompt, cwd, opts = {}) {
     const agyState = { buf: '', seenTools: new Set(), textLen: 0, genLogged: false, lastRetryLogAt: 0 };
     const cleanup = () => { clearTimeout(timer); if (progressBox) progressBox.close(); };
     const timer = setTimeout(() => { if (!done) { done = true; cleanup(); try { child.kill(); } catch (_) {} reject(new Error(`超过 ${minutes} 分钟没有完成，已停止`)); } }, minutes * 60 * 1000);
-    child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
+    if (s.backend !== 'codex') child.stdout.setEncoding('utf8');
     child.stdout.on('data', (d) => {
+      if (s.backend === 'codex') rawOut.push(Buffer.isBuffer(d) ? d : Buffer.from(d));
       out += d;
       if (s.backend === 'agy' && (progressBox || onProgress)) {
         agyState.buf += d;
@@ -542,8 +586,9 @@ function run(s, prompt, cwd, opts = {}) {
       }
     });
     child.stderr.on('data', (d) => {
-      err += d;
-      if (err.length > 200000) err = err.slice(-100000);
+      rawErr.push(Buffer.isBuffer(d) ? d : Buffer.from(d));
+      while (rawErr.length > 1 && rawErr.reduce((n,b) => n+b.length,0) > 200000) rawErr.shift();
+      err = decodeCliOutput(Buffer.concat(rawErr));
       if (s.backend === 'agy' && (progressBox || onProgress) && /retry|timeout|deadline exceeded|EOF|reset by peer/i.test(d)) {
         const now = Date.now();
         if (now - agyState.lastRetryLogAt > 15000) {
@@ -555,10 +600,14 @@ function run(s, prompt, cwd, opts = {}) {
     child.on('error', (e) => {
       if (done) return; done = true; cleanup();
       const which = s.backend === 'codex' ? 'codex路径' : s.backend === 'dsh' ? 'dsh路径' : s.backend === 'agy' ? 'agy路径' : 'claude路径';
-      reject(new Error(e.code === 'ENOENT' ? `找不到程序 ${call.cmd}，请检查「学习设置.md」里的 ${which}` : e.message));
+      reject(e.code === 'ENOENT' ? programError(`找不到程序 ${call.cmd}，请检查「学习设置.md」里的 ${which}`) : e);
     });
     child.on('close', (code) => {
       if (done) return; done = true; cleanup();
+      if (s.backend === 'codex') out = decodeCliOutput(Buffer.concat(rawOut));
+      if (code === 9009 || /不是内部或外部命令|is not recognized as an internal or external command/i.test(err + out)) {
+        return reject(programError(`本机无法启动 ${label(s)}，尚未调用模型。请检查程序路径。${(err || out).trim().slice(0, 200)}`));
+      }
       if (s.backend === 'agy') {
         const { result, delta } = parseAgyStream(out);
         if (result && result.status === 'ERROR') {
@@ -738,5 +787,5 @@ function listAgyModels(s) {
 
 // Templater 要求 Scripts 文件夹里每个文件都导出函数，所以导出一个函数并把工具挂在上面
 function lib_ai() { return 'lib_ai 是学习工作流的内部模块，不用直接调用'; }
-Object.assign(lib_ai, { AI_KEYS, AI_HELP, BACKENDS, MODEL_PRESETS, modelPresets, listCodexModels, currentModelLabel, listAgyModels, readAISettings, buildCall, run, terminalLauncher, label, terminalName, resolveProgram, hasNativeSearch, resolveScoutSettings, cleanOutput, quotaError, fixTablePipes, parseAgyEventLine, createProgressBox });
+Object.assign(lib_ai, { AI_KEYS, AI_HELP, BACKENDS, MODEL_PRESETS, modelPresets, listCodexModels, currentModelLabel, listAgyModels, readAISettings, buildCall, run, terminalLauncher, label, terminalName, findCodex, decodeCliOutput, resolveProgram, hasNativeSearch, resolveScoutSettings, cleanOutput, quotaError, fixTablePipes, parseAgyEventLine, createProgressBox });
 module.exports = lib_ai;

@@ -21,6 +21,22 @@ let INDEX = null;
 let LEDGER = null;
 let COV = null;
 let BRIEF = null;
+let PROGRESS_VIEW = null;
+function loadProgressView(app) {
+  const base=app?.vault?.adapter?.getBasePath();
+  const folder=app?.plugins?.plugins?.['templater-obsidian']?.settings?.user_scripts_folder||'Scripts';
+  PROGRESS_VIEW=require(base?path.join(base,folder,'lib_progress_view.js'):path.join(__dirname,'lib_progress_view.js'));
+  return PROGRESS_VIEW;
+}
+async function syncProgressView(app,ctx){
+  const rel=p=>ctx.projectDir?`${ctx.projectDir}/${p}`:p;
+  const progress=await app.vault.adapter.read(rel('进度.md'));
+  const taskMd=await app.vault.adapter.read(rel('项目/任务书.md')).catch(()=>'');
+  const result=(PROGRESS_VIEW||loadProgressView(app)).build({progress,taskMd,projectDir:ctx.projectDir,name:ctx.name,today:ctx.today});
+  const target=rel('课程进度视图.md');
+  if(await app.vault.adapter.read(target).catch(()=>null)!==result.text) await writeFile(app,target,result.text);
+  return result;
+}
 let JUDGE, JUDGE_SCORE, isNone, isEmpty, notShellEnv, addDays, daysBetween, fmtScore,
   parseFrontmatter, getMode, isSkillMode, getBookMeta, extractRubric, judgeOf,
   parseQuizResults, scoreOf, parseEndSections, parseReviewDays, syncProgressReviewHeaders, settleProgressText,
@@ -164,6 +180,7 @@ try { loadCoverage(app); } catch (_) {}
 try { loadBrief(app); } catch (_) {}
   AI = loadAI(app);
   loadFSRS(app);
+  loadProgressView(app);
   const all = [...Object.entries(AI.AI_KEYS).map(([k, [, d]]) => [k, d]), ...Object.entries(KEYS).map(([k, v]) => [k, DEFAULTS[v]])];
   let f = app.vault.getAbstractFileByPath(SETTINGS_FILE);
   if (!f) {
@@ -188,7 +205,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.1.0';
+const VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
 const ANSWER_RE = /\*\*我的回答[^*\n]*\*\*/g;
@@ -973,6 +990,7 @@ async function settleQuiz(app, ctx, file, aiBody) {
   await generateProjectCanvas(app, null, ctx, false).catch(() => {});
   await reindexProject(app, null, ctx, true).catch(() => {});
   await rebuildLedger(app, null, ctx, true).catch(() => {});
+  await syncProgressView(app,ctx).catch(e=>logIssue(app,ctx,'刷新课程进度视图',e,'原始进度和排期未改变，可稍后重建视图'));
   return { ...sc, newCards: end.cards.length };
 }
 
@@ -1366,6 +1384,7 @@ async function appendLearningLog(app, projectDir, line) {
   const f = app.vault.getAbstractFileByPath(projectDir ? `${projectDir}/进度.md` : '进度.md');
   if (!f) return;
   await app.vault.process(f, (c) => c.replace(/\s*$/, '') + `\n- ${line}\n`);
+  if(projectDir) await syncProgressView(app,{projectDir,name:projectDir.split('/').pop(),today:cardEngine().day(new Date())}).catch(()=>{});
 }
 
 async function openPrep(app, projectDir, skill, name) {
@@ -2047,7 +2066,9 @@ async function buildPanelMd(app, ctx) {
   const doneN = rows.filter((r) => /已测验|复习中|已掌握|已略读|已跳过/.test(r.status)).length;
   const quiz = info.quizzes[0];
   const todayMd = await app.vault.adapter.read(rel('今日.md')).catch(() => '');
-  const tasks = todayMd.split('\n').filter((l) => /^\s*-\s*\[ \]/.test(l)).slice(0, 6);
+  const plan=(PROGRESS_VIEW||loadProgressView(app)).planSnapshot(todayMd,today);
+  const tasks=plan.isCurrent?plan.tasks:[];
+  await syncProgressView(app,ctx);
   const qa = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(rel('问答/')))
     .sort((a, b) => ((b.stat && b.stat.mtime) || 0) - ((a.stat && a.stat.mtime) || 0)).slice(0, 3);
   const msg = (await app.vault.adapter.read(rel('助手消息.md')).catch(() => '')).split('\n').filter((l) => /^## /.test(l)).slice(0, 4);
@@ -2066,12 +2087,15 @@ async function buildPanelMd(app, ctx) {
     `- 项目：**${name}**（${skill ? '技能 · 项目驱动' : '读书'}）`,
     ms ? `- 里程碑：${ms}` : '',
     `- 进度：${doneN}/${rows.length} ${skill ? '课' : '章'}已学`,
+    `- 分模块短标题：[[${rel('课程进度视图')}]]（按进度表显示阶段与日期）`,
     `- 下一步：**${d.label}**`,
     refsSummary ? `- 离线参考：${refsSummary}` : '',
     quiz ? `- 进行中的测验：[[${quiz.path.replace(/\.md$/, '')}]]` : '',
     '', '## 今天要做的', '',
     ...(tasks.length ? tasks : ['- 今天还没排计划：按 Ctrl+Shift+S →「☀️ 今日学习」']),
+    ...(!plan.isCurrent&&plan.tasks.length?['',`> [!note]- ${plan.date||'日期未标注'} 的计划快照（不计入今天任务）`,`> 来源：[[${rel('今日')}]]；保留原文与勾选，以下仅为旧任务摘要。`,...plan.tasks.map(l=>'> '+l.replace(/^(\s*-\s*)\[ \]/,'$1未勾选：'))]:[]),
     '', `## 到期复习（${due.length} 项）`, '',
+    '> 来源：进度表的实际计划日期。D+ 是当前周期槽位名称；历史日期保留，不按新周期重算。',
     due.length ? due.slice(0, 8).map((x) => `- ${x.date}（${x.which}）[[${x.link}]]`).join('\n') : '（没有到期的复习）',
     due.length > 8 ? `- …还有 ${due.length - 8} 项` : '',
     '', '## 卡片', '',
@@ -3707,10 +3731,10 @@ async function runAction(app, Notice, tp, action, ctx, file) {
     const fb = FALLBACK[action] ? FALLBACK[action](ctx) : '稍后再试一次';
     if (e && e.code === 'QUOTA') new Notice(`⏸ ${e.message}\n\n先这样继续：${fb}`, 20000);
     else {
-      new Notice(`⚠️ ${S.ai} 这次没能${LABELS[action]}，已记进「待修清单」，不用现在处理。\n先这样继续：${fb}`, 15000);
+      new Notice(e?.phase==='startup'?`⚠️ 本机程序启动失败，尚未调用模型：${e.message}\n本次未生成新题或触发结算。\n先这样继续：${fb}`:`⚠️ ${S.ai} 这次没能${LABELS[action]}，已记进「待修清单」，不用现在处理。\n先这样继续：${fb}`, 15000);
       await logIssue(app, ctx, `${LABELS[action]}（调用 ${S.ai}）`, e, fb);
     }
-    await log(app, ctx, LABELS[action], `> [!warning] 调用 ${S.ai} 失败，已记进 [[${FIX_FILE.replace(/\.md$/, '')}]]\n> 先这样继续：${fb}`);
+    await log(app, ctx, LABELS[action], `> [!warning] ${e?.phase==='startup'?'本机程序启动失败，尚未调用模型；本次未生成新题或触发结算。':`调用 ${S.ai} 失败，`}已记进 [[${FIX_FILE.replace(/\.md$/, '')}]]\n> 先这样继续：${fb}`);
     if (action === 'next' || action === 'resume' || action === 'today') { const f = app.vault.getAbstractFileByPath(rel(ctx.skill ? '路线图.md' : '进度.md')); if (f) await app.workspace.getLeaf(true).openFile(f); }
     return;
   }
@@ -3725,7 +3749,7 @@ async function runAction(app, Notice, tp, action, ctx, file) {
   }
 
   if (action === 'today' || action === 'resume') {
-    const f = await writeFile(app, rel('今日.md'), body + '\n');
+    const f = await (PROGRESS_VIEW||loadProgressView(app)).savePlan(app,ctx,body+'\n');
     await app.workspace.getLeaf(true).openFile(f);
     new Notice('☀️ 今日计划已排好', 5000);
     return;
@@ -4232,4 +4256,5 @@ async function newProject(tp, app, Notice) {
 study.buildClaudeMd = buildClaudeMd;
 study.buildProgressMd = buildProgressMd;
 study.cards = { parseCardLine, readDeckCards, cardCounts, replaceCardLine, reviewCards, undoLastCard, archiveCard, isolateCardPlugin, loadFSRS };
+study.views = { buildPanelMd, syncProgressView, loadSettings, readPrep };
 module.exports = study;

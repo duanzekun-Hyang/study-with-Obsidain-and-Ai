@@ -135,3 +135,8 @@ body[data-study-mode] .study-status-pill::before {
 body[data-study-mode] li.task-list-item[data-task="x"] {
   opacity: 0.62;
 }
+
+/* Generated projection metadata powers Bases; keep the reading view focused on course rows. */
+.markdown-preview-view.study-progress-view .metadata-container {
+  display: none;
+}
