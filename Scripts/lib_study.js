@@ -196,7 +196,7 @@ try { loadBrief(app); } catch (_) {}
   Object.assign(S, DEFAULTS, AI.readAISettings(fm));
   for (const [k, v] of Object.entries(KEYS)) if (fm[k] !== undefined && fm[k] !== null) S[v] = fm[k];
   S.quizQuestions = Number(S.quizQuestions) || 5;
-  S.reviewCap = Math.max(1, Number(S.reviewCap) || 6); S.resumeDays = Math.max(1, Number(S.resumeDays) || 3);
+  S.reviewCap = Math.max(1, Math.min(MAX_RECALL_QUESTIONS, Math.floor(Number(S.reviewCap) || 6))); S.resumeDays = Math.max(1, Number(S.resumeDays) || 3);
   S.auditBatch = Math.max(1, Number(S.auditBatch) || 8);
   S.gradeModel = S.gradeModel || ''; S.askModel = S.askModel || '';
   S.checkMode = normCheckMode(S.checkMode); S.sshHost = String(S.sshHost || '').trim();
@@ -205,7 +205,8 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.2.0';
+const VERSION = 'v4.2.2';
+const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
 const ANSWER_RE = /\*\*我的回答[^*\n]*\*\*/g;
@@ -897,7 +898,8 @@ async function settleQuiz(app, ctx, file, aiBody) {
   const rel = (p) => (ctx.projectDir ? `${ctx.projectDir}/${p}` : p);
   const fm = (app.metadataCache.getFileCache(file) || {}).frontmatter || {};
   const content = await readLatest(app, file);
-  const results = parseQuizResults(content);
+  const isMappedReview = fm.kind === '复习' && Number(fm.review_questions) > 0;
+  const results = parseQuizResults(content).filter((r) => !isMappedReview || (r.conf && r.q <= Number(fm.review_questions)));
   const sc = scoreOf(results);
   const end = parseEndSections(aiBody);
   // 硬限额：每道非 ✅ 的题最多记 1 条概念级薄弱点与 1 张卡片；全 ✅ 时新增为 0
@@ -914,25 +916,24 @@ async function settleQuiz(app, ctx, file, aiBody) {
   const kind = fm.kind === '复习' ? '复习' : '读后';
   const quizLink = file.path.replace(/\.md$/, '');
   const chapter = String(fm.chapter || '').replace(/^"?\[\[|\]\]"?$/g, '').split('|')[0];
-  const review = (Array.isArray(fm.review) ? fm.review : []).map((x) => { const [link, which, date] = String(x).split('|'); return { link, which, date }; });
+  const review = (Array.isArray(fm.review) ? fm.review : []).flatMap((x, i) => {
+    const [link, which, date] = String(x).split('|');
+    if (!link || !which || !date || (isMappedReview && !results.some((r) => r.q === i + 1))) return [];
+    return [{ link, which, date, mode: fm.review_mode }];
+  });
   const today = ctx.today;
   // 1. 进度表（数字由脚本算，支持学习设置里的自定义「复习周期」）
   const reviewDays = parseReviewDays(S.reviewIntervals) || [3, 14, 30];
   const prog = app.vault.getAbstractFileByPath(rel('进度.md'));
   let changed = [];
+  let completedReviews = [];
   if (prog && sc.total) {
     await app.vault.process(prog, (c) => {
-      const hdr = syncProgressReviewHeaders(c, reviewDays).text;
+      const hdr = kind === '复习' ? c : syncProgressReviewHeaders(c, reviewDays).text;
       const r = settleProgressText(hdr, { kind, chapter, review, today, score: sc.text, weak: end.weak, solid: end.solid, quiz: quizLink, reviewDays });
       changed = r.changed;
-      let nextText = r.text;
-      if (kind === '复习' && review.length) {
-        for (const rev of review) {
-          const sig = `| [[${String(rev.link || '').replace(/\.md$/, '')}]] | ${rev.which} |`;
-          nextText = nextText.split('\n').map((l) => (l.includes(sig) ? l.replace(/\|\s*待补\s*\|\s*$/, '| 已补回 |') : l)).join('\n');
-        }
-      }
-      return nextText;
+      completedReviews = r.completedReviews;
+      return r.text;
     });
   }
   // 2. 章节笔记的「测验记录」
@@ -940,7 +941,7 @@ async function settleQuiz(app, ctx, file, aiBody) {
     const note = app.vault.getAbstractFileByPath(chapter + '.md');
     if (note) await app.vault.process(note, (c) => c.split('\n').map((l) => (l.includes(quizLink) ? l.replace(/（进行中）|\(进行中\)|（[\d.]+\/\d+[^）]*）\s*$/, `（${sc.text}）`) : l)).join('\n'));
   } else {
-    for (const r of review) {
+    for (const r of completedReviews) {
       const note = app.vault.getAbstractFileByPath(r.link + '.md');
       if (note) await app.vault.process(note, (c) => (c.includes(quizLink) ? c : c.replace(/\s*$/, '') + `\n- ${today} 复习（${r.which}）：[[${quizLink}]] ${sc.text}\n`));
     }
@@ -1605,7 +1606,7 @@ function buildClaudeMdFromAbout({ name, skill, about, projectDir, bookProfile = 
 - 效果：保留我的主动思考权，用我的「我的猜测」「阅读过程记录」「我的总结」作主要对话材料。`;
   return `${fmLines}# 学习项目：${name}
 
-> 本文件是这个学习项目的说明书（学习工作流 ${VERSION}）。AI 助手（Claude Code / Codex / DeepSeek / DeepSeek Harness / Antigravity 等）每次在本文件夹运行时都会先读它。
+> 本文件是这个学习项目的说明书（学习工作流 ${PROJECT_TEMPLATE_VERSION}）。AI 助手（Claude Code / Codex / DeepSeek / DeepSeek Harness / Antigravity 等）每次在本文件夹运行时都会先读它。
 
 ${about.trim()}
 
@@ -2280,6 +2281,25 @@ ${QUESTION_FORMAT}
 3. 题目会一道一道展示给我，题目之间不要互相泄露答案；后面的题可以比前面的难一点。
 4. 有 2 个小问时，每个小问单独一行写成 \`> 1. ……？\`、\`> 2. ……？\`（以问号结尾）；要我写命令的小问写明「……的命令？」（脚本会自动放代码块）；整道题只要一条命令时题型写「命令」。「**我的回答：**」后面什么都不要写。`;
 
+const MAX_RECALL_QUESTIONS = 6;
+
+function recallTitle(ctx) {
+  if (ctx.recallMode === 'knowledge') return '知识点巩固';
+  return ctx.recallMode === 'skipped' ? '补做跳过的复习' : '今日复习';
+}
+
+function recallTargets(ctx) {
+  if (ctx.recallMode === 'knowledge') {
+    return ctx.recallKnowledge.map((k) => `${k.id} ${k.name}（${k.unit ? `第 ${k.unit} 课，` : ''}${k.status}）`);
+  }
+  return ctx.dueToday.map((d) => `[[${d.link}]]（${d.which}，原定 ${d.date}）`);
+}
+
+function invalidReviewNote(text) {
+  return !/^## 第\s*1\s*题(?:\s|$)/m.test(text) && !/^## 测验总结/m.test(text)
+    && ![...text.matchAll(ANSWER_RE)].length;
+}
+
 const ACTIONS = {
   today: (ctx) => header('今日学习', ctx) + `我今天的状态：${ctx.state}
 步骤：
@@ -2486,16 +2506,14 @@ STOP: 请先在「我的总结」里自己写 5 行左右，再提交
    - 每题必须附带 2～3 条明确的【得分点】，只覆盖题干直接提问的核心点。
 输出：${bankFormat(S.quizQuestions, '先用 1～3 句话概括总结的检查结论（以 > [!summary] 总结检查 开头的提示框，并提示我详细反馈在笔记「AI 反馈」里）。')}`,
 
-  recall: (ctx) => header('今日复习', ctx) + `复习测验文件由脚本创建，路径是：${ctx.quizPath}
-步骤：
-1. 这次只复习下面这些（脚本按「最早到期的先做」挑好了，每次最多 ${ctx.reviewCap} 项；其余到期的留到下一次，不要放进这次）：
-${ctx.dueToday.map((d) => `   - [[${d.link}]]（${d.which}，计划日期 ${d.date}${d.date < ctx.today ? `，已过期 ${daysBetween(d.date, ctx.today)} 天` : ''}）`).join('\n')}
-2. 设计复习题。每个到期${ctx.unit}出 1～2 道聚焦题（每次复习总题数控制在 6 题以内），优先考它的「待巩固」薄弱点（标了「高把握错误」的最优先）和本${ctx.unit}最核心的机制/高频用法${ctx.kindHint}；每题最多 1～2 个小问，不要出笼统的「一次默写 3 个要点并各配命令」这种大拼盘题。多个${ctx.unit}的题交错排列。
-   **出题前先读 测验/ 里这些${ctx.unit}以前的测验和复习文件**，同一个知识点换角度出变式题（换场景、换数据、反过来问、改成应用或排障），不要重复原题。
-输出：${bankFormat('N', `先写一个提示框：
-> [!info] 本次复习：[[到期${ctx.unit}1完整路径]]、[[...]]
-> 计划：共 N 题。${ctx.dueList.includes('… 顺延') ? '还有到期复习顺延到下一次（每次最多 ' + ctx.reviewCap + ' 项，最早到期的先做）。' : ''}
-`)}`,
+  recall: (ctx) => header(recallTitle(ctx), ctx) + `${recallTitle(ctx)}的范围由脚本确定。只读取资料，直接输出题库。
+下面第 N 项必须对应第 N 题，每项恰好出 1 道题，不增删、不重排：
+${recallTargets(ctx).map((label, i) => `${i + 1}. ${label}`).join('\n')}
+
+${ctx.recallMode === 'knowledge' ? '只围绕列出的知识点出题。列出的课号用于查找对应讲义，无需日历到期项。' : '优先考对应课里的待巩固薄弱点（高把握错误优先）和核心机制。'}
+先读相关讲义。有历史测验时查阅旧题，再换场景或角度出题，控制在 15 分钟内。
+历史测验缺失时照常根据讲义出题。讲义等材料确实不足以出题时，只输出 STOP: 并说明缺少的资料。
+输出：${bankFormat(recallTargets(ctx).length, '')}`,
 
   grade: (ctx) => header('批改', ctx) + `${ctx.kind === '费曼' ? '' : `【当前待批改单题切片（第 ${ctx.qno} 题）——请只针对这一题判分，严禁把其他题的回答或把握度串到本题】
 """
@@ -2525,7 +2543,7 @@ ${ctx.answerKind === 'stuck' && ctx.stuckParts && ctx.stuckParts.length ? `第 $
 反馈格式与字数硬约束（整题反馈控制在 **150～250 字** 以内，简明直接，禁止写长篇大论）：
 1. 直接指出哪些得分点答对了、哪一环出错或遗漏（先单独写一行 \`> 错因类型：知识错误 | 表达不完整 | 审题问题 | 题目/批改问题\` 四选一，答对可省略；若属于知识错误，再给出一句正确写法/思考路径）；我若有合理的不同解释，先说明成立条件，不机械判错。
 2. 得分点之外若有一句值得提醒的延伸细节，单独放在提示框最后一行 \`> 💡 补充：……\`，**绝不影响判定档位**。
-${ctx.hasNext ? '下一题脚本已经展示给我了，测验还没结束：你只输出这道题的反馈，不要出新题，不要写「测验总结」，不要修改任何文件，也不要输出 STATUS 行。' : `题库里已经没有预先出好的题了：
+${ctx.hasNext ? '下一题脚本已经展示给我了，测验还没结束：你只输出这道题的反馈，不要出新题，不要写「测验总结」，不要修改任何文件，也不要输出 STATUS 行。' : ctx.plannedReview ? '这是预定题库的最后一道题，或我已主动结束。请按「结束时」输出，禁止再出题。' : `题库里已经没有预先出好的题了：
 - 如果这次测验已答题数还不够（读后测验约 ${S.quizQuestions} 题；复习按文件开头的计划），在反馈后空一行，再出一道新题，格式：
 ${QUESTION_FORMAT}
   （新题最后一行必须是单独的「**我的回答：**」，后面什么都不写；不要让我标把握，脚本会问。）
@@ -2854,6 +2872,16 @@ async function refsMenu(tp, app, Notice, ctx, perform) {
 }
 
 // ---------- ▶ 继续学习：脚本判断下一步，学习者只管学 ----------
+async function findOpenReview(app, projectDir) {
+  const prefix = projectDir ? `${projectDir}/测验/` : '测验/';
+  for (const f of app.vault.getMarkdownFiles()) {
+    if (!f.path.startsWith(prefix)) continue;
+    const fm = app.metadataCache.getFileCache(f)?.frontmatter;
+    if (fm?.kind === '复习' && fm.status === '进行中' && !invalidReviewNote(await app.vault.cachedRead(f))) return f;
+  }
+  return null;
+}
+
 // 顺序就是学习流程的依赖关系：准备 → 路线图 / 导入 → （隔太久先接上）→ 没做完的测验 → 到期复习 → 正在学的那一课 → 新的一课。
 // 能替你做的自动做（建 准备.md、生成路线图、跑环境探测），只有必须你亲自做的事才停下来，而且一次只说一件。
 async function collectBookStats(app, projectDir) {
@@ -2881,10 +2909,14 @@ async function gatherInfo(app, ctx, filePath) {
   const blueprint = !skill ? parseBlueprintRows(blueprintMd) : {};
   const hasBlueprint = Object.keys(blueprint).length > 0;
   const md = app.vault.getMarkdownFiles();
-  const quizzes = md.filter((f) => f.path.startsWith(rel('测验/'))).filter((f) => {
-    const fm = (app.metadataCache.getFileCache(f) || {}).frontmatter || {};
-    return fm.type === '测验' && fm.status === '进行中';
-  }).sort((a, b) => ((b.stat && b.stat.mtime) || 0) - ((a.stat && a.stat.mtime) || 0));
+  const quizzes = [];
+  for (const f of md.filter((f) => f.path.startsWith(rel('测验/')))) {
+    const fm = app.metadataCache.getFileCache(f)?.frontmatter;
+    if (fm?.type !== '测验' || fm.status !== '进行中') continue;
+    if (fm.kind === '复习' && invalidReviewNote(await app.vault.cachedRead(f))) continue;
+    quizzes.push(f);
+  }
+  quizzes.sort((a, b) => (b.stat?.mtime || 0) - (a.stat?.mtime || 0));
   let books = [];
   try { books = ((await app.vault.adapter.list(rel('资料/原书'))).files || []).map((f) => f.split('/').pop()).filter((f) => /\.(epub|pdf)$/i.test(f)); } catch (_) {}
   const openNo = (String(filePath || '').startsWith(rel('章节/')) && (String(filePath).split('/').pop().match(/^(\d+)/) || [])[1]) || null;
@@ -3079,13 +3111,13 @@ async function continueLearning(tp, app, Notice, ctx, perform) {
 
 // ---------- 自动升级：装好新版本后，旧项目第一次使用时自动升级（每次打开 Obsidian 只检查一次） ----------
 async function autoUpgradeAll(app, Notice) {
-  if (window.__studyUpgraded === VERSION) return;
-  window.__studyUpgraded = VERSION;
+  if (window.__studyUpgraded === PROJECT_TEMPLATE_VERSION) return;
+  window.__studyUpgraded = PROJECT_TEMPLATE_VERSION;
   const done = [];
   for (const f of app.vault.getMarkdownFiles().filter((x) => x.name === PROJECT_MARK)) {
     try {
       const c = await app.vault.read(f);
-      if (!/学习工作流 v\d/.test(c) || c.includes(`学习工作流 ${VERSION}`)) continue;
+      if (!/学习工作流 v\d/.test(c) || c.includes(`学习工作流 ${PROJECT_TEMPLATE_VERSION}`)) continue;
       const dir = f.parent ? f.parent.path : '';
       await upgradeProject(app, Notice, dir === '/' ? '' : dir, c, isSkillMode(c), true);
       done.push(dir.split('/').pop());
@@ -3324,33 +3356,42 @@ async function study(tp, presetAction) {
       if (!summaryWritten(await app.vault.read(file))) { await app.workspace.getLeaf(true).openFile(file); new Notice('「我的总结」还是空的：合上讲义，用自己的话写 5 行左右再提交', 8000); return; }
     }
     if (action === 'today' || action === 'resume') ctx.prepStatus = '前置检查（脚本算好的，开始新内容前要满足）：\n' + readinessReport(ready, '准备情况').replace(/\*\*/g, '');
-    if (action === 'today' || action === 'resume' || action === 'recall') {
+    if (action === 'today' || action === 'resume') {
       ctx.reviewCap = S.reviewCap;
       ctx.dueList = due.length ? due.map((d, i) => `${i < S.reviewCap ? '✔ 本次' : '… 顺延'} ${d.date}（${d.which}）[[${d.link}]]`).join('\n') : '（没有到期的复习）';
-      ctx.dueToday = due.slice(0, S.reviewCap);
       const cc = await cardCounts(app, projectDir, name, today);
       ctx.cardLine = cc ? `待审草稿 ${cc.drafts} 张，到期卡片 ${cc.due} 张（共 ${cc.total} 张）` : '（读不到卡片文件，省略卡片相关的计划）';
     }
     if (action === 'review' && file && COV && skill) {
       await syncLessonReceipt(app, null, ctx, file).catch(() => {});
     }
-    if (action === 'recall' && !due.length) {
-      if (LEDGER && (opt.fromPreLesson || skill)) {
-        const stdText = await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => '');
-        const lRes = LEDGER.buildMasteryLedger({ projectDir, projectName: name, dictText: await app.vault.adapter.read(rel('概念词表.md')).catch(() => ''), standardText: stdText, progressText: progress, quizFiles: [], today });
-        const kpPicks = LEDGER.selectDueKpRecall({ records: lRes.records, today, cap: S.reviewCap });
-        if (kpPicks.length) {
-          ctx.dueToday = [];
-          ctx.dueList = '【按掌握账本知识点抽题（今日无日历到期项，直接攻克最高优先不稳知识点，控制在 15 分钟内，排除点到项）】\n' + kpPicks.map((k) => `- ${k.id} ${k.name}（${k.status}）`).join('\n');
-          ctx.quizPath = rel(`测验/知识点巩固 ${tp.date.now('YYYYMMDD-HHmm')}.md`);
-        } else {
-          new Notice('ℹ️ 今天没有要复习的，掌握账本也无不稳知识点', 6000); return;
-        }
-      } else {
-        new Notice('ℹ️ 今天没有要复习的', 6000); return;
+    if (action === 'recall' || action === 'recallSkipped') {
+      const existing = await findOpenReview(app, projectDir);
+      if (existing) {
+        await app.workspace.getLeaf(true).openFile(existing);
+        new Notice('请先继续上次的复习，或在回答处写「结束」并提交。', 7000);
+        return;
       }
     }
-    if (action === 'recall' && due.length) {
+    if (action === 'recall' && (opt.fromPreLesson || !due.length)) {
+      if (LEDGER && (opt.fromPreLesson || skill)) {
+        const quizFiles = await Promise.all(app.vault.getMarkdownFiles()
+          .filter((f) => f.path.startsWith(rel('测验/')) && !f.path.includes('/.题库/'))
+          .map(async (f) => ({ path: f.path, content: await app.vault.cachedRead(f).catch(() => '') })));
+        const ledger = LEDGER.buildMasteryLedger({
+          projectDir, projectName: name, progressText: progress, quizFiles, today,
+          dictText: await app.vault.adapter.read(rel('概念词表.md')).catch(() => ''),
+          standardText: await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => ''),
+        });
+        ctx.recallKnowledge = LEDGER.selectDueKpRecall({ records: ledger.records, today, cap: S.reviewCap });
+      }
+      if (!ctx.recallKnowledge?.length) {
+        new Notice('ℹ️ 当前没有需要巩固的知识点。', 6000);
+        return;
+      }
+      ctx.recallMode = 'knowledge';
+    }
+    if (action === 'recall' && due.length && !ctx.recallMode) {
       const batchDue = due.slice(0, S.reviewCap);
       const choice = await tp.system.suggester(
         [
@@ -3364,14 +3405,6 @@ async function study(tp, presetAction) {
       );
       if (!choice) return;
       if (choice === 'cards') { markCardsSeen(projectDir, today, 'review'); return reviewCards(tp, app, Notice, projectDir, name, today); }
-      if (choice === 'go' && LEDGER) {
-        const stdText = await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => '');
-        const lRes = LEDGER.buildMasteryLedger({ projectDir, projectName: name, dictText: await app.vault.adapter.read(rel('概念词表.md')).catch(() => ''), standardText: stdText, progressText: progress, quizFiles: [], today });
-        const kpPicks = LEDGER.selectDueKpRecall({ records: lRes.records, today, cap: S.reviewCap });
-        if (kpPicks.length) {
-          ctx.dueList = `${ctx.dueList || ''}\n\n【优先按掌握账本知识点抽题（控制在 15 分钟内，排除点到项）】\n` + kpPicks.map((k) => `- ${k.id} ${k.name}（${k.status}）`).join('\n');
-        }
-      }
       if (choice === 'skip') {
         const pf = app.vault.getAbstractFileByPath(rel('进度.md'));
         let cnt = 0;
@@ -3382,18 +3415,21 @@ async function study(tp, presetAction) {
             return r.text;
           });
         }
+        if (!cnt) { new Notice('到期列表已变化，请重新打开「今日复习」。', 7000); return; }
         await appendLearningLog(app, projectDir, `${today} · ⏭ 跳过本次 ${cnt} 项到期复习（已记入「跳过的复习」待有空补回）`);
         new Notice(`⏭ 已跳过 ${cnt} 项复习并记录到「进度.md → 跳过的复习」，以后有空时可在「⋯ 更多 → ⏭ 补做跳过的复习」随时补回`, 10000);
         return;
       }
+      ctx.recallMode = 'calendar';
+      ctx.dueToday = batchDue;
+      ctx.recallDeferred = due.length - batchDue.length;
     }
     if (action === 'recallSkipped') {
       const skippedList = parseSkippedReviews(progress);
       if (!skippedList.length) { new Notice('🎉 没有待补回的跳过复习！', 6000); return; }
-      ctx.reviewCap = S.reviewCap;
+      ctx.recallMode = 'skipped';
       ctx.dueToday = skippedList.slice(0, S.reviewCap);
-      ctx.dueList = ctx.dueToday.map((d) => `✔ 本次补回 ${d.date}（${d.which}）[[${d.link}]]`).join('\n');
-      ctx.quizPath = rel(`测验/复习 ${tp.date.now('YYYYMMDD-HHmm')}.md`);
+      ctx.recallDeferred = skippedList.length - ctx.dueToday.length;
       action = 'recall';
     }
     if (action === 'today' || action === 'resume') {
@@ -3409,12 +3445,17 @@ async function study(tp, presetAction) {
       Object.assign(ctx, sub);
     }
     if (action === 'review') ctx.quizPath = rel(`测验/${safeName(file.basename)} 读后 ${tp.date.now('YYYYMMDD-HHmm')}.md`);
-    if (action === 'recall') ctx.quizPath = rel(`测验/复习 ${tp.date.now('YYYYMMDD-HHmm')}.md`);
+    if (action === 'recall') {
+      const stem = rel(`测验/${ctx.recallMode === 'calendar' ? '复习' : recallTitle(ctx)} ${tp.date.now('YYYYMMDD-HHmm')}`);
+      ctx.quizPath = stem + '.md';
+      for (let i = 2; app.vault.getAbstractFileByPath(ctx.quizPath); i++) ctx.quizPath = `${stem}-${i}.md`;
+    }
     if (action === 'message') {
       const msg = await tp.system.prompt('想让 AI 做什么？（可以多行）', '', false, true);
       if (!msg || !msg.trim()) return;
       ctx.message = msg.trim();
     }
+    if (window.__studyBusy.has(projectDir)) { new Notice('⏳ 这个项目上一个请求还在处理，请稍后再试'); return; }
     window.__studyBusy.add(projectDir);
     setTimeout(() => {
       const job = action === 'submit' ? runSubmit(app, Notice, ctx, file) : runAction(app, Notice, tp, action, ctx, file);
@@ -3445,7 +3486,8 @@ async function study(tp, presetAction) {
     let issues = [];
     try { issues = await healthCheck(app, baseCtx); } catch (e) { await logIssue(app, baseCtx, '体检', e, '跳过体检'); }
     if (issues.length) items.push([`🩺 发现 ${issues.length} 个问题，选这里处理（${issues[0].label.slice(0, 30)}…）`, 'health']);
-    if (fmOf(active).type === '测验') {
+    if (fmOf(active).type === '测验' && fmOf(active).status !== '生成失败'
+      && !(fmOf(active).kind === '复习' && invalidReviewNote(await app.vault.cachedRead(active)))) {
       let pending = fmOf(active).status !== '已完成';
       if (!pending) { try { pending = hasPendingAnswer(await app.vault.read(active)); } catch (_) {} }
       if (pending) items.push(['✅ 提交回答', 'submit']);
@@ -3570,6 +3612,11 @@ async function pickConfidence(tp, qno) {
 
 async function prepareSubmit(tp, app, Notice, file) {
   let content = await readLatest(app, file);
+  const fm = app.metadataCache.getFileCache(file)?.frontmatter;
+  if (fm?.kind === '复习' && (fm.status === '生成失败' || invalidReviewNote(content))) {
+    new Notice('这份复习没有生成题目，请从「今日复习」重新开始。', 7000);
+    return null;
+  }
   const fixed = ensureAnswerMark(content);
   if (fixed !== content.trimEnd()) {      // 最后一题缺「我的回答」：先补上，再按这一题提交
     await flushEditors(app, file);
@@ -3598,6 +3645,10 @@ async function prepareSubmit(tp, app, Notice, file) {
     if (!confidence) return null;
   }
   const bank = await readBank(app, file.path);
+  if (answerKind === 'normal' && Number(fm?.review_questions) > Number(qno) && !bank.length) {
+    new Notice('复习题库缺少后续题目。可写「结束」提交，已批改的题仍可结算。', 10000);
+    return null;
+  }
   return { qno, answerKind, confidence, bank, kind, answerEnd: content.length, stuckParts };
 }
 
@@ -3629,6 +3680,9 @@ async function gradeQuestionInner(app, Notice, ctx, file, ph) {
   ctx.content = await readLatest(app, file);
   const cwd = path.join(app.vault.adapter.getBasePath(), ctx.projectDir);
   const feynman = ctx.kind === '费曼';
+  const fm = app.metadataCache.getFileCache(file)?.frontmatter || {};
+  const planned = Number(fm.review_questions);
+  ctx.plannedReview = fm.kind === '复习' && planned > 0;
   if (!feynman) {
     ctx.questionSlice = sliceQuestion(ctx.content, ctx.qno);
     const rubrics = await readRubrics(app, file.path);
@@ -3657,9 +3711,16 @@ async function gradeQuestionInner(app, Notice, ctx, file, ph) {
   const parsed = parseOutput(out);
   const ctl = parsed.ctl;
   let body = parsed.body;
-  const finished = ctl.STATUS && ctl.STATUS.includes('完成');
+  if (ctx.plannedReview && ctx.answerKind === 'normal' && !judgeOf(body)) {
+    await replaceOrAppend(app, file, ph, `> [!warning] 第 ${ctx.qno} 题这次没批改上（AI 未返回有效判定）\n> 请按 Ctrl+Shift+S，从「🩺」重新批改这一题。`);
+    new Notice(`⚠️ 第 ${ctx.qno} 题需要重新批改，可从「🩺」重试。`, 10000);
+    return;
+  }
+  const finished = ctx.plannedReview
+    ? ctx.answerKind === 'end' || (ctx.answerKind === 'normal' && Number(ctx.qno) === planned && Boolean(judgeOf(body)))
+    : ctl.STATUS && ctl.STATUS.includes('完成');
   // 动态追加新题时，同样剥离并保存【得分点】
-  if (!feynman && !finished && /【得分点】/.test(body)) {
+  if (!feynman && !ctx.plannedReview && !finished && /【得分点】/.test(body)) {
     const ex = extractRubric(body, Number(ctx.qno) + 1);
     body = ex.clean;
     if (ex.qno && ex.rubric) {
@@ -3668,6 +3729,7 @@ async function gradeQuestionInner(app, Notice, ctx, file, ph) {
       await writeRubrics(app, file.path, rubrics).catch(() => {});
     }
   }
+  if (ctx.plannedReview) body = body.split(/^## 第\s*\d+\s*题/m)[0].trimEnd();
   const end = feynman ? null : parseEndSections(body);
   // 高把握错误（把握 ≥4 且判 ❌）：脚本确定性追加 1 句话错因归因，打断浅层浏览
   const hiWrongNote = (!feynman && ctx.answerKind === 'normal' && judgeOf(body) === '❌' && Number(ctx.confidence) >= 4 && !body.includes('高把握错因归因'))
@@ -3698,7 +3760,7 @@ async function gradeQuestionInner(app, Notice, ctx, file, ph) {
     try { sc = await settleQuiz(app, ctx, file, body); }
     catch (e) { await logIssue(app, ctx, '测验结算', e, '测验内容都在，稍后用「🩺 体检」重新结算'); }
     const nCards = sc && typeof sc.newCards === 'number' ? sc.newCards : end.cards.length;
-    new Notice(sc ? `🎉 测验完成！得分 ${sc.text}，复习日期已排好。${nCards ? `有 ${nCards} 张新卡片，按「▶ 继续学习」审一下` : ''}` : '⚠️ 测验结算出了点问题，已记进待修清单', 10000);
+    new Notice(sc ? `🎉 测验完成！得分 ${sc.text}。${nCards ? `有 ${nCards} 张新卡片，按「▶ 继续学习」审一下` : ''}` : '⚠️ 测验结算出了点问题，已记进待修清单', 10000);
     await log(app, ctx, '测验完成', `[[${file.path.replace(/\.md$/, '')}]]${sc ? ` 得分 ${sc.text}` : ''}`);
   } else new Notice(`✅ 第 ${ctx.qno} 题已批改`, 4000);
 }
@@ -3715,7 +3777,7 @@ async function runAction(app, Notice, tp, action, ctx, file) {
   const runSettings = scout ? scout.settings : S;
   const runLabel = scout ? scout.label : S.ai;
   const waitNotice = runSettings.backend === 'agy' ? null : new Notice(`⏳ ${runLabel} 正在${LABELS[action]}…（可以继续看别的笔记）`, 0);
-  const readOnly = action === 'today' || action === 'map' || action === 'resume';
+  const readOnly = ['today', 'map', 'resume', 'recall'].includes(action);
   let out;
   const started = Date.now();
   try {
@@ -3778,13 +3840,27 @@ async function runAction(app, Notice, tp, action, ctx, file) {
     let intro = '', rawQuestions = parts;
     if (parts.length && !/^## 第/.test(parts[0])) { intro = parts[0]; rawQuestions = parts.slice(1); }
     if (!rawQuestions.length) { rawQuestions = [intro]; intro = ''; }   // 没按格式分隔：整段当作第 1 题
+    if (action === 'recall') {
+      rawQuestions = CORE.parseRecallBank(body, recallTargets(ctx).length);
+      if (!rawQuestions) {
+        const message = '复习题未生成完整，请重新开始本次复习。';
+        new Notice(`⚠️ ${message}`, 10000);
+        await logIssue(app, ctx, LABELS[action], new Error('题库的题数、题号、题干或得分点不符合本次复习范围'), message);
+        return;
+      }
+      intro = [
+        `> [!info] ${recallTitle(ctx)} · 共 ${rawQuestions.length} 题`,
+        ...recallTargets(ctx).map((label, i) => `> ${i + 1}. ${label}`),
+        ...(ctx.recallDeferred ? [`> 还有 ${ctx.recallDeferred} 项留到下一次。`] : []),
+      ].join('\n');
+    }
     if (LINT && LINT.lintQuizBank) {
       const qLint = LINT.lintQuizBank(rawQuestions);
       if (!qLint.ok || qLint.warnings.length) {
         await log(app, ctx, `${LABELS[action]} · 质检报告`, LINT.formatLintReport(qLint));
         if (!qLint.ok) new Notice(`⚠️ 测验题库质检提醒：${qLint.errors[0]}（详情见助手消息）`, 8000);
       }
-      if (COV && ctx.skill) {
+      if (COV && ctx.skill && action === 'review') {
         const stdText = await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => '');
         const unitNo = (file && (file.basename.match(/^(\d+)/) || [])[1]) || 99;
         if (stdText) {
@@ -3806,14 +3882,21 @@ async function runAction(app, Notice, tp, action, ctx, file) {
     if (!app.vault.getAbstractFileByPath(folder)) await app.vault.createFolder(folder);
     const fmLines = ['---', 'type: 测验', `kind: ${kind}`];
     if (file && action === 'review') fmLines.push(`chapter: "[[${file.path.replace(/\.md$/, '')}]]"`);
-    if (action === 'recall') fmLines.push('review:', ...(ctx.dueToday || []).map((d) => `  - ${JSON.stringify(`${d.link}|${d.which}|${d.date}`)}`));
+    if (action === 'recall') {
+      fmLines.push(`review_mode: ${ctx.recallMode}`, `review_questions: ${questions.length}`);
+      if (ctx.recallMode === 'knowledge') {
+        fmLines.push('review_knowledge:', ...ctx.recallKnowledge.map((k) => `  - ${JSON.stringify(k.id)}`));
+      } else {
+        fmLines.push('review:', ...ctx.dueToday.map((d) => `  - ${JSON.stringify([d.link, d.which, d.date].join('|'))}`));
+      }
+    }
     fmLines.push(`created: ${tp.date.now('YYYY-MM-DD HH:mm')}`, 'status: 进行中', '---');
     const guide = ['> [!tip] 怎么答题', '> 在最后一个「我的回答」下面写答案，写完按 **Ctrl+Shift+S → 提交回答**，再选一下把握程度。下一题会立刻出现，上一题的反馈稍后自动补上。',
       '> 要写命令的题下面有「命令：」代码块，把命令粘贴进去；有编号小问的题，在对应的 1. 2. 后面作答。',
       '> 卡住了就写「卡住了」+ 你现在的思路；想看答案写「看答案」；想提前结束写「结束」。'];
-    const quiz = await app.vault.create(ctx.quizPath, [...fmLines, ...guide, '', intro, intro ? '' : null, withTemplate(questions[0]), '', ''].filter((x) => x !== null).join('\n'));
     await writeBank(app, ctx.quizPath, questions.slice(1));
     if (Object.keys(rubrics).length) await writeRubrics(app, ctx.quizPath, rubrics);
+    const quiz = await app.vault.create(ctx.quizPath, [...fmLines, ...guide, '', intro, intro ? '' : null, withTemplate(questions[0]), '', ''].filter((x) => x !== null).join('\n'));
     await app.workspace.getLeaf(true).openFile(quiz);
     new Notice(`📝 ${kind}测验已开始（共 ${questions.length} 题）`, 5000);
     await log(app, ctx, LABELS[action], `[[${ctx.quizPath.replace(/\.md$/, '')}]]`);

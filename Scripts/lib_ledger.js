@@ -175,6 +175,9 @@ function parseQuizQuestions(quizPath, md) {
     return m ? m[1].trim().replace(/^"|"$/g, '') : '';
   };
   const kind = scalar('kind');
+  const mappedReview = kind === '复习' && Number(scalar('review_questions')) > 0;
+  const knowledgeIds = (fm.match(/^review_knowledge:[ \t]*\n((?:[ \t]+- +[^\n]+\n?)+)/m)?.[1] || '')
+    .split('\n').map((line) => line.match(/^\s*-\s+"([^"]+)"\s*$/)?.[1]).filter(Boolean);
   const date = (scalar('settled') || scalar('created') || '').slice(0, 10);
   const chLink = scalar('chapter').replace(/^\[\[|\]\]$/g, '').split('|')[0];
   const unitM = (scalar('unit') || baseName(chLink)).match(/^(\d+)/);
@@ -191,6 +194,8 @@ function parseQuizQuestions(quizPath, md) {
     const judge = JUDGE_MAP[lastJ[1]];
     const confs = [...sec.matchAll(/^把握[：:]\s*([1-5])\s*\/\s*5/gm)];
     const conf = confs.length ? Number(confs[confs.length - 1][1]) : null;
+    if (mappedReview && !conf) continue;
+    const qno = Number(heads[i][1]);
     const feedback = sec.slice(lastJ.index).split(/\n(?!>)/)[0];
     const errorType = suggestErrorType(judge, feedback, qtext);
     const explicitType = parseExplicitErrorType(feedback);
@@ -201,7 +206,8 @@ function parseQuizQuestions(quizPath, md) {
       kind,
       date,
       unit,
-      qno: Number(heads[i][1]),
+      qno,
+      knowledgeId: knowledgeIds[qno - 1],
       qtext,
       judge,
       conf,
@@ -303,8 +309,8 @@ function buildMasteryLedger(opts) {
   // 2. 挂载所有测验题目与错因建议
   const wrongSuggestions = [];
   for (const q of allQuestions) {
-    const matched = matchItem(`${q.qtext}\n${q.feedback}`, compiled, q.unit);
-    const target = matched ? entries.get(matched.id) : null;
+    const matched = q.knowledgeId ? null : matchItem(`${q.qtext}\n${q.feedback}`, compiled, q.unit);
+    const target = entries.get(q.knowledgeId || matched?.id);
     if (q.judge !== '✅') {
       wrongSuggestions.push({
         ...q,
@@ -519,9 +525,10 @@ function selectMilestoneRound2Items({ records = [], missingLogMd = '', milestone
 function selectDueKpRecall({ records = [], today = '', cap = 6 }) {
   const list = [];
   for (const r of records) {
-    if (r.level === '点到' || r.level === '不讲') continue;
+    if (r.id === 'UNMAPPED' || r.level === '点到' || r.level === '不讲') continue;
     const isUnstable = r.status === '不稳';
-    const isDue = r.nextReview && today && r.nextReview <= today;
+    const nextReview = r.nextReview || r.nextCheck;
+    const isDue = nextReview && today && nextReview <= today;
     if (!isUnstable && !isDue) continue;
     const hasHigh = (r.unresolved || []).some((u) => u.severity === '高把握错');
     list.push({
@@ -529,7 +536,7 @@ function selectDueKpRecall({ records = [], today = '', cap = 6 }) {
       name: r.name,
       unit: r.unit,
       status: r.status,
-      nextReview: r.nextReview || today,
+      nextReview: nextReview || today,
       unresolvedCount: (r.unresolved || []).length,
       score: (hasHigh ? 10 : 0) + (isUnstable ? 5 : 0) + (isDue ? 3 : 0),
     });

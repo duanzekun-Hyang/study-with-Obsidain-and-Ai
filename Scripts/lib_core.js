@@ -67,6 +67,19 @@ function extractRubric(qText, fallbackNo) {
   return { clean, qno, rubric: found.join('\n').trim() };
 }
 
+function parseRecallBank(body, expected) {
+  const text = String(body || '').replace(/\r/g, '').replace(/^[ \t]*===第[ \t]*\d+[ \t]*题===[ \t]*$/gm, '');
+  const heads = [...text.matchAll(/^## 第\s*(\d+)\s*题[^\n]*$/gm)];
+  if (!expected || heads.length !== expected) return null;
+  const questions = heads.map((head, i) => text.slice(head.index, heads[i + 1]?.index).trim());
+  const valid = questions.every((q, i) => Number(heads[i][1]) === i + 1
+    && /^>\s*\[!question\][^\n]*\n>\s*\S/m.test(q)
+    && /\*\*我的回答[：:]\*\*$/.test(q)
+    && /【\/得分点】/.test(q)
+    && extractRubric(q).rubric);
+  return valid ? questions : null;
+}
+
 function judgeOf(text) {
   const m = String(text || '').match(/^>\s*\[!(success|warning|failure)\]/m);
   return m ? JUDGE[m[1]] : null;
@@ -158,6 +171,7 @@ function settleProgressText(progress, o) {
   const norm = (s) => String(s || '').replace(/\.md$/, '').trim();
   const rowIdx = (link) => lines.findIndex((l) => /^\|\s*\[\[/.test(l) && norm((l.match(/\[\[([^\]|]+)/) || [])[1]) === norm(link));
   const changed = [];
+  const completedReviews = [];
   const c10 = (c) => { if (c.length === 9) c.splice(7, 0, '  '); while (c.length < 10) c.splice(c.length - 1, 0, ' '); return c; };
   if (o.kind === '已略读' || o.kind === '已跳过') {
     const i = rowIdx(o.chapter);
@@ -185,12 +199,12 @@ function settleProgressText(progress, o) {
   } else {
     const { col, gap } = buildReviewColMap(o.reviewDays);
     for (const r of o.review || []) {
-      const i = rowIdx(r.link); const k = col[r.which];
-      if (i === -1 || !k) continue;
+      const i = rowIdx(r.link);
+      if (i === -1) continue;
       const c = c10(cellsOf(lines[i]));
-      const cur = (c[k] || '').trim();
-      if (!/^\d{4}-\d{2}-\d{2}(?:\s*⏭)?$/.test(cur)) continue;
-      const dateOnly = cur.slice(0, 10);
+      const k = reviewSlot(c, col[r.which], r);
+      if (!k) continue;
+      const dateOnly = c[k].trim().slice(0, 10);
       c[k] = ` ${dateOnly} ✅ `;
       if (dateOnly < o.today) {
         let base = o.today;
@@ -205,6 +219,7 @@ function settleProgressText(progress, o) {
       const hasOpenWeak = chUnit && lines.some((l) => /^\|/.test(l) && /待巩固/.test(l) && new RegExp(`/${chUnit}-`).test(l));
       c[2] = done && !(o.weak || []).length && !hasOpenWeak ? ' 已掌握 ' : ' 复习中 ';
       lines[i] = c.join('|'); changed.push(r.link);
+      completedReviews.push({ ...r, date: dateOnly });
     }
   }
   let text = lines.join('\n');
@@ -225,7 +240,34 @@ function settleProgressText(progress, o) {
     }
     text = text.replace(wk[1], () => table);
   }
-  return { text, changed };
+  return { text: markSkippedReviewsCompleted(text, completedReviews), changed, completedReviews };
+}
+
+function reviewSlot(cells, preferred, review) {
+  const matches = (k) => {
+    const cell = (cells[k] || '').trim();
+    return /^\d{4}-\d{2}-\d{2}(?:\s*⏭)?$/.test(cell)
+      && (!review.date || cell.startsWith(review.date))
+      && (review.mode === 'skipped' ? cell.endsWith('⏭') : review.mode !== 'calendar' || !cell.endsWith('⏭'));
+  };
+  if (preferred && matches(preferred)) return preferred;
+  // 历史待补记录的 D+ 标签可能早于当前表头，按唯一的原定日期查找。
+  if (review.mode !== 'skipped' || !review.date) return null;
+  const candidates = [4, 5, 6, 7].filter(matches);
+  return candidates.length === 1 ? candidates[0] : null;
+}
+
+function markSkippedReviewsCompleted(text, completed) {
+  if (!completed.length) return text;
+  return text.replace(/(^## 跳过的复习（有空补回）\r?\n)([\s\S]*?)(?=\n## |(?![\s\S]))/m, (_, heading, body) => {
+    for (const item of completed) {
+      const link = String(item.link || '').replace(/\.md$/, '');
+      const signature = `| [[${link}]] | ${item.which} | ${item.date} |`;
+      body = body.split('\n').map((line) => line.startsWith(signature)
+        ? line.replace(/\|\s*待补\s*\|(?=\r?$)/, '| 已补回 |') : line).join('\n');
+    }
+    return heading + body;
+  });
 }
 
 // 跳过本次到期复习：在进度表对应格标 ⏭（不再骚扰开新课），并登记到「## 跳过的复习（有空补回）」
@@ -241,7 +283,7 @@ function skipDueReviews(progress, items, today, reviewDays) {
     const c = cellsOf(lines[i]);
     if (c.length < 10) continue;
     const cur = (c[k] || '').trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(cur)) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cur) || cur > today || (r.date && cur !== r.date)) continue;
     c[k] = ` ${cur} ⏭ `;
     lines[i] = c.join('|');
     skipped.push({ link: norm(r.link), which: r.which, origDate: cur, skippedDate: today });
@@ -278,7 +320,7 @@ function parseSkippedReviews(progress) {
     const link = (c[1].match(/\[\[([^\]|]+)/) || [])[1];
     if (link) out.push({ link, which: c[2], date: c[3], skippedDate: c[4] });
   }
-  return out;
+  return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // 卡片背面拆分为「上方精炼核心答案 + 下方详细讲解」，100% 兼容旧卡
@@ -590,6 +632,7 @@ Object.assign(lib_core, {
   extractRubric,
   judgeOf,
   parseQuizResults,
+  parseRecallBank,
   scoreOf,
   parseEndSections,
   parseReviewDays,
