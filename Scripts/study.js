@@ -10,10 +10,11 @@ async function study(tp) {
   const tpl = app.plugins && app.plugins.plugins && app.plugins.plugins['templater-obsidian'];
   const folder = (tpl && tpl.settings && tpl.settings.user_scripts_folder) || 'Scripts';
   const file = path.join(app.vault.adapter.getBasePath(), folder, 'lib_study.js');
+  const localRequire = require('module').createRequire(file);
   let main;
   try {
-    try { delete require.cache[require.resolve(file)]; } catch (_) {}
-    main = require(file);
+    try { delete localRequire.cache[localRequire.resolve(file)]; } catch (_) {}
+    main = localRequire(file);
     try { window.__studyLib = main; } catch (_) {}
   } catch (e) {
     new tp.obsidian.Notice(`❌ 找不到或读不了 ${folder}/lib_study.js：${e.message}\n请在套件文件夹里重新双击「安装.cmd」`, 15000);

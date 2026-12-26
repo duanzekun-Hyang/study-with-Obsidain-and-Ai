@@ -26,15 +26,19 @@ async function save(app, ctx, file, record) {
   });
 }
 function goals(text, unit, kps) {
+  text = text.replace(/\r/g, '');
   const assigned = kps.filter((k) => Number(k.unit) === Number(unit) && ['详讲','讲清'].includes(k.level) && k.status !== '用户决定不讲');
   if (assigned.length) return assigned.map((k) => ({ id:k.id, name:k.name }));
   const sec = text.match(/^## (?:学习目标|完成标准)\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m);
+  const reading = text.match(/^## 读前问题\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m);
+  if (!sec && reading) return reading[1].split('\n').filter((l) => /^\d+[.、]\s+/.test(l)).map((l, i) => ({ id: 'GOAL-' + i, name: l.replace(/^\d+[.、]\s+/, '').trim() }));
   return (sec?.[1] || '').split('\n').filter((l) => /^-\s+(?:\[[ xX]\]\s*)?\S/.test(l)).map((l,i) => ({
-    id: 'GOAL-' + i, name:l.replace(/^-\s+(?:\[[ xX]\]\s*)?/,''),
+    id: 'GOAL-' + i, name:l.replace(/^-\s+(?:\[[ xX]\]\s*)?/,'').trim(),
   }));
 }
 function material(text) {
-  return text.split(/^## (?:我的总结|本课回执|测验记录|AI 反馈)/m)[0];
+  const sections = [...text.replace(/\r/g, '').matchAll(/^## ([^\n]+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)];
+  return sections.filter((m) => /^(讲义|实操任务|原文|导读|阅读块|示范)/.test(m[1])).map((m) => m[0].trimEnd()).join('\n');
 }
 async function inspect(app, ctx, file, COV) {
   const text = await app.vault.read(file);
@@ -45,12 +49,18 @@ async function inspect(app, ctx, file, COV) {
   if (duplicates.length) throw Error('标准清单包含重复编号');
   const unit = Number(file.basename.match(/^\d+/)?.[0]);
   const targets = goals(text, unit, kps);
-  const key = digest(text + '\n' + (standard || '') + '\nquality-v1');
+  const sourceLink = text.match(/^source:\s*"?\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/m)?.[1]
+    || text.match(/^原文[：:]\s*\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/m)?.[1];
+  const original = sourceLink ? await optional(app, sourceLink.replace(/\.md$/, '') + '.md') : null;
+  if (sourceLink && original === null) throw Error('书章原文链接缺失 ' + sourceLink);
+  const sourceText = material(text) + (original === null ? '' : '\n原书材料\n' + original.replace(/\r/g, '').trim());
+  const prerequisite = (text.replace(/\r/g, '').match(/^## 前置回顾\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)?.[1] || '').trim();
+  const key = digest(JSON.stringify({sourceText, targets, prerequisite, standard, version:2}));
   const records = await state(app, ctx);
   const record = records[file.path];
   const valid = record?.hash === key && record.targets?.length === targets.length && targets.length > 0
-    && targets.every((g) => record.targets.some((r)=>r.id===g.id && r.covered && material(text).includes(r.quote)));
-  return {text, unit, targets, hash:key, status:valid?'AI 核验通过':record?'教材已变化，待重新核验':'待教学核验', valid, record};
+    && targets.every((g) => record.targets.some((r)=>r.id===g.id && r.covered && sourceText.includes(r.quote)));
+  return {text, sourceText, sourceLink, unit, targets, hash:key, status:valid?'AI 核验通过':record?'教材已变化，待重新核验':'待教学核验', valid, record};
 }
 function parseReview(out, snapshot) {
   const cleaned = out.trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'');
@@ -61,7 +71,7 @@ function parseReview(out, snapshot) {
     if(matches.length!==1) throw Error('核验目标编号重复或遗漏');
     const row=matches[0];
     if(typeof row.covered!=='boolean' || typeof row.reason!=='string') throw Error('核验结果缺少判定或依据');
-    if(row.covered && (typeof row.quote!=='string' || row.quote.trim().length<12 || !material(snapshot.text).includes(row.quote))) throw Error('教学依据无法定位到正文');
+    if(row.covered && (typeof row.quote!=='string' || row.quote.trim().length<12 || !(snapshot.sourceText || material(snapshot.text)).includes(row.quote))) throw Error('教学依据无法定位到正文');
     return {id:g.id,covered:row.covered,quote:row.quote||'',reason:row.reason};
   });
   return {hash:snapshot.hash,targets};

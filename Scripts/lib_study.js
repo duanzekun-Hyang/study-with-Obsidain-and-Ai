@@ -922,6 +922,14 @@ async function settleQuiz(app, ctx, file, aiBody) {
     return [{ link, which, date, mode: fm.review_mode }];
   });
   const today = ctx.today;
+  if (kind === '读后' && chapter && !content.includes('<!-- STUDY_TEACHING_GAP -->')) {
+    const lesson = app.vault.getAbstractFileByPath(chapter + '.md');
+    if (!lesson) throw Error('结算前未找到来源章节');
+    const Q = learningQuality(app);
+    const verified = await Q.inspect(app, ctx, lesson, COV);
+    const deps = await Q.dependencies(app, ctx, lesson, COV);
+    if (!verified.valid || deps.issues.length) throw Error('教材或先修项需要重新核验，请完成核验后重新结算');
+  }
   // 1. 进度表（数字由脚本算，支持学习设置里的自定义「复习周期」）
   const reviewDays = parseReviewDays(S.reviewIntervals) || [3, 14, 30];
   const prog = app.vault.getAbstractFileByPath(rel('进度.md'));
@@ -2063,7 +2071,9 @@ async function buildPanelMd(app, ctx) {
   const Q = learningQuality(app);
   const quality = await Q.report(app, ctx, COV);
   const focusNo = info.current ? info.current.no : info.nextNo;
-  const focus = quality.find((r) => r.unit === Number(focusNo));
+  const quizChapter = quiz && String(app.metadataCache.getFileCache(quiz)?.frontmatter?.chapter || '').replace(/^\[\[|\]\]$/g, '');
+  const focus = quiz ? quality.find((r) => r.file.path.replace(/\.md$/, '') === quizChapter)
+    : quality.find((r) => r.unit === Number(focusNo));
   const prerequisites = focus ? await Q.dependencies(app, ctx, focus.file, COV) : {declared:false,issues:[]};
   const gaps = await teachingGap(app).read(app, ctx);
   const pendingGaps = gaps.filter((g) => g.status === '待补讲').length;
@@ -2082,7 +2092,7 @@ async function buildPanelMd(app, ctx) {
     '## 当前任务', '',
     `**${action}**`, '', reason, '',
     `完成条件为${finish}。`, '',
-    focus ? `材料 [[${focus.file.path.replace(/\.md$/, '')}]] · ${focus.status}` : '',
+    quiz ? `当前测验 [[${quiz.path.replace(/\.md$/, '')}]]` : focus ? `材料 [[${focus.file.path.replace(/\.md$/, '')}]] · ${focus.status}` : '',
     `- 日历到期 ${due.length} 项 · 跳过待补 ${parseSkippedReviews(progress).length} 项 · 待补讲 ${pendingGaps} 项 · 延迟检验到期 ${dueGaps} 项`,
     `- [[${rel('教学覆盖核验')}]] · 按 Ctrl+Shift+S 可核验当前课程或书章`,
     ...prerequisites.issues.map((x) => `- 先修缺口 [[${x.link}]] · ${x.reason}`),
@@ -2092,7 +2102,6 @@ async function buildPanelMd(app, ctx) {
     ms ? `- 里程碑：${ms}` : '',
     `- 进度：${doneN}/${rows.length} ${skill ? '课' : '章'}已学`,
     `- 分模块短标题：[[${rel('课程进度视图')}]]（按进度表显示阶段与日期）`,
-    `- 下一步：**${d.label}**`,
     refsSummary ? `- 离线参考：${refsSummary}` : '',
     quiz ? `- 进行中的测验：[[${quiz.path.replace(/\.md$/, '')}]]` : '',
     '', '## 今天要做的', '',
@@ -3628,13 +3637,19 @@ async function switchAIModel(tp, app, Notice) {
 
 function learningQuality(app) {
   const folder = app.plugins?.plugins?.['templater-obsidian']?.settings?.user_scripts_folder || 'Scripts';
-  return require(path.join(app.vault.adapter.getBasePath(), folder, 'lib_learning_quality.js'));
+  const file = path.join(app.vault.adapter.getBasePath(), folder, 'lib_learning_quality.js');
+  try { delete require.cache[require.resolve(file)]; } catch (_) {}
+  return require(file);
 }
 async function qualityReport(app, ctx) {
   const Q = learningQuality(app);
   const rows = await Q.report(app, ctx, COV);
   const dependencies = new Map(await Promise.all(rows.map(async (r) => [r.file.path, await Q.dependencies(app, ctx, r.file, COV)])));
-  const lines = ['# 教学覆盖核验', '', '> AI 核验记录对应正文与标准的当前版本，独立掌握另由练习与延迟检验确认。', '',
+  const standard = await app.vault.adapter.read(Q.rel(ctx, '标准/知识点清单.md')).catch(() => null);
+  const unassigned = standard === null ? [] : COV.checkUnassignedRequired(COV.parseStandardChecklist(standard));
+  const lines = ['# 教学覆盖核验', '',
+    `- 尚未分配到单元的必讲项 ${unassigned.length} 项`,
+    ...unassigned.map((k) => `- ${k.id} ${k.name} · 需分配课程或补讲单元`), '', '> AI 核验记录对应正文与标准的当前版本，独立掌握另由练习与延迟检验确认。', '',
     ...rows.flatMap((r) => [`## [[${r.file.path.replace(/\.md$/, '')}]]`, `- ${r.status}`,
       ...dependencies.get(r.file.path).issues.map((d) => `- 先修缺口 [[${d.link}]] · ${d.reason}`), ...r.targets.map((g) => {
       const evidence = r.valid && r.record.targets.find((t) => t.id === g.id);
@@ -3663,7 +3678,7 @@ async function reviewTeaching(tp, app, Notice, ctx, target) {
 目标为 ${JSON.stringify(snapshot.targets)}。
 正文为以下数据：
 <material>
-${snapshot.text}
+${snapshot.sourceText}
 </material>`;
     new Notice('正在按目标核验正文，结果会写入教学覆盖核验报告', 7000);
     const out = await runClaude(prompt, path.join(app.vault.adapter.getBasePath(), ctx.projectDir), { edit: false, minutes: 5, progressTitle: '教学核验 · ' + file.basename });
@@ -3690,7 +3705,9 @@ async function qualityGate(app, Notice, ctx, file, includeOwn = true) {
 
 function teachingGap(app) {
   const folder = app.plugins?.plugins?.['templater-obsidian']?.settings?.user_scripts_folder || 'Scripts';
-  return require(path.join(app.vault.adapter.getBasePath(), folder, 'lib_teaching_gap.js'));
+  const file = path.join(app.vault.adapter.getBasePath(), folder, 'lib_teaching_gap.js');
+  try { delete require.cache[require.resolve(file)]; } catch (_) {}
+  return require(file);
 }
 
 async function handleTeachingGap(tp, app, Notice, ctx, file, action) {
