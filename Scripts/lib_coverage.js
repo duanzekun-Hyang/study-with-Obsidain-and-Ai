@@ -20,7 +20,7 @@ function parseStandardChecklist(md) {
     if (!/^\|/.test(line) || /^\|\s*[-:]+\s*\|/.test(line)) continue;
     const c = line.split('|').slice(1, -1).map((x) => x.trim());
     if (c.length < 9 || c[0] === '编号' || !/^[A-Z][A-Z0-9]{1,5}-/.test(c[0])) continue;
-    if (seen.has(c[0])) continue;
+    // 保留重复项供核验入口显式报错。
     seen.add(c[0]);
     const unitM = String(c[6] || '').match(/\d+/);
     rows.push({
@@ -60,12 +60,11 @@ function extractKpSection(md, kpId) {
   const markerRe = new RegExp(`(?:<!--\\s*KP:\\s*${escRe(kpId)}\\s*-->|\\b${escRe(kpId)}\\b)`);
   const m = text.match(markerRe);
   if (!m) return null;
-  const start = Math.max(0, m.index - 200);
-  // 截取到下一个 KP 标记或 ## 我的总结
   const rest = text.slice(m.index + m[0].length);
-  const nextKp = rest.search(/<!--\s*KP:\s*[A-Z][A-Z0-9]{1,5}-|^##\s+(?:我的总结|本课回执|测验记录)/m);
+  const nextKp = rest.search(/<!--\s*KP:|^##\s/m);
   const end = nextKp >= 0 ? m.index + m[0].length + nextKp : text.length;
-  return text.slice(start, end);
+  return text.slice(m.index + m[0].length, end);
+
 }
 
 const ELEMENT_PATTERNS = {
@@ -81,26 +80,29 @@ function checkLessonCoverage(md, unitNo, kps, opts = {}) {
   const required = assigned.filter((k) => k.level === '详讲' || k.level === '讲清');
   const mentionOnly = assigned.filter((k) => k.level === '点到');
   const text = norm(md);
-  const lecBody = getSectionBody(text, '讲义') || text;
+  const lecBody = getSectionBody(text, '讲义');
   const practiceBody = getSectionBody(text, '实操任务') || '';
   const errors = [];
   const warnings = [];
   const details = [];
   let coveredCount = 0;
+  if (!kps?.length) errors.push('标准清单为空，无法核验教学覆盖');
+  if (!required.length) warnings.push('本单元没有分配必讲标准项，请按学习目标核验');
 
   for (const kp of required) {
     const markerRe = new RegExp(`(?:<!--\\s*KP:\\s*${escRe(kp.id)}\\s*-->|\\b${escRe(kp.id)}\\b)`);
-    const hasMarker = markerRe.test(lecBody) || markerRe.test(text);
+    const hasMarker = markerRe.test(lecBody);
     if (!hasMarker) {
       errors.push(`漏讲 ${kp.id}（${kp.level} · ${kp.name}）：讲义中未找到知识点标记 <!-- KP: ${kp.id} -->`);
       details.push({ id: kp.id, level: kp.level, covered: false, missingElements: ['标记'] });
       continue;
     }
-    const slice = extractKpSection(text, kp.id) || lecBody;
+    const slice = extractKpSection(lecBody, kp.id) || '';
     const missing = [];
+    if (slice.replace(/<!--[\s\S]*?-->/g, '').trim().length < 20) missing.push('正文解释');
     if (kp.level === '详讲') {
       for (const [el, re] of Object.entries(ELEMENT_PATTERNS)) {
-        const scope = el === '实际操作' ? `${slice}\n${practiceBody}` : slice;
+        const scope = el === '实际操作' ? `${slice}\n${extractKpSection(practiceBody, kp.id) || ''}` : slice;
         if (!re.test(scope)) missing.push(el);
       }
       if (missing.length) {
@@ -124,7 +126,7 @@ function checkLessonCoverage(md, unitNo, kps, opts = {}) {
   }
 
   const totalRequired = required.length;
-  const coveragePct = totalRequired ? Math.round((coveredCount / totalRequired) * 100) : 100;
+  const coveragePct = totalRequired ? Math.round((coveredCount / totalRequired) * 100) : null;
   return {
     ok: errors.length === 0,
     unit: u,
@@ -158,7 +160,7 @@ function checkQuizCoverage(quizMd, unitNo, kps) {
     }
     for (const id of ids) {
       const kp = kpMap.get(id);
-      if (!kp) continue;
+      if (!kp) { errors.push(`第 ${qno} 题包含未知知识点 ${id}`); continue; }
       if (kp.level === '点到') {
         errors.push(`第 ${qno} 题考察了「点到」知识点 ${id}（${kp.name}）：点到的知识点不能出闭卷题`);
       }

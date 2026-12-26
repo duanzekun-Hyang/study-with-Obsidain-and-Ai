@@ -203,7 +203,7 @@ function parseQuizQuestions(quizPath, md) {
   const kind = scalar('kind');
   const mappedReview = kind === '复习' && Number(scalar('review_questions')) > 0;
   const knowledgeIds = (fm.match(/^review_knowledge:[ \t]*\n((?:[ \t]+- +[^\n]+\n?)+)/m)?.[1] || '')
-    .split('\n').map((line) => line.match(/^\s*-\s+"([^"]+)"\s*$/)?.[1]).filter(Boolean);
+    .split('\n').map((line) => line.match(/^\s*-\s*"?([A-Z][A-Z0-9.-]+)"?\s*$/)?.[1]).filter(Boolean);
   const date = (scalar('settled') || scalar('created') || '').slice(0, 10);
   const chLink = scalar('chapter').replace(/^\[\[|\]\]$/g, '').split('|')[0];
   const unitM = (scalar('unit') || baseName(chLink)).match(/^(\d+)/);
@@ -551,7 +551,7 @@ function selectMilestoneRound2Items({ records = [], missingLogMd = '', milestone
 }
 
 function selectDueKpRecall({ records = [], today = '', cap = 6, studiedUnits = null }) {
-  const hasStudied = studiedUnits && studiedUnits.size > 0;
+  const hasStudied = studiedUnits instanceof Set;
   const list = [];
   for (const r of records) {
     if (r.id === 'UNMAPPED' || !r.unit || r.level === '点到' || r.level === '不讲') continue;
