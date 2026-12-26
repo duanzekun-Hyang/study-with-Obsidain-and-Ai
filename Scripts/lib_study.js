@@ -2087,8 +2087,7 @@ async function buildPanelMd(app, ctx) {
     : focus && !focus.valid ? '目标逐项有正文解释和依据，并通过教学核验'
     : '完成当前任务要求，保留作答或操作证据';
   const out = [
-    '# 学习面板', '',
-    `> ${today} · 按 Ctrl+Shift+S →「📋 学习面板」刷新；右键标签页可以固定到侧边栏。`, '',
+    `> ${today} · 按 Ctrl+Shift+S →「⋯ 更多 → 📋 学习面板」刷新。`, '',
     '## 当前任务', '',
     `**${action}**`, '', reason, '',
     `完成条件为${finish}。`, '',

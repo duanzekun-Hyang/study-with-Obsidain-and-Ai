@@ -551,7 +551,8 @@ function selectMilestoneRound2Items({ records = [], missingLogMd = '', milestone
 }
 
 function selectDueKpRecall({ records = [], today = '', cap = 6, studiedUnits = null }) {
-  const hasStudied = studiedUnits instanceof Set;
+  if (studiedUnits !== null && typeof studiedUnits.has !== 'function') throw Error('已学课程集合格式无效');
+  const hasStudied = studiedUnits !== null;
   const list = [];
   for (const r of records) {
     if (r.id === 'UNMAPPED' || !r.unit || r.level === '点到' || r.level === '不讲') continue;
