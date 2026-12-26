@@ -29,7 +29,7 @@ question_count: 7
 wrong_count: 7
 high_conf_wrong: 0
 weak_open: 8
-card_count: 9
+card_count: 11
 qa_count: 2
 last_wrong: 2026-12-23
 mastery: "待巩固"
@@ -96,7 +96,7 @@ mastery: "待巩固"
 - 🔴 `tar` 创建归档必须使用 `-c`（create），`-a` 是按后缀自动选压缩工具而非 `rsync` 的归档模式，不能替代 `-c`（2026-12-19 · 待巩固）
 - 🔴 `tar -C <目录> <对象>` 会先切换工作目录再打包指定目标，若 `-C` 停留在父目录并传入子目录名，会连带归档该子目录层级及目录下其他无关文件（2026-12-23 · 待巩固）
 
-## 🃏 相关卡片（9）
+## 🃏 相关卡片（11）
 - `grep -c ERROR app.log` 输出的是什么？
 - `grep -c` 和 `grep -n` 有什么区别？
 - 为什么 `awk '{print $3}' app.log | sort | uniq -c` 不能省掉 sort？
@@ -106,6 +106,8 @@ mastery: "待巩固"
 - 为什么 Linux 压缩包常叫 `.tar.gz`，打包时加 `-C` 有什么作用？
 - 为什么备份打包完成后必须追加 `test -s` 和 `sha256sum -c`？
 - `tar` 命令创建压缩包时，`-c` 和 `-a` 分别起什么作用？能用 `-a` 代替 `-c` 吗？
+- `tar -C <目录> <对象>` 的路径与打包边界是什么？
+- 使用 tar 的 -C 时，什么决定归档成员的路径和选取范围？
 
 ## ❓ 相关提问（2）
 - [[学习/linux运维/问答/stat -c ' a U G n' 文件 20261130-111145|stat -c ' a U G n' 文件 20261130…]]

@@ -23,7 +23,7 @@ question_count: 8
 wrong_count: 8
 high_conf_wrong: 0
 weak_open: 5
-card_count: 6
+card_count: 8
 qa_count: 3
 last_wrong: 2026-12-16
 mastery: "待巩固"
@@ -85,17 +85,19 @@ mastery: "待巩固"
 - 🔴 排障三去处和 `/usr` 混淆：配置去 `/etc`、日志去 `/var/log`、数据去 `/var/lib`；`/home` 只放普通用户文件，系统里没有 `/user` 目录（2026-11-06 · 待巩固）
 - 🔴 `du` 只统计目录体积、本身不具备排序功能且没有 `-r` 选项，按体积倒序排查大目录须通过管道交给 `sort -hr`（如 `du -h -d 1 /var/log / sort -hr`）（2026-12-16 · 待巩固）
 
-## 🃏 相关卡片（6）
+## 🃏 相关卡片（8）
 - 当前在 `/var/lib/app/data` 时，`cd ../log` 会去到哪个目录？
 - `find` 按名字匹配文件，要用哪个选项？
 - 目录结构里 `/etc`、`/var`、`/home` 各放什么？
 - 绝对路径和相对路径怎么区分？
 - 排障时配置、日志、数据分别先去哪个目录？
 - 查看 `/var/log` 下一级子目录体积并按从大到小排序的完整命令是什么？
+- 为什么 find /var/log -name '*.log' | rm 不能删除找到的日志文件，而必须改成 find /var/log -name '*.lo
+- gzip 一次接收多个文件名，是否等于把它们归档成一个保留目录结构的压缩包？
 
 ## ❓ 相关提问（3）
-- [[学习/linux运维/问答/grep -rIh ERROR var log 2 dev 20261106-140836|grep -rIh ERROR var log 2 dev …]]
 - [[学习/linux运维/问答/grep -r ERROR var log 20261106-121539|grep -r ERROR var log 20261106…]]
+- [[学习/linux运维/问答/grep -rIh ERROR var log 2 dev 20261106-140836|grep -rIh ERROR var log 2 dev …]]
 - [[学习/linux运维/问答/4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单 20261106-154454|4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单…]]
 <!-- AUTO-INDEX:END -->
 ## 我的理解

@@ -21,7 +21,7 @@ question_count: 1
 wrong_count: 1
 high_conf_wrong: 0
 weak_open: 1
-card_count: 0
+card_count: 1
 qa_count: 0
 last_wrong: 2026-12-23
 mastery: "待巩固"
@@ -49,8 +49,8 @@ mastery: "待巩固"
 ## 🩹 薄弱点记录（待巩固 1 / 共 1）
 - 🔴 非交互式 Shell（脚本与 `cron`）默认不加载 `~/.bashrc` 且不展开 `alias`，运维脚本严禁 `source ~/.bashrc` 或依赖 `alias`，应改用真实命令并在脚本顶部显式声明 `PATH` 或使用绝对路径（2026-12-23 · 待巩固）
 
-## 🃏 相关卡片（0）
-- 暂无（可在章节里划线 →「🃏 提炼成卡片」）
+## 🃏 相关卡片（1）
+- 为什么在交互终端好使的 `alias` 放进脚本或 `cron` 会报 `command not found`，在脚本中 `source ~/.bashrc` 为什么也不可靠？
 
 ## ❓ 相关提问（0）
 - 暂无

@@ -25,7 +25,7 @@ question_count: 1
 wrong_count: 1
 high_conf_wrong: 0
 weak_open: 0
-card_count: 0
+card_count: 1
 qa_count: 0
 last_wrong: 2026-12-23
 mastery: "待巩固"
@@ -59,8 +59,8 @@ mastery: "待巩固"
 ## 🩹 薄弱点记录（待巩固 0 / 共 0）
 - 暂无
 
-## 🃏 相关卡片（0）
-- 暂无（可在章节里划线 →「🃏 提炼成卡片」）
+## 🃏 相关卡片（1）
+- Ubuntu 上写 Bash 脚本为什么首行要用 `#!/usr/bin/env bash` 而不能随便写 `#!/bin/sh`？
 
 ## ❓ 相关提问（0）
 - 暂无

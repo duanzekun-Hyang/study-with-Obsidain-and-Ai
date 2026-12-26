@@ -24,7 +24,7 @@ question_count: 6
 wrong_count: 6
 high_conf_wrong: 0
 weak_open: 1
-card_count: 2
+card_count: 3
 qa_count: 2
 last_wrong: 2026-12-23
 mastery: "待巩固"
@@ -73,9 +73,10 @@ mastery: "待巩固"
 ## 🩹 薄弱点记录（待巩固 1 / 共 1）
 - 🔴 `/etc/shadow` 权限过宽的具体后果没说清：644 让 other 读到哈希，777 还可写、可替换内容注入哈希提权（2026-12-02 · 待巩固）
 
-## 🃏 相关卡片（2）
+## 🃏 相关卡片（3）
 - `chmod 640 root:shadow /etc/shadow` 错在哪？
 - `/etc/shadow` 权限过宽（644 或 777）有什么后果？
+- awk "{print $1 $3}" /etc/passwd，想按空白分隔打印第 1 和第 3 列，结果打印出空行或整行内容。请指出这行命令里的错误
 
 ## ❓ 相关提问（2）
 - [[学习/linux运维/问答/属主那一组的 x 位置变成了小写 s ，表示 SUID。 p 20261114-215338|属主那一组的 x 位置变成了小写 s ，表示 SUID。 p…]]

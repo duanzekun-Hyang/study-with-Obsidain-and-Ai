@@ -26,7 +26,7 @@ question_count: 7
 wrong_count: 7
 high_conf_wrong: 0
 weak_open: 4
-card_count: 6
+card_count: 8
 qa_count: 0
 last_wrong: 2026-12-23
 mastery: "待巩固"
@@ -86,13 +86,15 @@ mastery: "待巩固"
 - 🔴 `free -h` 中判断真实可用内存看 `available` 而非 `free`，内核会在程序需要时自动回收 `buff/cache`；强行执行 `drop_caches` 会直接释放干净缓存页（并非换出到磁盘），导致后续读请求穿透到磁盘引发 I/O 飙升（2026-12-18 · 待巩固）
 - 🔴 内存 `available` 充裕时 Load 偏高说明存在大量等 CPU 或等磁盘 I/O 的进程，需分别独立执行 `nproc` 确认 CPU 核数与 `top`（或 `top -bn1`）排查高占用进程，不能将多条命令直接用空格拼接（2026-12-23 · 待巩固）
 
-## 🃏 相关卡片（6）
+## 🃏 相关卡片（8）
 - 为什么小内存服务器配了 Swap 仍不能把它当物理内存同时跑多个重型服务？
 - `free -h` 中 `free` 仅剩 `12Mi` 但 `available` 有 `802Mi`，机器快爆内存了吗？
 - `free -h` 看到 `free` 很小但 `buff/cache` 很大时，为什么不能靠 `echo 3 > /proc/sys/vm/drop_caches` 释放内存？
 - 用 `ps -o pid,comm --sort=-%mem` 排查服务器内存 Top 进程时，为什么必须加上 `-e` 参数？
 - 新接手一台陌生 Linux 服务器，5 分钟手工体检的五个标准维度是什么？
 - 本机 2 核 1.6Gi 阿里云 ECS 手工体检中，必须写进风险提示的两条物理边界是什么？
+- 内存 `available` 充裕时 Load 仍很高的原因，以及查看核数与高占用进程应使用什么命令？
+- 为什么 available 不一定等于 free 加全部 buff/cache？
 
 ## ❓ 相关提问（0）
 - 暂无

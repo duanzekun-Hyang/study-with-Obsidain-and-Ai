@@ -31,7 +31,7 @@ question_count: 5
 wrong_count: 5
 high_conf_wrong: 0
 weak_open: 5
-card_count: 7
+card_count: 10
 qa_count: 3
 last_wrong: 2026-12-23
 mastery: "待巩固"
@@ -89,7 +89,7 @@ mastery: "待巩固"
 - 🔴 [L07-任务1] 第 07 课实操任务1未通过（disk-inventory.txt 完整记录了磁盘、容量、inode、Swap 与目录用量）：以下字段缺失或仍保留了尖括号占位符： RootDevice RootFS RootUsePct RootInodeUsePct HasDataDisk SwapType SwapSize PracticeTopDir。（2026-12-16 · 待巩固）
 - 🔴 `/etc/sudoers.d/` 下的授权片段是 `0440 root:root` 的配置文件而非可执行脚本，严禁加 `x` 权限，校验单个片段语法须以管理员身份执行 `sudo visudo -c -f <片段路径>`（2026-12-17 · 待巩固）
 
-## 🃏 相关卡片（7）
+## 🃏 相关卡片（10）
 - 为什么 `awk '{print $3}' app.log | sort | uniq -c` 不能省掉 sort？
 - `awk '{print $2, $1}'` 里的单引号和逗号各起什么作用？
 - `awk '{print $3}' app.log | uniq -c` 为什么统计不对，完整管道怎么写？
@@ -97,6 +97,9 @@ mastery: "待巩固"
 - 为什么放到 /etc/sudoers.d/monitor.conf 的授权规则既不生效也不报错？
 - 在 Shell 巡检脚本里，为何用 `df -P /` 而不是 `df -h /` 配合 `awk` 提取根分区使用率？怎么写才能拿到纯数字？
 - 校验 `/etc/sudoers.d/` 单个授权片段语法前需要加执行权限吗，正确命令怎么写？
+- 以下5种写法分别什么时候使用? $(. . .)（例: $(df –P / | awk 'NR==2 {gsub(/%/, "",$5);print $5}')） $((. . )) ${...} （例： ${port}） $var （例: $dir） [ ... ] / [ .. ]
+- Ubuntu 26.04（`sudo-rs`）下 `/etc/sudoers.d/` 片段命名、权限与校验的三条铁律是什么？
+- awk "{print $1 $3}" /etc/passwd，想按空白分隔打印第 1 和第 3 列，结果打印出空行或整行内容。请指出这行命令里的错误
 
 ## ❓ 相关提问（3）
 - [[学习/linux运维/问答/任务3：用 awk 统计 app.log 中每个级别的次数， 20261106-161028|任务3：用 awk 统计 app.log 中每个级别的次数，…]]

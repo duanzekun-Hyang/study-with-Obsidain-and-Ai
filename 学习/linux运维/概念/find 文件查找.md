@@ -19,7 +19,7 @@ question_count: 3
 wrong_count: 3
 high_conf_wrong: 0
 weak_open: 4
-card_count: 5
+card_count: 6
 qa_count: 1
 last_wrong: 2026-12-09
 mastery: "待巩固"
@@ -58,12 +58,13 @@ mastery: "待巩固"
 - 🔴 `find` 报错时 `'*.conf'` 被当成路径（起点），不是通配符：`-maxdepth 1` 后已进入表达式，不以 `-` 开头的参数会触发 `paths must precede expression`（2026-11-06 · 待巩固）
 - 🔴 没写出不加引号时 `find` 实际收到的参数：展开成 `find /srv/app/conf -maxdepth 1 nginx.conf php.conf`，照样报错、计数为 0；通配符匹配的是当前目录，不是 `/srv/app/conf`（2026-11-06 · 待巩固）
 
-## 🃏 相关卡片（5）
+## 🃏 相关卡片（6）
 - `find` 按名字匹配文件，要用哪个选项？
 - 不给 `*.log` 加单引号，shell 会先做什么？
 - `find` 按名字查找为什么要写 `-name '*.conf'`，单引号起什么作用？
 - `find /srv/app/conf -maxdepth 1 '*.conf'` 为什么报 `paths must precede expression`？
 - 不加引号的 `*.conf` 展开后，`find` 实际收到哪些参数？
+- 为什么 find /var/log -name '*.log' | rm 不能删除找到的日志文件，而必须改成 find /var/log -name '*.lo
 
 ## ❓ 相关提问（1）
 - [[学习/linux运维/问答/find ~ practice 03 site -type 20261114-203318|find ~ practice 03 site -type …]]

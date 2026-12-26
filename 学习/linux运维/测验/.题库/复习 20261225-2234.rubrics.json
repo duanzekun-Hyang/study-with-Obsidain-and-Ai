@@ -1,8 +1,0 @@
-{
- "1": "- 昨天的记录被清空；shell 在 grep 输出之前就按 `>` 打开并截断目标文件，与是否匹配到内容无关。\n- 写出 `grep ERROR today.log >> history.txt` 或语义等价的命令，使用追加重定向保留旧记录。",
- "2": "- 规则写为 `logreader ALL=(root) NOPASSWD: /usr/bin/journalctl -u nginx -n 20 --no-pager`，用户、目标身份、免密标签和完整命令参数均对应题意。\n- 使用 `visudo -c -f ~/practice/04/sudoers-logreader`，允许加 `sudo`；不能用 SSH 配置检查命令代替。",
- "3": "- 不能直接停止或修改；这两个既有服务属于本项目明确要求保留的环境边界。\n- 应只读盘点并记录服务、监听端口与地址等现状，不能把未经授权的停服当成加固成果。",
- "4": "- 使用 `namei -l`，命令名与长格式选项正确。\n- 指定完整目标路径：`namei -l /srv/reports/daily/result.txt`。",
- "5": "- `666` 允许组和其他人写入，不符合 `StrictModes` 对授权文件不得被组或其他人写入的要求。\n- 风险是别人能添加或替换授权公钥，再用其持有的对应私钥冒用该账号登录；关键是白名单可被篡改，而非公钥被读取。",
- "6": "- 键盘交互认证与 `PasswordAuthentication` 是不同入口；当前条件下 PAM 仍可通过键盘交互校验密码，应显式设置 `KbdInteractiveAuthentication no`。\n- 新连接正向验证普通账号密钥登录成功；反向验证禁用公钥后尝试密码或键盘交互认证被拒，不能把旧会话仍能使用当成验收依据。"
-}

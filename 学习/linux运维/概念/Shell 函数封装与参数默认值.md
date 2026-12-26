@@ -19,11 +19,11 @@ chapter_count: 4
 question_count: 2
 wrong_count: 1
 high_conf_wrong: 0
-weak_open: 1
+weak_open: 0
 card_count: 1
 qa_count: 0
 last_wrong: 2026-12-11
-mastery: "待巩固"
+mastery: "已巩固"
 ---
 # Shell 函数封装与参数默认值
 
@@ -45,8 +45,8 @@ mastery: "待巩固"
 ## ✅ 答对的题（1）
 - [[学习/linux运维/题目/复习 20261212-1635 第1题|复习 2026-12-12 第1题]] ✅（2026-12-12）
 
-## 🩹 薄弱点记录（待巩固 1 / 共 1）
-- 🔴 在 `UsePAM yes` 环境下做 SSH 加固须显式写入 `KbdInteractiveAuthentication no`，既堵住 PAM 键盘交互认证旁路，又保证配置自包含、不依赖发行版默认值（2026-12-12 · 待巩固）
+## 🩹 薄弱点记录（待巩固 0 / 共 1）
+- 🟢 在 `UsePAM yes` 环境下做 SSH 加固须显式写入 `KbdInteractiveAuthentication no`，既堵住 PAM 键盘交互认证旁路，又保证配置自包含、不依赖发行版默认值（2026-12-12 · 已巩固）
 
 ## 🃏 相关卡片（1）
 - 在 UsePAM yes 的服务器上，为何本机默认已是 no 仍要在 SSH 加固片段里显式写 KbdInteractiveAuthentication no？
