@@ -3306,18 +3306,32 @@ async function study(tp, presetAction) {
         if (existing) {
           const txt = await app.vault.read(existing);
           if (/^## 讲义\s*$/m.test(txt)) {
-            const pf = app.vault.getAbstractFileByPath(rel('进度.md'));
-            if (pf) {
-              const linkNoExt = existing.path.replace(/\.md$/, '');
-              await app.vault.process(pf, (c) => c.split('\n').map((l) => (l.includes(`[[${linkNoExt}]]`) ? l.replace(/\|\s*未开始\s*\|/, '| 读前 |') : l)).join('\n'));
+            let covOk = true;
+            if (skill && COV) {
+              const stdText = await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => '');
+              if (stdText) {
+                const covRes = COV.checkLessonCoverage(txt, ctx.unitNo, COV.parseStandardChecklist(stdText), { requireLinks: false });
+                if (!covRes.ok) {
+                  covOk = false;
+                  await log(app, ctx, `第 ${nn} 课标准覆盖缺口拦截`, covRes.errors.join('\n'));
+                  new Notice(`⚠️ 第 ${nn} 课预生成讲义尚未按标准补齐（${covRes.errors.length} 项缺口），正在按标准补齐…`, 8000);
+                }
+              }
             }
-            if ((fmOf(existing).status || '') === '未开始') {
-              await app.fileManager.processFrontMatter(existing, (o) => { o.status = '读前'; });
+            if (covOk) {
+              const pf = app.vault.getAbstractFileByPath(rel('进度.md'));
+              if (pf) {
+                const linkNoExt = existing.path.replace(/\.md$/, '');
+                await app.vault.process(pf, (c) => c.split('\n').map((l) => (l.includes(`[[${linkNoExt}]]`) ? l.replace(/\|\s*未开始\s*\|/, '| 读前 |') : l)).join('\n'));
+              }
+              if ((fmOf(existing).status || '') === '未开始') {
+                await app.fileManager.processFrontMatter(existing, (o) => { o.status = '读前'; });
+              }
+              const unlocked = await unlockPoolCards(app, projectDir, name, ctx.unitNo, today).catch(() => 0);
+              await app.workspace.getLeaf(true).openFile(existing);
+              new Notice(`📖 第 ${nn} 课已预先生成就位，已切为「读前」并为你打开${unlocked ? `（同步解锁 ${unlocked} 张本课核心卡到待审）` : ''}！`, 9000);
+              return;
             }
-            const unlocked = await unlockPoolCards(app, projectDir, name, ctx.unitNo, today).catch(() => 0);
-            await app.workspace.getLeaf(true).openFile(existing);
-            new Notice(`📖 第 ${nn} 课已预先生成就位，已切为「读前」并为你打开${unlocked ? `（同步解锁 ${unlocked} 张本课核心卡到待审）` : ''}！`, 9000);
-            return;
           }
         }
       }
@@ -3383,7 +3397,8 @@ async function study(tp, presetAction) {
           dictText: await app.vault.adapter.read(rel('概念词表.md')).catch(() => ''),
           standardText: await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => ''),
         });
-        ctx.recallKnowledge = LEDGER.selectDueKpRecall({ records: ledger.records, today, cap: S.reviewCap });
+        const studiedUnits = new Set(parseProgressRows(progress).filter((r) => r.status && r.status !== '未开始' && r.no !== null).map((r) => String(r.no).padStart(2, '0')));
+        ctx.recallKnowledge = LEDGER.selectDueKpRecall({ records: ledger.records, today, cap: S.reviewCap, studiedUnits });
       }
       if (!ctx.recallKnowledge?.length) {
         new Notice('ℹ️ 当前没有需要巩固的知识点。', 6000);

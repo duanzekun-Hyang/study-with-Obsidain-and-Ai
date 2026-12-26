@@ -92,6 +92,7 @@ function buildWeeklyBrief({
   let stdActive = 0;
   let stdTaught = 0;
   let stdTested = 0;
+  const unassignedRequired = [];
   for (const line of norm(standardMd).split('\n')) {
     if (!/^\|/.test(line) || /^\|\s*[-:]+\s*\|/.test(line)) continue;
     const c = line.split('|').slice(1, -1).map((x) => x.trim());
@@ -100,6 +101,9 @@ function buildWeeklyBrief({
     stdActive++;
     if (/已讲|已考|稳定/.test(c[8])) stdTaught++;
     if (/已考|稳定/.test(c[8])) stdTested++;
+    if ((c[4] === '详讲' || c[4] === '讲清') && !/\d+/.test(c[6] || '')) {
+      unassignedRequired.push(`${c[0]} ${c[1]}（${c[4]}）`);
+    }
   }
   const stableCount = (ledgerStats && ledgerStats.counts && ledgerStats.counts.稳定) || 0;
   const unstableCount = (ledgerStats && ledgerStats.counts && ledgerStats.counts.不稳) || 0;
@@ -135,6 +139,9 @@ function buildWeeklyBrief({
     '## 2. 标准覆盖率（基于 `标准/知识点清单.md`）',
     `- 有效标准知识点总数（不含「不讲」）：**${stdActive}** 条`,
     `- **已讲**：${stdTaught}/${stdActive}（${stdActive ? Math.round((stdTaught / stdActive) * 100) : 0}%） | **已考**：${stdTested}/${stdActive}（${stdActive ? Math.round((stdTested / stdActive) * 100) : 0}%） | **已稳定**：${stableCount}/${stdActive}（${stdActive ? Math.round((stableCount / stdActive) * 100) : 0}%）`,
+    unassignedRequired.length
+      ? `- **尚未分配到课程的标准项（${unassignedRequired.length} 项，防漏台账）**：${unassignedRequired.join('；')}`
+      : '- **尚未分配到课程的标准项**：0 项（全部 `详讲`/`讲清` 均已分配课程）',
     '',
     `## 3. 本周行动统计（${act.weekAgo} ～ ${today}）`,
     `- 新学课程：**${act.newUnits}** 课 | 完成复习：**${act.reviewsDone}** 次 | 跳过次数（含前置跳过）：**${act.reviewsSkipped}** 次`,

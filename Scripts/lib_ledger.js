@@ -44,7 +44,15 @@ const GENERIC_ALIASES = new Set([
   '管理', '基础', '配置', '安装', '查看', '系统', '文件', '服务', '安全', '网络', '使用',
   '重启', '关机', '机制', '原理', '常用', '工具', '命令', '查询', '检查', '排查', '操作',
   '概念', '思路', '方法', '实战', '综合', '方案', '模式', '规则', '结构', '体系', '控制',
+  '注意点', '特征', '基础编辑',
 ]);
+function isValidAlias(tok) {
+  if (!tok || tok.length < 2) return false;
+  if (GENERIC_ALIASES.has(tok)) return false;
+  if (/^\$[0-9#@*?!_-]*$/.test(tok)) return false; // 过滤 $0/$1/$#/$? 等 shell 变量碎片
+  if (/^["']/.test(tok)) return false;
+  return true;
+}
 function parseKnowledgeItems(dictText, standardText = '') {
   const items = [];
   const seen = new Set();
@@ -59,8 +67,9 @@ function parseKnowledgeItems(dictText, standardText = '') {
       const name = c[1];
       const level = c[4] || '待定';
       const unitM = String(c[6] || '').match(/\d+/);
-      const rawAliases = [name, ...name.split(/[（()）\/、,，\s`]+/).filter((x) => x.length >= 2 && !GENERIC_ALIASES.has(x))];
-      items.push({ id, name, level, unit: unitM ? pad2(unitM[0]) : '', aliases: [...new Set(rawAliases)] });
+      const checklistStatus = c[8] || '';
+      const rawAliases = [name, ...name.split(/[（()）\/、,，\s`]+/).filter(isValidAlias)];
+      items.push({ id, name, level, unit: unitM ? pad2(unitM[0]) : '', checklistStatus, aliases: [...new Set(rawAliases)] });
     }
     if (items.length) return items;
   }
@@ -91,10 +100,27 @@ function buildAliasRe(alias) {
   const ew = /[A-Za-z0-9_]$/.test(a);
   return new RegExp(`${sw ? '(?<![A-Za-z0-9_\\-])' : ''}${escapeRe(a)}${ew ? '(?![A-Za-z0-9_])' : ''}`, /[A-Za-z]/.test(a) ? 'gi' : 'g');
 }
-function matchItem(text, compiledItems, preferUnit = '') {
+function parseStudiedUnits(progressText) {
+  const studied = new Set();
+  const sec = norm(progressText).match(/##\s*课程进度\n([\s\S]*?)(?=\n##\s|$)/);
+  if (!sec) return studied;
+  for (const line of sec[1].split('\n')) {
+    if (!/^\|/.test(line) || /^\|\s*(课程|章节|[-:]+)\s*\|/.test(line)) continue;
+    const c = line.split('|').slice(1, -1).map((x) => x.trim());
+    if (c.length < 2) continue;
+    const status = c[1];
+    if (!status || status === '未开始') continue;
+    const m = c[0].match(/\/(\d{1,2})-/) || c[0].match(/\b(\d{1,2})\b/);
+    if (m) studied.add(pad2(m[1]));
+  }
+  return studied;
+}
+function matchItem(text, compiledItems, preferUnit = '', allowedUnits = null) {
   const clean = norm(text).replace(/\[\[[^\]]*\]\]/g, ' ').replace(/https?:\/\/\S+/g, ' ');
+  const hasAllowed = allowedUnits && allowedUnits.size > 0;
   let best = null;
   for (const it of compiledItems) {
+    if (hasAllowed && (!it.unit || !allowedUnits.has(it.unit))) continue;
     let score = 0;
     for (const re of it.res) {
       re.lastIndex = 0;
@@ -240,6 +266,7 @@ function buildMasteryLedger(opts) {
 
   const rawItems = parseKnowledgeItems(dictText, standardText);
   const compiled = rawItems.map((it) => ({ ...it, res: it.aliases.map(buildAliasRe).filter(Boolean) }));
+  const studiedUnits = parseStudiedUnits(progressText);
   const weakRows = parseWeakPointRows(progressText);
   const dupPairs = findDuplicateWeakPoints(weakRows);
 
@@ -287,7 +314,7 @@ function buildMasteryLedger(opts) {
   // 1. 挂载所有历史薄弱点（确保 100% 不丢失）
   const weakMapping = [];
   for (const w of weakRows) {
-    const matched = matchItem(w.text, compiled, w.unit);
+    const matched = matchItem(w.text, compiled, w.unit, studiedUnits);
     const target = matched ? entries.get(matched.id) : ensureUnmapped();
     target.studied = true;
     weakMapping.push({ weak: w, kpId: target.id, kpName: target.name });
@@ -522,10 +549,12 @@ function selectMilestoneRound2Items({ records = [], missingLogMd = '', milestone
   return [...byId.values()].sort((a, b) => b.priority - a.priority);
 }
 
-function selectDueKpRecall({ records = [], today = '', cap = 6 }) {
+function selectDueKpRecall({ records = [], today = '', cap = 6, studiedUnits = null }) {
+  const hasStudied = studiedUnits && studiedUnits.size > 0;
   const list = [];
   for (const r of records) {
-    if (r.id === 'UNMAPPED' || r.level === '点到' || r.level === '不讲') continue;
+    if (r.id === 'UNMAPPED' || !r.unit || r.level === '点到' || r.level === '不讲') continue;
+    if (hasStudied && !studiedUnits.has(pad2(r.unit))) continue;
     const isUnstable = r.status === '不稳';
     const nextReview = r.nextReview || r.nextCheck;
     const isDue = nextReview && today && nextReview <= today;
