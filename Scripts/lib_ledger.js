@@ -212,6 +212,7 @@ function parseQuizQuestions(quizPath, md) {
   const qs = [];
   for (let i = 0; i < heads.length; i++) {
     const sec = body.slice(heads[i].index, i + 1 < heads.length ? heads[i + 1].index : undefined);
+    if (sec.includes('<!-- STUDY_TEACHING_GAP -->')) continue;
     const ansIdx = sec.search(/^\*\*我的回答/m);
     const qtext = (ansIdx === -1 ? sec : sec.slice(0, ansIdx)).trim();
     const judges = [...sec.matchAll(/^>\s*\[!(success|warning|failure)\]/gm)];

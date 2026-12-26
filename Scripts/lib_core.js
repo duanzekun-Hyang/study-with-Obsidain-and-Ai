@@ -91,6 +91,7 @@ function parseQuizResults(content) {
   const out = [];
   heads.forEach((h, i) => {
     const sec = text.slice(h.index, i + 1 < heads.length ? heads[i + 1].index : undefined).split(/^## 测验总结/m)[0];
+    if (sec.includes('<!-- STUDY_TEACHING_GAP -->')) return;
     const js = [...sec.matchAll(/^>\s*\[!(success|warning|failure)\]/gm)];
     if (!js.length) return;
     const cs = [...sec.matchAll(/^把握：([1-5])\/5\s*$/gm)];
