@@ -245,7 +245,7 @@ function verificationBaseline(progress,links) {
 }
 
 // ---------- 测验解析 ----------
-function parseQuizQuestions(quizPath, md) {
+function parseQuizQuestions(quizPath, md, options={}) {
   const t = norm(md);
   const fmM = t.match(/^---\n([\s\S]*?)\n---\n?/);
   const fm = fmM ? fmM[1] : '';
@@ -266,7 +266,7 @@ function parseQuizQuestions(quizPath, md) {
   const qs = [];
   for (let i = 0; i < heads.length; i++) {
     const sec = body.slice(heads[i].index, i + 1 < heads.length ? heads[i + 1].index : undefined);
-    if (sec.includes('<!-- STUDY_TEACHING_GAP -->')) continue;
+    if (sec.includes('<!-- STUDY_TEACHING_GAP -->') || /^> \[!(?:abstract|warning)\] (?:⏳ )?第 \d+ 题(?:批改中|这次没批改上)/m.test(sec)) continue;
     const ansIdx = sec.search(/^\*\*我的回答/m);
     const qtext = (ansIdx === -1 ? sec : sec.slice(0, ansIdx)).trim();
     const judges = [...sec.matchAll(/^>\s*\[!(success|warning|failure)\]/gm)];
@@ -285,7 +285,8 @@ function parseQuizQuestions(quizPath, md) {
     // 使用作答当天，而不是结算当天；隔天重试结算不能把同日练习变成延迟证据。
     const assessedDate=evidence.events.find(e=>e.kind==='normal')?.studyDate || '';
     const delayed = isDelayed(assessedDate, scalar('verification_after'));
-    const qualifiesMastery = judge==='✅' && variant && independent && delayed && scalar('evidence_version') === '1';
+    const gapEligible=options.forSettlement===true || !scalar('teaching_gap') || (scalar('gap_evidence')==='独立通过' && scalar('status')==='已完成');
+    const qualifiesMastery = gapEligible && judge==='✅' && variant && independent && delayed && scalar('evidence_version') === '1';
     const feedback = sec.slice(lastJ.index).split(/\n(?!>)/)[0];
     const errorType = suggestErrorType(judge, feedback, qtext);
     const explicitType = parseExplicitErrorType(feedback);
