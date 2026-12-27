@@ -158,6 +158,7 @@ async function dependencies(app, ctx, file, COV) {
   const progress = await optional(app, rel(ctx, '进度.md')) || '';
   const issues = [];
   const visited = new Set();
+  const nodes = [];
   const direct = [];
   let declared = false;
   async function walk(note, stack) {
@@ -175,18 +176,34 @@ async function dependencies(app, ctx, file, COV) {
       const parent = app.metadataCache.getFirstLinkpathDest?.(target,note.path) || app.vault.getAbstractFileByPath(target.replace(/\.md$/,'') + '.md');
       if (!parent) { issues.push({ link, reason: '前置材料不存在' }); continue; }
       if (stack.has(parent.path)) { issues.push({ link, reason: '前置关系形成循环' }); continue; }
-      if (visited.has(parent.path)) continue;
-      visited.add(parent.path);
-      const check = await inspect(app, ctx, parent, COV);
-      const row = progress.split('\n').find(l=>l.match(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/)?.[1]?.replace(/\.md$/,'')===parent.path.replace(/\.md$/,''));
-      const status = row ? row.split('|')[2].trim() : app.metadataCache.getFileCache(parent)?.frontmatter?.status;
-      if (!check.valid) issues.push({ link, reason: check.status });
-      else if (!/^(已测验|复习中|已掌握|已完成)$/.test(status || '')) issues.push({ link, reason: '前置学习尚无完成记录' });
-      await walk(parent, new Set([...stack, parent.path]));
+      // Current-step readiness uses declared direct prerequisites. A retrospective
+      // repair in an ancestor must not recursively reset completed downstream study.
+      // Still traverse the graph to reject missing links and cycles.
+      if (note.path === file.path && !nodes.some(n=>n.file.path===parent.path)) {
+        const check = await inspect(app, ctx, parent, COV);
+        const row = progress.split('\n').find(l=>l.match(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/)?.[1]?.replace(/\.md$/,'')===parent.path.replace(/\.md$/,''));
+        const status = row ? row.split('|')[2].trim() : app.metadataCache.getFileCache(parent)?.frontmatter?.status;
+        if (!check.valid) issues.push({ link, reason: check.status });
+        else if (!/^(已测验|复习中|已掌握|已完成)$/.test(status || '')) issues.push({ link, reason: '前置学习尚无完成记录' });
+        nodes.push({file:parent,snapshot:check});
+      }
+      if (!visited.has(parent.path)) {
+        visited.add(parent.path);
+        await walk(parent, new Set([...stack, parent.path]));
+      }
     }
   }
   await walk(file, new Set([file.path]));
-  return { declared, issues, links: direct };
+  return { declared, issues, links: direct, nodes };
+}
+// Only the requested unit and its actual prerequisite chain; never the full course list.
+async function blockingPlan(app,ctx,file,COV,includeOwn=true) {
+  const own=await inspect(app,ctx,file,COV),deps=await dependencies(app,ctx,file,COV);
+  const relevant=[...(deps.nodes||[]),...(includeOwn?[{file,snapshot:own}]:[])];
+  const pending=[],seen=new Set();
+  for(const n of relevant)for(const gap of n.snapshot.pending||[])if(!seen.has(gap.id)){seen.add(gap.id);pending.push(gap);}
+  const technical=relevant.filter(n=>!n.snapshot.valid && !(n.snapshot.pending||[]).length);
+  return {own,deps,pending,technical,ready:(!includeOwn||own.valid)&&!deps.issues.length};
 }
 function validateQuizTargets(questions, profiles) {
   if(!questions.length || !profiles.length) throw Error('测验缺少已核验目标');
@@ -206,5 +223,5 @@ async function report(app,ctx,COV) {
   const rows=await Promise.all(files.map(async f=>({file:f,...await inspect(app,ctx,f,COV)})));
   return rows.sort((a,b)=>a.unit-b.unit);
 }
-Object.assign(entry,{rel,digest,state,save,goals,material,supplementBinding,scopeAudit,inspect,parseReview,dependencies,validateQuizTargets,report});
+Object.assign(entry,{rel,digest,state,save,goals,material,supplementBinding,scopeAudit,inspect,parseReview,dependencies,blockingPlan,validateQuizTargets,report});
 module.exports=entry;
