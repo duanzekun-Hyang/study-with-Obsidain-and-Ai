@@ -205,7 +205,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.2.7';
+const VERSION = 'v4.2.8';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -3206,14 +3206,7 @@ async function study(tp, presetAction) {
   };
 
   // 执行一个动作。file = 这个动作针对的笔记（继续学习会把它换成正在学的那一课）
-  const refreshPanel = async () => {
-    const panel = app.vault.getAbstractFileByPath(rel('学习面板.md'));
-    if (!panel) return;
-    try {
-      const md = await buildPanelMd(app, baseCtx);
-      if ((await app.vault.read(panel)) !== md) await writeFile(app, panel.path, md);
-    } catch (_) {}
-  };
+  const refreshPanel = () => refreshExistingPanel(app, baseCtx);
   const performAction = async (action, target, opt = {}) => {
     const file = target || active;
     const filePath = file ? file.path : '';
@@ -3232,7 +3225,12 @@ async function study(tp, presetAction) {
     if (action === 'qualityReport') { const r = await qualityReport(app, ctx); return app.workspace.getLeaf(true).openFile(r.file); }
     if (action === 'notTaught' || action === 'gapQueue' || action === 'gapComplete') return handleTeachingGap(tp, app, Notice, ctx, file, action);
     if (action === 'gapSettle') {
-      return settleQuiz(app, ctx, file, '');
+      if (window.__studyBusy.has(projectDir)) { new Notice('请等待当前操作结束后再结算'); return; }
+      const latest = file && parseFrontmatter(await readLatest(app, file));
+      if (latest?.status !== '待结算') { new Notice('这份试卷无需重复结算，原有结果和排期保留'); return; }
+      window.__studyBusy.add(projectDir);
+      try { return await settleQuiz(app, ctx, file, ''); }
+      finally { window.__studyBusy.delete(projectDir); }
     }
     if (action === 'continue') return continueLearning(tp, app, Notice, ctx, perform);
     if (action === 'session') {
@@ -3276,7 +3274,14 @@ async function study(tp, presetAction) {
     if (action === 'import') return importBook(tp, app, Notice, projectDir);
     if (action === 'refs') return refsMenu(tp, app, Notice, ctx, perform);
     if (action === 'progress') { const p = app.vault.getAbstractFileByPath(rel('进度.md')); if (p) await app.workspace.getLeaf(true).openFile(p); else new Notice('找不到 进度.md'); return; }
-    if (action === 'panel') { const f = await writeFile(app, rel('学习面板.md'), await buildPanelMd(app, ctx)); await app.workspace.getLeaf(true).openFile(f); return; }
+    if (action === 'panel' || action === 'panelRefresh') {
+      if (action === 'panelRefresh') return refreshPanel();
+      if (!app.vault.getAbstractFileByPath(rel('学习面板.md'))) await writeFile(app, rel('学习面板.md'), '');
+      await refreshPanel();
+      const f = app.vault.getAbstractFileByPath(rel('学习面板.md'));
+      if (f) await app.workspace.getLeaf(true).openFile(f);
+      return;
+    }
     if (action === 'scene') {
       const sp = app.plugins && app.plugins.plugins && app.plugins.plugins['study-panel'];
       if (!sp || typeof sp.applySceneLayout !== 'function') {
@@ -3549,8 +3554,7 @@ async function study(tp, presetAction) {
 
   // 已经生成过学习面板的，每次按快捷键时静默刷新（不抢焦点；固定到侧边栏就能一直看）
   if (projectDir !== null) {
-    const pf = app.vault.getAbstractFileByPath(rel('学习面板.md'));
-    if (pf) buildPanelMd(app, baseCtx).then((md) => writeFile(app, rel('学习面板.md'), md)).catch(() => {});
+    await refreshPanel();
   }
 
   // 菜单只放「学习本身」的几项，其余收进「⋯ 更多」
@@ -3613,6 +3617,25 @@ async function study(tp, presetAction) {
   try { await perform(action, null); }
   catch (e) { await logIssue(app, baseCtx, `菜单「${action}」`, e, '先继续学'); new Notice('⚠️ 出了点工具问题，已记进「待修清单」，可以先继续学', 8000); }
   return selection;
+}
+
+// 同一项目的面板更新排队，避免请求完成时旧快照覆盖新状态。
+async function refreshExistingPanel(app, ctx) {
+  const panelPath = ctx.projectDir ? ctx.projectDir + '/学习面板.md' : '学习面板.md';
+  if (!app.vault.getAbstractFileByPath(panelPath)) return;
+  window.__studyPanelJobs = window.__studyPanelJobs || new Map();
+  const jobs = window.__studyPanelJobs;
+  const previous = jobs.get(panelPath) || Promise.resolve();
+  const job = previous.catch(() => {}).then(async () => {
+    const panel = app.vault.getAbstractFileByPath(panelPath);
+    if (!panel) return;
+    const md = await buildPanelMd(app, ctx);
+    if ((await app.vault.read(panel)) !== md) await writeFile(app, panelPath, md);
+  });
+  jobs.set(panelPath, job);
+  try { await job; }
+  catch (e) { await logIssue(app, ctx, '刷新学习面板', e, '学习记录保留，可从主菜单重新生成面板'); }
+  finally { if (jobs.get(panelPath) === job) jobs.delete(panelPath); }
 }
 
 async function summaryMenuItem(app, ctx, file) {
@@ -3815,6 +3838,10 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action) {
       item = await gap.pause(app, ctx, file, qno, sliceQuestion(content, qno));
       const choice = await tp.system.suggester(
         ['当场补讲', '先做后面的题'], ['lesson', 'later'], false, '本题已暂停评分');
+      if (choice === null || choice === undefined) {
+        new Notice('本题已暂停评分；已取消选择，不自动跳到下一题。可从「补讲与延迟检验」继续。', 10000);
+        return;
+      }
       if (choice !== 'lesson') {
         const hasNext = await gap.advance(app, file, qno);
         if (!hasNext) await app.fileManager.processFrontMatter(file, (fm) => { fm.status = '待结算'; });
@@ -3829,6 +3856,9 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action) {
       if (!entries.length) { new Notice('当前没有待补讲或到期的延迟验证'); return; }
       item = await tp.system.suggester(entries.map((x) => `${x.status}${x.due ? ' · ' + x.due + (x.due > ctx.today ? '（未到期）' : '（已到期）') : ''} · ${x.quiz.split('/').pop()} 第 ${x.qno} 题`), entries, false, '教学疑点');
       if (!item) return;
+    }
+    if (item.status === '待延迟验证' && (!/^\d{4}-\d{2}-\d{2}$/.test(item.due || '') || !Number.isFinite(Date.parse(item.due)) || new Date(item.due).toISOString().slice(0, 10) !== item.due)) {
+      throw Error('延迟检验记录缺少有效日期，已停止出题；请先恢复或核对原排期');
     }
     if (item.status === '待延迟验证' && item.due > ctx.today) {
       const lesson = item.lesson && app.vault.getAbstractFileByPath(item.lesson);

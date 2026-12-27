@@ -1,5 +1,5 @@
 'use strict';
-// 学习面板（Obsidian 插件 v1.3.2）：
+// 学习面板（Obsidian 插件 v1.3.3）：
 // 1. 记住每个页面的阅读/滚动位置（切页、重启 Obsidian 不回顶部）。
 // 2. 在笔记顶部显示吸顶「当前章节/知识点/任务」定位条（含 📖 对照分屏按钮），点击展开全章目录随时跳转。
 // 3. 右侧边栏「学习面板」同步显示本章导航 + 学习面板.md +「下一步 / 会话 / 场景布局」按钮。
@@ -363,7 +363,7 @@ class StudyPanelView extends ItemView {
     const sess = bar.createEl('button', { text: '⏱ 会话' });
     sess.onclick = () => this.run('session');
     const refresh = bar.createEl('button', { text: '刷新' });
-    refresh.onclick = () => this.render();
+    refresh.onclick = async () => { await this.run('panelRefresh'); await this.render(); };
     const open = bar.createEl('button', { text: '打开' });
     open.onclick = () => {
       const f = this.plugin.panelFile();
