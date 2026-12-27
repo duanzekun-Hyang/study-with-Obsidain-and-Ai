@@ -23,7 +23,7 @@ chapter_count: 5
 question_count: 6
 wrong_count: 6
 high_conf_wrong: 0
-weak_open: 2
+weak_open: 1
 card_count: 4
 qa_count: 3
 last_wrong: 2026-12-27
@@ -70,10 +70,10 @@ mastery: "待巩固"
 ## ✅ 答对的题（0）
 - 暂无
 
-## 🩹 薄弱点记录（待巩固 2 / 共 3）
+## 🩹 薄弱点记录（待巩固 1 / 共 3）
 - 🔴 SUID 只在二进制程序运行期借属主 EUID，不等于 root shell；脚本上的 SUID 会被内核忽略（2026-12-02 · 待巩固）
 - 🟢 粘滞位 `t` 不限制读写，只限制其他用户删除/重命名；能删的是文件属主、目录属主和 root（2026-12-02 · 已巩固）
-- 🔴 `chmod` 数字模式不能省：只写路径会报 missing operand，粘滞位要写成 `chmod 1777 目录`（2026-12-09 · 待巩固）
+- 🟢 `chmod` 数字模式不能省：只写路径会报 missing operand，粘滞位要写成 `chmod 1777 目录`（2026-12-09 · 已巩固）
 
 ## 🃏 相关卡片（4）
 - 给 bash 脚本加 SUID（chmod 4755）后它会以 root 运行吗？
