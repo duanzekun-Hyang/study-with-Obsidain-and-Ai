@@ -21,7 +21,9 @@ async function save(app, ctx, file, record) {
   await app.vault.process(app.vault.getAbstractFileByPath(p), (text) => {
     const data = JSON.parse(text);
     if (!data || Array.isArray(data) || typeof data !== 'object') throw Error('教学核验记录格式损坏');
-    data[file.path] = record;
+    const { history = [], ...previous } = data[file.path] || {};
+    if (JSON.stringify(previous) === JSON.stringify(record)) return text;
+    data[file.path] = { ...record, history: Object.keys(previous).length ? [...history, previous] : history };
     return JSON.stringify(data, null, 2);
   });
 }
@@ -60,7 +62,9 @@ async function inspect(app, ctx, file, COV) {
   const record = records[file.path];
   const valid = record?.hash === key && record.targets?.length === targets.length && targets.length > 0
     && targets.every((g) => record.targets.some((r)=>r.id===g.id && r.covered && sourceText.includes(r.quote)));
-  return {text, sourceText, sourceLink, unit, targets, hash:key, status:valid?'AI 核验通过':record?'教材已变化，待重新核验':'待教学核验', valid, record};
+  const status = valid ? 'AI 核验通过' : !record ? '待教学核验'
+    : record.hash === key ? '教学覆盖有缺口' : '教材已变化，待重新核验';
+  return {text, sourceText, sourceLink, unit, targets, hash:key, status, valid, record};
 }
 function parseReview(out, snapshot) {
   const cleaned = out.trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'');

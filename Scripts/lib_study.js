@@ -3651,7 +3651,7 @@ async function qualityReport(app, ctx) {
     ...unassigned.map((k) => `- ${k.id} ${k.name} · 需分配课程或补讲单元`), '', '> AI 核验记录对应正文与标准的当前版本，独立掌握另由练习与延迟检验确认。', '',
     ...rows.flatMap((r) => [`## [[${r.file.path.replace(/\.md$/, '')}]]`, `- ${r.status}`,
       ...dependencies.get(r.file.path).issues.map((d) => `- 先修缺口 [[${d.link}]] · ${d.reason}`), ...r.targets.map((g) => {
-      const evidence = r.valid && r.record.targets.find((t) => t.id === g.id);
+      const evidence = r.record?.hash === r.hash && r.record.targets.find((t) => t.id === g.id);
       return `- ${g.id} ${g.name.trim()} · ${evidence ? evidence.reason + '\n  - 正文依据 “' + evidence.quote + '”' : '待核验正文解释与例证'}`;
     }), r.targets.length ? '' : '- 尚未建立本单元目标，请补充「## 学习目标」或「## 完成标准」', ''])];
   const text = lines.join('\n');
