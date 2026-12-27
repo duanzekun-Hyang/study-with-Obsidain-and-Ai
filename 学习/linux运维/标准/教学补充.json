@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "lessons": {
+    "学习/linux运维/章节/01-目录结构与基础命令.md": {
+      "notes": [
+        "学习/linux运维/补讲/范围核验-01-路径环境与链接.md"
+      ],
+      "prerequisites": []
+    },
+    "学习/linux运维/章节/02-文本处理grep-sed-awk.md": {
+      "notes": [
+        "学习/linux运维/补讲/范围核验-02-文本流与参数的边界.md"
+      ],
+      "prerequisites": [
+        "学习/linux运维/章节/01-目录结构与基础命令"
+      ]
+    },
+    "学习/linux运维/章节/03-文件权限与umask.md": {
+      "notes": [
+        "学习/linux运维/补讲/范围核验-03-权限排查的额外层次.md"
+      ],
+      "prerequisites": [
+        "学习/linux运维/章节/01-目录结构与基础命令"
+      ]
+    },
+    "学习/linux运维/章节/04-用户组与sudo.md": {
+      "notes": [
+        "学习/linux运维/补讲/范围核验-04-账号生命周期与登录边界.md"
+      ],
+      "prerequisites": [
+        "学习/linux运维/章节/01-目录结构与基础命令",
+        "学习/linux运维/章节/03-文件权限与umask"
+      ]
+    },
+    "学习/linux运维/章节/05-SSH登录与密钥.md": {
+      "notes": [],
+      "prerequisites": [
+        "学习/linux运维/章节/01-目录结构与基础命令",
+        "学习/linux运维/章节/03-文件权限与umask",
+        "学习/linux运维/章节/04-用户组与sudo"
+      ]
+    },
+    "学习/linux运维/章节/06-综合实战P01服务器基线加固.md": {
+      "notes": [
+        "学习/linux运维/补讲/范围核验-06-审计不只检查监听端口.md"
+      ],
+      "prerequisites": [
+        "学习/linux运维/章节/04-用户组与sudo",
+        "学习/linux运维/章节/05-SSH登录与密钥"
+      ]
+    },
+    "学习/linux运维/章节/07-磁盘分区与挂载.md": {
+      "notes": [
+        "学习/linux运维/补讲/范围核验-07-磁盘操作的层次与恢复边界.md"
+      ],
+      "prerequisites": [
+        "学习/linux运维/章节/01-目录结构与基础命令"
+      ]
+    },
+    "学习/linux运维/章节/08-进程资源与信号.md": {
+      "notes": [
+        "学习/linux运维/补讲/范围核验-08-进程控制与诊断结论的边界.md"
+      ],
+      "prerequisites": [
+        "学习/linux运维/章节/01-目录结构与基础命令",
+        "学习/linux运维/章节/02-文本处理grep-sed-awk"
+      ]
+    },
+    "学习/linux运维/章节/09-软件包与软件源.md": {
+      "notes": [
+        "学习/linux运维/补讲/范围核验-09-软件包查询与版本表述校正.md"
+      ],
+      "prerequisites": [
+        "学习/linux运维/章节/01-目录结构与基础命令",
+        "学习/linux运维/章节/02-文本处理grep-sed-awk"
+      ],
+      "targetCorrections": {
+        "GOAL-4": {
+          "expectedName": "老教程里装第三方软件（如 Docker、Nginx）常让你敲 `apt-key add`，为什么 Ubuntu 24.04 / 26.04（APT 3.1）彻底废除了 `apt-key` 并改用 `deb822` 格式里的 `Signed-By:`？",
+          "name": "能解释 Signed-By 的仓库信任范围，并核对实际 APT 版本、配置格式与废弃功能的边界",
+          "reason": "旧问题绑定未经本次实机核实的固定版本与绝对废弃表述"
+        }
+      }
+    },
+    "学习/linux运维/章节/10-归档备份与同步.md": {
+      "notes": [
+        "学习/linux运维/补讲/范围核验-10-备份验证与同步边界.md"
+      ],
+      "prerequisites": [
+        "学习/linux运维/章节/01-目录结构与基础命令",
+        "学习/linux运维/章节/02-文本处理grep-sed-awk"
+      ],
+      "targetCorrections": {
+        "GOAL-4": {
+          "expectedName": "你把一个 500MB 的配置备份包传到了另一台备机上，怎么用 1 条命令证明传过去的包和原包**连 1 个比特都没损坏**？",
+          "name": "能使用可信校验清单核对传输内容，并说明内容校验、来源可信与可恢复性验证的区别",
+          "reason": "旧问题使用绝对证明措辞，校验结果不应被夸大为完整恢复与来源保证"
+        }
+      }
+    },
+    "学习/linux运维/章节/11-综合实战服务器体检手工版.md": {
+      "notes": [
+        "学习/linux运维/补讲/范围核验-11-体检报告不能预填健康结论.md"
+      ],
+      "prerequisites": [
+        "学习/linux运维/章节/07-磁盘分区与挂载",
+        "学习/linux运维/章节/08-进程资源与信号",
+        "学习/linux运维/章节/09-软件包与软件源",
+        "学习/linux运维/章节/10-归档备份与同步"
+      ]
+    },
+    "学习/linux运维/章节/12-Shell变量条件与循环.md": {
+      "notes": [
+        "学习/linux运维/补讲/范围核验-12-while循环与Shell解释器边界.md"
+      ],
+      "prerequisites": [
+        "学习/linux运维/章节/01-目录结构与基础命令",
+        "学习/linux运维/章节/02-文本处理grep-sed-awk"
+      ],
+      "targetCorrections": {
+        "GOAL-0": {
+          "expectedName": "能解释为什么 Ubuntu 上必须写 `#!/usr/bin/env bash` 而不能随便写 `#!/bin/sh`（`dash` 差异）",
+          "name": "能按脚本语法与受控环境选择 Bash 解释器，区分固定路径、env 查找和显式 sh 调用",
+          "reason": "旧目标把 env bash 写成唯一合法选择，属于教学命题过度绝对化"
+        },
+        "GOAL-3": {
+          "expectedName": "我们在 `准备.md` 里探测过，Ubuntu 的 `/bin/sh` 实际指向 `/usr/bin/dash`。如果你的脚本里用了 `[[ ]]` 或 `set -o pipefail`，首行却写了 `#!/bin/sh`，运行会发生什么？",
+          "name": "能区分 Bash 专有语法与目标 Shell 的实际支持，先核对实现和版本再判断 pipefail 等选项",
+          "reason": "旧问题将所有 dash 都概括为不支持 pipefail；已查到现代 dash 手册支持该选项"
+        }
+      }
+    }
+  }
+}

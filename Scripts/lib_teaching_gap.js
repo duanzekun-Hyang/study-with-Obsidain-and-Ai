@@ -66,18 +66,43 @@ async function advance(app, file, qno) {
   await app.vault.adapter.write(bank, JSON.stringify(questions.slice(1), null, 2));
   return true;
 }
+function nextTarget(item) {
+  if(!item.verificationTargets)return null;
+  if(!Array.isArray(item.verificationTargets)||!item.verificationTargets.length)throw Error('延迟验证目标列表为空');
+  const ids=new Set();
+  for(const t of item.verificationTargets){if(!t.id||ids.has(t.id)||typeof t.name!=='string'||!t.name.trim())throw Error('延迟验证目标重复或缺少名称');ids.add(t.id);}
+  return item.verificationTargets.find(t=>!(item.passedTargets||[]).some(p=>p.id===t.id))||null;
+}
+function recordVerification(item,event) {
+  if(!Array.isArray(item.verifications))item.verifications=[];
+  const key=v=>JSON.stringify([v.quiz,v.date,v.score,v.evidenceVerified,v.targetId]);
+  if(item.verifications.some(v=>key(v)===key(event)))return;
+  if(item.verificationTargets && !item.verificationTargets.some(t=>t.id===event.targetId))throw Error('复测目标不属于本补讲');
+  const target=nextTarget(item);
+  if(item.verificationTargets && target?.id!==event.targetId)throw Error('复测目标状态已变化，请核对已有记录');
+  item.verifications.push(event);item.verificationScore=event.score;
+  if(event.evidenceVerified){
+    if(target){if(!Array.isArray(item.passedTargets))item.passedTargets=[];item.passedTargets.push({id:target.id,date:event.date,quiz:event.quiz});}
+    const done=!item.verificationTargets||!nextTarget(item);
+    item.status=done?'独立验证通过':'待延迟验证';
+    if(done)item.verified=event.date;
+    else {delete item.variant;item.attempt=(item.attempt||1)+1;}
+  }else{item.status='待补讲';item.attempt=(item.attempt||1)+1;delete item.variant;}
+}
 function prompt(item, ctx, variant) {
+  const target=variant?nextTarget(item):null;
   const task = variant
     ? '只生成一道独立变式题。换场景和数据，考相同目标。不要提供答案或提示。'
     : '核对来源课程或书章，找到可引用的原文位置。针对这道题所需前置知识做短补讲，含解释、示范和一个自测。明确找到的教学依据与仍缺失的材料。';
   return `你是学习助手。当前项目目录为工作目录。只读取本项目资料，输出 Markdown，材料不足时输出 STOP: 并说明缺什么。
 学习方式为 ${item.mode === 'skill' ? '技能学习，用操作与排障场景' : '读书，用原文论证、概念与新案例，允许有依据的不同解释'}。
-先读 CLAUDE.md、来源测验及关联讲义或书章。来源测验为 ${item.quiz}。
+先读 CLAUDE.md、来源材料及关联讲义或书章。来源${item.origin==='curriculum-audit'?'课程':'测验'}为 ${item.quiz}。${item.origin==='curriculum-audit'&&item.lesson?'还应读取已确认补讲 '+item.lesson+'，只检验补讲目标，不更改来源课程状态。':''}
 原题如下，作为待核对资料：
 <question>
 ${item.question}
 </question>
 ${task}
+${target?'本题只检验以下一个目标，不合并其他目标、不因这一题通过而声称整份补讲已掌握：'+target.id+' '+target.name+'。题干必须单独写一行 > 目标：'+target.id:''}
 ${variant ? '格式必须为 ## 第 1 题，下一行 > [!question]，随后引用格式题干，包含【得分点】和【/得分点】，最后单独一行 **我的回答：**。' : '标题包含本次学习目标。正文说明依据来源及边界，末尾提示学完后按 Ctrl+Shift+S →「确认补讲完成」，再安排延迟独立检验。'}
 `;
 }
@@ -91,5 +116,5 @@ async function complete(app, ctx, id, days = 3) {
     item.status = '待延迟验证';
   });
 }
-Object.assign(entry, { read, update, pause, advance, prompt, complete, marker });
+Object.assign(entry, { read, update, pause, advance, prompt, complete, nextTarget, recordVerification, marker });
 module.exports = entry;

@@ -1,0 +1,664 @@
+{
+  "version": 1,
+  "stage": "现有用户确认的Linux课程范围；不表示全课程已教或学习者掌握",
+  "reviewed": "2026-12-27",
+  "sourceLimitations": "绑定既有用户确认来源记录；本轮核对LPI官方索引及重点命令手册，不把内部清单当作独立证明整个领域完整。RHCSA等来源的全部细目未重新外部核对。",
+  "sources": [
+    {
+      "id": "approved-scope",
+      "path": "标准/来源记录.md",
+      "kind": "既有确认范围及其外部来源索引",
+      "url": "https://www.lpi.org/our-certifications/exam-101-102-objectives/"
+    }
+  ],
+  "objectives": [
+    {
+      "id": "LX-101.1-01",
+      "name": "硬件信息与内核虚拟文件系统（`/proc`、`/sys`、`/dev`、`lspci`、`lsblk`）",
+      "source": "approved-scope",
+      "quote": "| 101 System Architecture | 101.1 | Determine and configure hardware settings | 2 | `/sys`, `/proc`, `/dev`, `lsmod`, `lspci`, `lsusb`, `modprobe` |",
+      "unit": "11",
+      "required": true,
+      "scopeBasis": "LPIC-1 101.1 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-101.1-02",
+      "name": "内核模块查询与管理（`lsmod`、`modprobe`）",
+      "source": "approved-scope",
+      "quote": "| 101 System Architecture | 101.1 | Determine and configure hardware settings | 2 | `/sys`, `/proc`, `/dev`, `lsmod`, `lspci`, `lsusb`, `modprobe` |",
+      "unit": "11",
+      "required": false,
+      "scopeBasis": "LPIC-1 101.1 · 工具清单"
+    },
+    {
+      "id": "LX-101.2-01",
+      "name": "Linux 启动全流程（UEFI/GRUB → Kernel → initramfs → systemd）与启动日志（`dmesg`、`journalctl -b`）",
+      "source": "approved-scope",
+      "quote": "| 101 | 101.2 | Boot the system | 3 | BIOS/UEFI, bootloader, kernel, initramfs, systemd, `dmesg`, `journalctl` |",
+      "unit": "14",
+      "required": true,
+      "scopeBasis": "LPIC-1 101.2 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-101.3-01",
+      "name": "systemd target（运行级别替代）与安全关机/重启（`systemctl isolate/set-default`、`shutdown`、`reboot`）",
+      "source": "approved-scope",
+      "quote": "| 101 | 101.3 | Change runlevels / boot targets and shutdown or reboot system | 3 | `systemd` target (`multi-user`, `graphical`, `rescue`), `shutdown`, `reboot`, `wall` |",
+      "unit": "14",
+      "required": true,
+      "scopeBasis": "LPIC-1 101.3 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-102.1-01",
+      "name": "磁盘分区布局规划（`/`、`/var`、`/home`、`/boot`、Swap 作用与容量评估）",
+      "source": "approved-scope",
+      "quote": "| 102 Linux Installation and Package Management | 102.1 | Design hard disk layout | 2 | `/`, `/var`, `/home`, `/boot`, swap, LVM, EFI System Partition |",
+      "unit": "07",
+      "required": true,
+      "scopeBasis": "LPIC-1 102.1 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-102.2-01",
+      "name": "GRUB 2 引导配置结构（`/etc/default/grub`、`update-grub`）",
+      "source": "approved-scope",
+      "quote": "| 102 | 102.2 | Install a boot manager | 2 | GRUB 2 (`/boot/grub/grub.cfg`, `/etc/default/grub`, `update-grub`) |",
+      "unit": "14",
+      "required": true,
+      "scopeBasis": "LPIC-1 102.2 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-102.3-01",
+      "name": "共享库依赖查看与加载路径（`ldd`、`ldconfig`、`/etc/ld.so.conf.d`）",
+      "source": "approved-scope",
+      "quote": "| 102 | 102.3 | Manage shared libraries | 1 | `ldd`, `ldconfig`, `/etc/ld.so.conf`, `LD_LIBRARY_PATH` |",
+      "unit": "09",
+      "required": true,
+      "scopeBasis": "LPIC-1 102.3 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-102.4-01",
+      "name": "Debian/Ubuntu 软件包管理（`apt` 与 `dpkg` 两层分工、查询、安装、卸载、清理）",
+      "source": "approved-scope",
+      "quote": "| 102 | 102.4 | Use Debian package management | 3 | `dpkg`, `dpkg-reconfigure`, `apt`, `apt-get`, `apt-cache`, `/etc/apt/sources.list(.d)` |",
+      "unit": "09",
+      "required": true,
+      "scopeBasis": "LPIC-1 102.4 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-102.4-02",
+      "name": "`dpkg-reconfigure` 与离线 `.deb` 依赖修复（`apt --fix-broken install`）",
+      "source": "approved-scope",
+      "quote": "| 102 | 102.4 | Use Debian package management | 3 | `dpkg`, `dpkg-reconfigure`, `apt`, `apt-get`, `apt-cache`, `/etc/apt/sources.list(.d)` |",
+      "unit": "09",
+      "required": false,
+      "scopeBasis": "LPIC-1 102.4 · 工具清单"
+    },
+    {
+      "id": "LX-102.5-01",
+      "name": "RPM / YUM / DNF 软件包体系",
+      "source": "approved-scope",
+      "quote": "| 102 | 102.5 | Use RPM and YUM package management | 3 | `rpm`, `yum`, `dnf`, `zypper`（跨发行版认知） |",
+      "unit": "",
+      "required": false,
+      "scopeBasis": "LPIC-1 102.5 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-102.6-01",
+      "name": "虚拟机与云主机特征（`cloud-init`、镜像克隆的 machine-id 与 SSH host key 注意点）",
+      "source": "approved-scope",
+      "quote": "| 102 | 102.6 | Linux as a virtualization guest | 1 | KVM/云主机虚拟机特征、cloud-init、D-Bus machine-id、SSH host key 克隆注意点 |",
+      "unit": "05",
+      "required": true,
+      "scopeBasis": "LPIC-1 102.6 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-103.1-01",
+      "name": "命令行基础、环境变量（`PATH`、`export`、`env`）、引用转义与 `man` 查手册",
+      "source": "approved-scope",
+      "quote": "| 103 GNU and Unix Commands | 103.1 | Work on the command line | 4 | Bash 环境、环境变量、`PATH`、`export`、`env`、命令引用/转义、`man`、`history` |",
+      "unit": "01",
+      "required": true,
+      "scopeBasis": "LPIC-1 103.1 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-103.2-01",
+      "name": "文本流过滤与统计（`cat`、`head`、`tail`、`sort`、`uniq`、`wc`、`cut`、`tr`）",
+      "source": "approved-scope",
+      "quote": "| 103 | 103.2 | Process text streams using filters | 2 | `cat`, `head`, `tail`, `cut`, `sort`, `uniq`, `wc`, `tr`, `sed`, `less`, `md5sum/sha256sum` |",
+      "unit": "02",
+      "required": true,
+      "scopeBasis": "LPIC-1 103.2 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-103.2-02",
+      "name": "文件完整性校验（`sha256sum` / `md5sum`）",
+      "source": "approved-scope",
+      "quote": "| 103 | 103.2 | Process text streams using filters | 2 | `cat`, `head`, `tail`, `cut`, `sort`, `uniq`, `wc`, `tr`, `sed`, `less`, `md5sum/sha256sum` |",
+      "unit": "10",
+      "required": true,
+      "scopeBasis": "LPIC-1 103.2 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-103.3-01",
+      "name": "基础文件与目录管理（`cp`、`mv`、`rm`、`mkdir`、`ls`、通配符 globbing）",
+      "source": "approved-scope",
+      "quote": "| 103 | 103.3 | Perform basic file management | 4 | `cp`, `mv`, `rm`, `mkdir`, `ls`, `find`, `tar`, `gzip`, `bzip2`, `xz`, `cpio`, `dd`, globbing |",
+      "unit": "01",
+      "required": true,
+      "scopeBasis": "LPIC-1 103.3 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-103.3-02",
+      "name": "`tar` 归档打包与 `gzip` 压缩解包",
+      "source": "approved-scope",
+      "quote": "| 103 | 103.3 | Perform basic file management | 4 | `cp`, `mv`, `rm`, `mkdir`, `ls`, `find`, `tar`, `gzip`, `bzip2`, `xz`, `cpio`, `dd`, globbing |",
+      "unit": "10",
+      "required": true,
+      "scopeBasis": "LPIC-1 103.3 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-103.3-03",
+      "name": "`bzip2` / `xz` 压缩与 `cpio` / `dd` 块拷贝",
+      "source": "approved-scope",
+      "quote": "| 103 | 103.3 | Perform basic file management | 4 | `cp`, `mv`, `rm`, `mkdir`, `ls`, `find`, `tar`, `gzip`, `bzip2`, `xz`, `cpio`, `dd`, globbing |",
+      "unit": "10",
+      "required": false,
+      "scopeBasis": "LPIC-1 103.3 · 工具清单"
+    },
+    {
+      "id": "LX-103.4-01",
+      "name": "标准输入输出重定向（`>`、`>>`、`2>&1`、`/dev/null`）与管道（管道符、`tee`、`xargs`）",
+      "source": "approved-scope",
+      "quote": "| 103 | 103.4 | Use streams, pipes and redirects | 4 | `stdin/stdout/stderr`, `>`, `>>`, `2>&1`, <code>&#124;</code>, `tee`, `xargs` |",
+      "unit": "02",
+      "required": true,
+      "scopeBasis": "LPIC-1 103.4 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-103.5-01",
+      "name": "进程查看与资源监控（`ps`、`top`、`free`、`uptime`、Page Cache 与 Load Average）",
+      "source": "approved-scope",
+      "quote": "| 103 | 103.5 | Create, monitor and kill processes | 4 | `ps`, `top`, `free`, `uptime`, `kill`, `pkill`, `nohup`, `bg/fg/jobs`, `tmux/screen` |",
+      "unit": "08",
+      "required": true,
+      "scopeBasis": "LPIC-1 103.5 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-103.5-02",
+      "name": "进程信号与终止机制（`kill`、`pkill`、`SIGTERM` vs `SIGKILL`、`D/Z` 状态免疫 `-9`）",
+      "source": "approved-scope",
+      "quote": "| 103 | 103.5 | Create, monitor and kill processes | 4 | `ps`, `top`, `free`, `uptime`, `kill`, `pkill`, `nohup`, `bg/fg/jobs`, `tmux/screen` |",
+      "unit": "08",
+      "required": true,
+      "scopeBasis": "LPIC-1 103.5 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-103.5-03",
+      "name": "前后台作业控制与会话保持（`&`、`jobs`、`fg`、`bg`、`nohup`、`tmux`/`screen`）",
+      "source": "approved-scope",
+      "quote": "| 103 | 103.5 | Create, monitor and kill processes | 4 | `ps`, `top`, `free`, `uptime`, `kill`, `pkill`, `nohup`, `bg/fg/jobs`, `tmux/screen` |",
+      "unit": "08",
+      "required": true,
+      "scopeBasis": "LPIC-1 103.5 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-103.6-01",
+      "name": "进程调度优先级调整（`nice`、`renice`）",
+      "source": "approved-scope",
+      "quote": "| 103 | 103.6 | Modify process execution priorities | 2 | `nice`, `renice` |",
+      "unit": "08",
+      "required": true,
+      "scopeBasis": "LPIC-1 103.6 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-103.7-01",
+      "name": "正则表达式与文本检索/替换（`grep` / `grep -E`、`sed`、`awk` 按列处理）",
+      "source": "approved-scope",
+      "quote": "| 103 | 103.7 | Search text files using regular expressions | 3 | `grep`, `egrep/grep -E`, 基础/扩展正则、`sed` 正则替换 |",
+      "unit": "02",
+      "required": true,
+      "scopeBasis": "LPIC-1 103.7 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-103.8-01",
+      "name": "终端文本编辑器 `vi`/`vim` 基础（模式切换、查找替换、保存退出）",
+      "source": "approved-scope",
+      "quote": "| 103 | 103.8 | Basic file editing | 3 | `vi`/`vim` 模式切换、导航、查找替换、保存退出、`EDITOR` |",
+      "unit": "01",
+      "required": true,
+      "scopeBasis": "LPIC-1 103.8 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-104.1-01",
+      "name": "磁盘分区与文件系统创建（`fdisk`/`parted`、`mkfs.ext4`/`mkfs.xfs`、`mkswap`）",
+      "source": "approved-scope",
+      "quote": "| 104 Devices, Linux Filesystems, FHS | 104.1 | Create partitions and filesystems | 2 | `fdisk`, `gdisk`, `parted`, `mkfs` (ext4/xfs/vfat), `mkswap` |",
+      "unit": "07",
+      "required": true,
+      "scopeBasis": "LPIC-1 104.1 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-104.2-01",
+      "name": "磁盘空间与 inode 排查（`df -h`、`df -i`、`du -sh`）",
+      "source": "approved-scope",
+      "quote": "| 104 | 104.2 | Maintain the integrity of filesystems | 2 | `du`, `df`, `fsck`, `e2fsck`, `tune2fs`, `xfs_info`, `dumpe2fs` |",
+      "unit": "07",
+      "required": true,
+      "scopeBasis": "LPIC-1 104.2 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-104.2-02",
+      "name": "文件系统一致性检查与参数查看（`fsck`/`e2fsck`、`tune2fs`、`xfs_info`）",
+      "source": "approved-scope",
+      "quote": "| 104 | 104.2 | Maintain the integrity of filesystems | 2 | `du`, `df`, `fsck`, `e2fsck`, `tune2fs`, `xfs_info`, `dumpe2fs` |",
+      "unit": "07",
+      "required": true,
+      "scopeBasis": "LPIC-1 104.2 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-104.3-01",
+      "name": "文件系统挂载、卸载与 `/etc/fstab`（`mount`、`umount`、`blkid`、`UUID`、`findmnt --verify`）",
+      "source": "approved-scope",
+      "quote": "| 104 | 104.3 | Control mounting and unmounting of filesystems | 3 | `mount`, `umount`, `/etc/fstab`, `UUID`/`LABEL`, `blkid`, `lsblk`, `systemd.mount` |",
+      "unit": "07",
+      "required": true,
+      "scopeBasis": "LPIC-1 104.3 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-104.5-01",
+      "name": "文件权限、属主与默认权限掩码（`ls -l`、`chmod`、`chown`、`chgrp`、`umask`）",
+      "source": "approved-scope",
+      "quote": "| 104 | 104.5 | Manage file permissions and ownership | 3 | `chmod`, `chown`, `chgrp`, `umask`, SUID/SGID/Sticky bit |",
+      "unit": "03",
+      "required": true,
+      "scopeBasis": "LPIC-1 104.5 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-104.5-02",
+      "name": "特殊权限位（SUID、SGID、Sticky Bit 粘滞位）",
+      "source": "approved-scope",
+      "quote": "| 104 | 104.5 | Manage file permissions and ownership | 3 | `chmod`, `chown`, `chgrp`, `umask`, SUID/SGID/Sticky bit |",
+      "unit": "03",
+      "required": true,
+      "scopeBasis": "LPIC-1 104.5 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-104.6-01",
+      "name": "硬链接与软链接（`ln`、`ln -s` 与 inode 机制差异）",
+      "source": "approved-scope",
+      "quote": "| 104 | 104.6 | Create and change hard and symbolic links | 2 | `ln`, `ln -s`, inode 与硬链接/软链接差异 |",
+      "unit": "01",
+      "required": true,
+      "scopeBasis": "LPIC-1 104.6 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-104.7-01",
+      "name": "FHS 文件系统层次标准与文件查找（`/etc`、`/var`、`/usr`、`find`、`which`、`type`）",
+      "source": "approved-scope",
+      "quote": "| 104 | 104.7 | Find system files and place files in the correct location | 2 | FHS 目录规范、`find`, `locate`, `which`, `whereis`, `type` |",
+      "unit": "01",
+      "required": true,
+      "scopeBasis": "LPIC-1 104.7 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-105.1-01",
+      "name": "Shell 启动文件与环境持久化（`/etc/profile`、`~/.bashrc`、`~/.profile`、`alias`）",
+      "source": "approved-scope",
+      "quote": "| 105 Shells and Shell Scripting | 105.1 | Customize and use the shell environment | 4 | `/etc/profile`, `~/.bashrc`, `~/.profile`, `alias`, 函数、环境变量持久化 |",
+      "unit": "12",
+      "required": true,
+      "scopeBasis": "LPIC-1 105.1 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-105.2-01",
+      "name": "Bash 脚本基础：Shebang、变量引用、条件判断（`[[ ]]`/`(( ))`）与循环（`for`/`while`）",
+      "source": "approved-scope",
+      "quote": "| 105 | 105.2 | Customize or write simple scripts | 4 | `#!/bin/bash`, 变量、位置参数、条件 `if`/`test`、循环 `for`/`while`、退出码、函数 |",
+      "unit": "12",
+      "required": true,
+      "scopeBasis": "LPIC-1 105.2 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-105.2-02",
+      "name": "Bash 函数、位置参数（`$0/$1/$#/\"$@\"`）、退出码（`$?`）与防御性选项（`set -uo pipefail`）",
+      "source": "approved-scope",
+      "quote": "| 105 | 105.2 | Customize or write simple scripts | 4 | `#!/bin/bash`, 变量、位置参数、条件 `if`/`test`、循环 `for`/`while`、退出码、函数 |",
+      "unit": "13",
+      "required": true,
+      "scopeBasis": "LPIC-1 105.2 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-106.1-01",
+      "name": "X11 / Wayland 显示服务配置",
+      "source": "approved-scope",
+      "quote": "| 106 User Interfaces and Desktops | 106.1 | Install and configure X11 | 2 | Xorg / Wayland 桌面显示架构（服务器无 GUI） |",
+      "unit": "",
+      "required": false,
+      "scopeBasis": "LPIC-1 106.1 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-106.2-01",
+      "name": "桌面环境（GNOME/KDE）与远程桌面",
+      "source": "approved-scope",
+      "quote": "| 106 | 106.2 | Graphical Desktops | 1 | GNOME / KDE / XFCE / RDP / VNC |",
+      "unit": "",
+      "required": false,
+      "scopeBasis": "LPIC-1 106.2 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-106.3-01",
+      "name": "桌面辅助功能（Accessibility）",
+      "source": "approved-scope",
+      "quote": "| 106 | 106.3 | Accessibility | 1 | 桌面辅助功能（屏幕阅读器、高对比度等） |",
+      "unit": "",
+      "required": false,
+      "scopeBasis": "LPIC-1 106.3 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-107.1-01",
+      "name": "用户与组账号管理及系统文件（`useradd`/`usermod`/`userdel`/`passwd`/`chage`、`/etc/passwd`、`/etc/shadow`、`/etc/group`）",
+      "source": "approved-scope",
+      "quote": "| 107 Administrative Tasks | 107.1 | Manage user and group accounts and related system files | 5 | `useradd`, `usermod`, `userdel`, `groupadd`, `passwd`, `chage`, `/etc/passwd`, `/etc/shadow`, `/etc/group` |",
+      "unit": "04",
+      "required": true,
+      "scopeBasis": "LPIC-1 107.1 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-107.2-01",
+      "name": "定时任务调度（`cron`/`crontab`、`flock -n` 防重入与 `systemd.timer`）",
+      "source": "approved-scope",
+      "quote": "| 107 | 107.2 | Automate system administration tasks by scheduling jobs | 4 | `cron`, `crontab`, `/etc/cron.*`, `at`, `systemd.timer` |",
+      "unit": "16",
+      "required": true,
+      "scopeBasis": "LPIC-1 107.2 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-107.2-02",
+      "name": "一次性定时任务 `at` / `atq` / `atrm`",
+      "source": "approved-scope",
+      "quote": "| 107 | 107.2 | Automate system administration tasks by scheduling jobs | 4 | `cron`, `crontab`, `/etc/cron.*`, `at`, `systemd.timer` |",
+      "unit": "16",
+      "required": false,
+      "scopeBasis": "LPIC-1 107.2 · 工具清单"
+    },
+    {
+      "id": "LX-107.3-01",
+      "name": "时区与本地化编码配置（`timedatectl`、`TZ`、`/etc/localtime`、`LANG`/`LC_*`、UTF-8）",
+      "source": "approved-scope",
+      "quote": "| 107 | 107.3 | Localisation and internationalisation | 3 | `TZ`, `timedatectl`, `/etc/localtime`, `LANG`, `LC_*`, `locale`, UTF-8 |",
+      "unit": "11",
+      "required": true,
+      "scopeBasis": "LPIC-1 107.3 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-108.1-01",
+      "name": "系统时间同步与校时（`date`、`timedatectl`、`systemd-timesyncd` / `chrony`、NTP 原理）",
+      "source": "approved-scope",
+      "quote": "| 108 Essential System Services | 108.1 | Maintain system time | 3 | `date`, `timedatectl`, NTP / `chrony` / `systemd-timesyncd`, `hwclock` |",
+      "unit": "11",
+      "required": true,
+      "scopeBasis": "LPIC-1 108.1 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-108.2-01",
+      "name": "systemd 日志查询（`journalctl -u/--since/-p`、`systemd-journald`）",
+      "source": "approved-scope",
+      "quote": "| 108 | 108.2 | System logging | 4 | `journalctl`, `systemd-journald`, `rsyslog`, `/var/log/`, `logrotate` |",
+      "unit": "15",
+      "required": true,
+      "scopeBasis": "LPIC-1 108.2 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-108.2-02",
+      "name": "日志轮转机制（`logrotate` 的 `create+postrotate` vs `copytruncate` 与 inode 变化）",
+      "source": "approved-scope",
+      "quote": "| 108 | 108.2 | System logging | 4 | `journalctl`, `systemd-journald`, `rsyslog`, `/var/log/`, `logrotate` |",
+      "unit": "15",
+      "required": true,
+      "scopeBasis": "LPIC-1 108.2 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-108.3-01",
+      "name": "邮件传输代理（MTA：Postfix / Sendmail / `mailq`）",
+      "source": "approved-scope",
+      "quote": "| 108 | 108.3 | Mail Transfer Agent (MTA) basics | 3 | Postfix / Sendmail / `mailq` / `/etc/aliases` |",
+      "unit": "",
+      "required": false,
+      "scopeBasis": "LPIC-1 108.3 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-108.4-01",
+      "name": "打印服务管理（CUPS / `lpq` / `lpr`）",
+      "source": "approved-scope",
+      "quote": "| 108 | 108.4 | Manage printers and printing | 2 | CUPS / `lpq` / `lpr` / `lprm` |",
+      "unit": "",
+      "required": false,
+      "scopeBasis": "LPIC-1 108.4 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-109.1-01",
+      "name": "TCP/IP 协议基础（IPv4/CIDR 子网、TCP 三次握手/四次挥手、`TIME_WAIT`/`CLOSE_WAIT`、常见端口）",
+      "source": "approved-scope",
+      "quote": "| 109 Networking Fundamentals | 109.1 | Fundamentals of internet protocols | 4 | IPv4/IPv6、CIDR 子网掩码、TCP/UDP 常见端口、ICMP |",
+      "unit": "18",
+      "required": true,
+      "scopeBasis": "LPIC-1 109.1 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-109.2-01",
+      "name": "网络接口、路由与监听端口配置查看（`ip addr`、`ip route`、`ss -tlnp`、`netplan`）",
+      "source": "approved-scope",
+      "quote": "| 109 | 109.2 | Persistent network configuration | 4 | `ip addr`, `ip route`, `ip link`, `ss`, `netplan`, `NetworkManager`, `/etc/hostname` |",
+      "unit": "18",
+      "required": true,
+      "scopeBasis": "LPIC-1 109.2 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-109.3-01",
+      "name": "网络连通性与抓包排障（`ping`、`mtr`/`traceroute`、`curl -v`、`nc`、`tcpdump`）",
+      "source": "approved-scope",
+      "quote": "| 109 | 109.3 | Basic network troubleshooting | 4 | `ping`, `traceroute`/`mtr`, `ss`, `ip route`, `curl`, `tcpdump` |",
+      "unit": "19",
+      "required": true,
+      "scopeBasis": "LPIC-1 109.3 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-109.4-01",
+      "name": "客户端 DNS 解析链路与排查（`/etc/hosts`、`/etc/nsswitch.conf`、`/etc/resolv.conf`、`systemd-resolved`、`dig`）",
+      "source": "approved-scope",
+      "quote": "| 109 | 109.4 | Configure client side DNS | 2 | `/etc/hosts`, `/etc/resolv.conf`, `/etc/nsswitch.conf`, `systemd-resolved`, `dig`, `host` |",
+      "unit": "19",
+      "required": true,
+      "scopeBasis": "LPIC-1 109.4 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-110.1-01",
+      "name": "`sudo` 授权机制与最小权限基线（`/etc/sudoers.d/`、`visudo -c`、`sudo -l`）",
+      "source": "approved-scope",
+      "quote": "| 110 Security | 110.1 | Perform security administration tasks | 3 | 查 SUID/SGID、`sudo`/`sudoers`、端口审计、`ulimit`、`last`/`w`、`nmap`/`ss` |",
+      "unit": "04",
+      "required": true,
+      "scopeBasis": "LPIC-1 110.1 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-110.1-02",
+      "name": "主机安全审计与资源限制（`ss` 暴露面盘点、查 SUID、`ulimit`、登录审计 `last`/`w`）",
+      "source": "approved-scope",
+      "quote": "| 110 Security | 110.1 | Perform security administration tasks | 3 | 查 SUID/SGID、`sudo`/`sudoers`、端口审计、`ulimit`、`last`/`w`、`nmap`/`ss` |",
+      "unit": "06",
+      "required": true,
+      "scopeBasis": "LPIC-1 110.1 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-110.2-01",
+      "name": "主机防火墙与云安全组双防线（`ufw`、Netfilter/nftables 链与 Docker 绕过 UFW 机制）",
+      "source": "approved-scope",
+      "quote": "| 110 | 110.2 | Setup host security | 3 | 最小化开放服务、防火墙（`ufw`/`nftables`/`iptables`）、`/etc/nologin`、TCP wrappers（已淘汰） |",
+      "unit": "22",
+      "required": true,
+      "scopeBasis": "LPIC-1 110.2 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-110.3-01",
+      "name": "OpenSSH 密钥认证、客户端配置与 `sshd_config` 加固（禁 root、禁密码、drop-in 第一匹配胜出、安全变更铁律）",
+      "source": "approved-scope",
+      "quote": "| 110 | 110.3 | Securing data with encryption | 4 | OpenSSH 密钥认证与 `sshd_config`、端口转发、OpenSSL/TLS 证书基础、GPG 基础 |",
+      "unit": "05",
+      "required": true,
+      "scopeBasis": "LPIC-1 110.3 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-110.3-02",
+      "name": "SSH 端口转发（本地/远程隧道）与 GPG 密钥基础",
+      "source": "approved-scope",
+      "quote": "| 110 | 110.3 | Securing data with encryption | 4 | OpenSSH 密钥认证与 `sshd_config`、端口转发、OpenSSL/TLS 证书基础、GPG 基础 |",
+      "unit": "20",
+      "required": true,
+      "scopeBasis": "LPIC-1 110.3 · Key Knowledge Areas"
+    },
+    {
+      "id": "LX-RHCSA-01",
+      "name": "systemd 服务单元管理（`systemctl`、Unit 结构、`Type=`、Drop-in 覆写、`reload` vs `restart`、`systemd-analyze verify`）",
+      "source": "approved-scope",
+      "quote": "| 101 | 101.2 | Boot the system | 3 | BIOS/UEFI, bootloader, kernel, initramfs, systemd, `dmesg`, `journalctl` |",
+      "unit": "14",
+      "required": true,
+      "scopeBasis": "RHCSA EX200 · Operate running systems + 任务书 M3"
+    },
+    {
+      "id": "LX-RHCSA-02",
+      "name": "LVM 逻辑卷管理基础（PV / VG / LV 概念、只读查看 `pvs`/`vgs`/`lvs` 与在线扩容思路）",
+      "source": "approved-scope",
+      "quote": "| RHCSA-01 | Create and configure file systems / Local storage | LVM 逻辑卷（PV / VG / LV 概念、查看与在线扩容思路） | Ubuntu 同样使用 `lvm2`（`pvs`/`vgs`/`lvs`/`lvextend`） |",
+      "unit": "07",
+      "required": true,
+      "scopeBasis": "RHCSA EX200 · Configure local storage"
+    },
+    {
+      "id": "LX-RHCSA-03",
+      "name": "ACL 细粒度权限控制（`getfacl` / `setfacl`）",
+      "source": "approved-scope",
+      "quote": "| RHCSA-02 | Manage basic security / File permissions | ACL 细粒度权限（`getfacl` / `setfacl`） | Ubuntu 同样使用 `acl` 包 |",
+      "unit": "03",
+      "required": true,
+      "scopeBasis": "RHCSA EX200 · Manage basic security"
+    },
+    {
+      "id": "LX-RHCSA-04",
+      "name": "强制访问控制（MAC）认知：AppArmor（Ubuntu）vs SELinux（RHEL）模式与排障思路",
+      "source": "approved-scope",
+      "quote": "| RHCSA-03 | Manage security | 强制访问控制认知（SELinux vs AppArmor 模式与排障定位） | RHEL 用 SELinux（`getenforce`/`setenforce`），Ubuntu 默认用 AppArmor（`aa-status`） |",
+      "unit": "29",
+      "required": true,
+      "scopeBasis": "RHCSA EX200 · Manage security"
+    },
+    {
+      "id": "LX-RHCSA-05",
+      "name": "跨发行版防火墙映射：`firewalld`（RHEL）与 `ufw`（Ubuntu）概念对照",
+      "source": "approved-scope",
+      "quote": "| RHCSA-04 | Manage security | 防火墙体系跨发行版映射（`firewalld` vs `ufw` → 底层 `nftables`） | Ubuntu 主用 `ufw`，RHEL/CentOS/Rocky 生产环境常见 `firewalld` |",
+      "unit": "22",
+      "required": false,
+      "scopeBasis": "RHCSA EX200 · Manage security"
+    },
+    {
+      "id": "LX-RHCSA-06",
+      "name": "`chrony` 时间同步核验（`chronyc tracking` / `sources`）",
+      "source": "approved-scope",
+      "quote": "| RHCSA-05 | Deploy, configure, and maintain systems | `chrony` 时间同步状态核验（`chronyc tracking/sources`） | Ubuntu 26.04 默认 `systemd-timesyncd`，生产可装 `chrony` |",
+      "unit": "11",
+      "required": false,
+      "scopeBasis": "RHCSA EX200 · Deploy, configure, and maintain systems"
+    },
+    {
+      "id": "LX-PRJ-01",
+      "name": "`rsync` 增量同步与末尾斜杠 `/` 语义铁律",
+      "source": "approved-scope",
+      "quote": "| 优先级 | 来源名称 | 版本 / 范围 | 官方 URL | 读取日期 | 用途说明 |",
+      "unit": "10",
+      "required": true,
+      "scopeBasis": "项目任务书 M2 · 备份与同步"
+    },
+    {
+      "id": "LX-PRJ-02",
+      "name": "服务器手工体检 SOP 与多维基线汇总",
+      "source": "approved-scope",
+      "quote": "| 优先级 | 来源名称 | 版本 / 范围 | 官方 URL | 读取日期 | 用途说明 |",
+      "unit": "11",
+      "required": true,
+      "scopeBasis": "项目任务书 M2 · 体检报告"
+    },
+    {
+      "id": "LX-PRJ-03",
+      "name": "服务健康检查脚本工程化（业务探活、连续失败熔断与自愈边界）",
+      "source": "approved-scope",
+      "quote": "| 优先级 | 来源名称 | 版本 / 范围 | 官方 URL | 读取日期 | 用途说明 |",
+      "unit": "17",
+      "required": true,
+      "scopeBasis": "项目任务书 M3 · `health-check.sh`"
+    },
+    {
+      "id": "LX-PRJ-04",
+      "name": "Nginx 站点配置、`location` 优先级、`proxy_pass` 末尾 `/` 规则与 `404/502/504` 排障",
+      "source": "approved-scope",
+      "quote": "| 4（用户项目锚点） | 项目任务书：云服务器运维实战 | v0.1（M1–M6，P01–P04） | [[学习/linux运维/项目/任务书]] | 2026-12-21 | 判定 `详讲` vs `讲清` 的项目需求依据，以及补充 Nginx 反代/HTTPS、Docker Compose、数据库备份、分层排障等项目必需知识点 |",
+      "unit": "20",
+      "required": true,
+      "scopeBasis": "项目任务书 M4 · Web 上线"
+    },
+    {
+      "id": "LX-PRJ-05",
+      "name": "OpenSSL 自签证书、IP SAN 扩展、证书链与 HTTPS 8443/301 跳转上线",
+      "source": "approved-scope",
+      "quote": "| 1（主骨架） | LPI LPIC-1 Exam 101-500 & 102-500 Objectives | v5.0（2018-10 发布，现行有效） | https://www.lpi.org/our-certifications/exam-101-102-objectives/ | 2026-12-21 | 核心通用 Linux 运维知识骨架（共 **42 个现行考点**：101 含 23 个、102 含 19 个；注：`104.4 Manage disk quotas` 已在 v5.0 移除） |",
+      "unit": "21",
+      "required": true,
+      "scopeBasis": "项目任务书 M4 · HTTPS 站点（P02）"
+    },
+    {
+      "id": "LX-PRJ-06",
+      "name": "Docker 容器内核基石（Namespace/cgroup/UnionFS）、镜像分层、卷持久化与非 root 安全",
+      "source": "approved-scope",
+      "quote": "| 4（用户项目锚点） | 项目任务书：云服务器运维实战 | v0.1（M1–M6，P01–P04） | [[学习/linux运维/项目/任务书]] | 2026-12-21 | 判定 `详讲` vs `讲清` 的项目需求依据，以及补充 Nginx 反代/HTTPS、Docker Compose、数据库备份、分层排障等项目必需知识点 |",
+      "unit": "24",
+      "required": true,
+      "scopeBasis": "项目任务书 M5 + RHCSA 容器基础"
+    },
+    {
+      "id": "LX-PRJ-07",
+      "name": "Docker Compose 多容器编排（分层 `Dockerfile`、`.env`、`healthcheck`、`127.0.0.1` 端口绑定防绕过 UFW）",
+      "source": "approved-scope",
+      "quote": "| 4（用户项目锚点） | 项目任务书：云服务器运维实战 | v0.1（M1–M6，P01–P04） | [[学习/linux运维/项目/任务书]] | 2026-12-21 | 判定 `详讲` vs `讲清` 的项目需求依据，以及补充 Nginx 反代/HTTPS、Docker Compose、数据库备份、分层排障等项目必需知识点 |",
+      "unit": "25",
+      "required": true,
+      "scopeBasis": "项目任务书 M5 · P03 容器化部署"
+    },
+    {
+      "id": "LX-PRJ-08",
+      "name": "数据库容器热备与恢复验证（MariaDB `--single-transaction` / PostgreSQL `pg_dump -Fc`）",
+      "source": "approved-scope",
+      "quote": "| 104 | 104.2 | Maintain the integrity of filesystems | 2 | `du`, `df`, `fsck`, `e2fsck`, `tune2fs`, `xfs_info`, `dumpe2fs` |",
+      "unit": "26",
+      "required": true,
+      "scopeBasis": "项目任务书 M5 · 数据库备份与恢复"
+    },
+    {
+      "id": "LX-PRJ-09",
+      "name": "纯 `cgroup v2` 容器内存限额与 `ExitCode 137` OOM 排查",
+      "source": "approved-scope",
+      "quote": "| 优先级 | 来源名称 | 版本 / 范围 | 官方 URL | 读取日期 | 用途说明 |",
+      "unit": "27",
+      "required": true,
+      "scopeBasis": "项目任务书 M5 · 1.6G 内存约束"
+    },
+    {
+      "id": "LX-PRJ-10",
+      "name": "五层排障漏斗、四类高频故障盲排与 STAR 项目面试讲述",
+      "source": "approved-scope",
+      "quote": "| 优先级 | 来源名称 | 版本 / 范围 | 官方 URL | 读取日期 | 用途说明 |",
+      "unit": "29",
+      "required": true,
+      "scopeBasis": "项目任务书 M6 · 排障报告与面试讲述（P04）"
+    }
+  ]
+}

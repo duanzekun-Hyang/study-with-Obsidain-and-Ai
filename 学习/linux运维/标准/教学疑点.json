@@ -10,5 +10,312 @@
     "lesson": "学习/linux运维/补讲/9aeca87bb1dc1ef85f310999.md",
     "completed": "2026-12-27",
     "due": "2026-12-30"
+  },
+  {
+    "id": "audit-20261227-01",
+    "origin": "curriculum-audit",
+    "quiz": "学习/linux运维/章节/01-目录结构与基础命令.md",
+    "sourceLesson": "学习/linux运维/章节/01-目录结构与基础命令.md",
+    "qno": 1,
+    "question": "核验第01课补讲目标：路径环境与链接。延迟时更换场景，检验机制与适用边界，不复用补讲自测原题。",
+    "mode": "skill",
+    "status": "待补讲",
+    "created": "2026-12-27",
+    "lesson": "学习/linux运维/补讲/范围核验-01-路径环境与链接.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 1,
+    "verificationTargets": [
+      {
+        "id": "LX-103.1-01",
+        "name": "命令行基础、环境变量（`PATH`、`export`、`env`）、引用转义与 `man` 查手册"
+      },
+      {
+        "id": "LX-103.8-01",
+        "name": "终端文本编辑器 `vi`/`vim` 基础（模式切换、查找替换、保存退出）"
+      },
+      {
+        "id": "LX-104.6-01",
+        "name": "硬链接与软链接（`ln`、`ln -s` 与 inode 机制差异）"
+      },
+      {
+        "id": "LX-104.7-01",
+        "name": "FHS 文件系统层次标准与文件查找（`/etc`、`/var`、`/usr`、`find`、`which`、`type`）"
+      }
+    ]
+  },
+  {
+    "id": "audit-20261227-02",
+    "origin": "curriculum-audit",
+    "quiz": "学习/linux运维/章节/02-文本处理grep-sed-awk.md",
+    "sourceLesson": "学习/linux运维/章节/02-文本处理grep-sed-awk.md",
+    "qno": 1,
+    "question": "核验第02课补讲目标：文本流与参数的边界。延迟时更换场景，检验机制与适用边界，不复用补讲自测原题。",
+    "mode": "skill",
+    "status": "待补讲",
+    "created": "2026-12-27",
+    "lesson": "学习/linux运维/补讲/范围核验-02-文本流与参数的边界.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 1,
+    "verificationTargets": [
+      {
+        "id": "LX-103.2-01",
+        "name": "文本流过滤与统计（`cat`、`head`、`tail`、`sort`、`uniq`、`wc`、`cut`、`tr`）"
+      },
+      {
+        "id": "LX-103.4-01",
+        "name": "标准输入输出重定向（`>`、`>>`、`2>&1`、`/dev/null`）与管道（管道符、`tee`、`xargs`）"
+      }
+    ]
+  },
+  {
+    "id": "audit-20261227-03",
+    "origin": "curriculum-audit",
+    "quiz": "学习/linux运维/章节/03-文件权限与umask.md",
+    "sourceLesson": "学习/linux运维/章节/03-文件权限与umask.md",
+    "qno": 1,
+    "question": "核验第03课补讲目标：权限排查的额外层次。延迟时更换场景，检验机制与适用边界，不复用补讲自测原题。",
+    "mode": "skill",
+    "status": "待补讲",
+    "created": "2026-12-27",
+    "lesson": "学习/linux运维/补讲/范围核验-03-权限排查的额外层次.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 2,
+    "verificationTargets": [
+      {
+        "id": "LX-RHCSA-03",
+        "name": "ACL 细粒度权限控制（`getfacl` / `setfacl`）"
+      },
+      {
+        "id": "LX-104.5-01",
+        "name": "文件权限、属主与默认权限掩码（`ls -l`、`chmod`、`chown`、`chgrp`、`umask`）"
+      }
+    ]
+  },
+  {
+    "id": "audit-20261227-04",
+    "origin": "curriculum-audit",
+    "quiz": "学习/linux运维/章节/04-用户组与sudo.md",
+    "sourceLesson": "学习/linux运维/章节/04-用户组与sudo.md",
+    "qno": 1,
+    "question": "核验第04课补讲目标：账号生命周期与登录边界。延迟时更换场景，检验机制与适用边界，不复用补讲自测原题。",
+    "mode": "skill",
+    "status": "待补讲",
+    "created": "2026-12-27",
+    "lesson": "学习/linux运维/补讲/范围核验-04-账号生命周期与登录边界.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 2,
+    "verificationTargets": [
+      {
+        "id": "LX-107.1-01",
+        "name": "用户与组账号管理及系统文件（`useradd`/`usermod`/`userdel`/`passwd`/`chage`、`/etc/passwd`、`/etc/shadow`、`/etc/group`）"
+      },
+      {
+        "id": "LX-110.1-01",
+        "name": "`sudo` 授权机制与最小权限基线（`/etc/sudoers.d/`、`visudo -c`、`sudo -l`）"
+      }
+    ]
+  },
+  {
+    "id": "audit-20261227-06",
+    "origin": "curriculum-audit",
+    "quiz": "学习/linux运维/章节/06-综合实战P01服务器基线加固.md",
+    "sourceLesson": "学习/linux运维/章节/06-综合实战P01服务器基线加固.md",
+    "qno": 1,
+    "question": "核验第06课补讲目标：审计不只检查监听端口。延迟时更换场景，检验机制与适用边界，不复用补讲自测原题。",
+    "mode": "skill",
+    "status": "待补讲",
+    "created": "2026-12-27",
+    "lesson": "学习/linux运维/补讲/范围核验-06-审计不只检查监听端口.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 2,
+    "verificationTargets": [
+      {
+        "id": "LX-110.1-02",
+        "name": "主机安全审计与资源限制（`ss` 暴露面盘点、查 SUID、`ulimit`、登录审计 `last`/`w`）"
+      },
+      {
+        "id": "GOAL-9",
+        "name": "用 `ss -tln` 盘点监听端口时，会同时看到 `127.0.0.1:8080`、`0.0.0.0:22`、`*:80` 这些不同的监听地址。`127.0.0.1` 和 `0.0.0.0`（或 `*`）在暴露面上有什么本质区别？在这台服务器上，22、80、8080、3306 哪些不能动、为什么？"
+      }
+    ]
+  },
+  {
+    "id": "audit-20261227-07",
+    "origin": "curriculum-audit",
+    "quiz": "学习/linux运维/章节/07-磁盘分区与挂载.md",
+    "sourceLesson": "学习/linux运维/章节/07-磁盘分区与挂载.md",
+    "qno": 1,
+    "question": "核验第07课补讲目标：磁盘操作的层次与恢复边界。延迟时更换场景，检验机制与适用边界，不复用补讲自测原题。",
+    "mode": "skill",
+    "status": "待补讲",
+    "created": "2026-12-27",
+    "lesson": "学习/linux运维/补讲/范围核验-07-磁盘操作的层次与恢复边界.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 2,
+    "verificationTargets": [
+      {
+        "id": "LX-102.1-01",
+        "name": "磁盘分区布局规划（`/`、`/var`、`/home`、`/boot`、Swap 作用与容量评估）"
+      },
+      {
+        "id": "LX-104.1-01",
+        "name": "磁盘分区与文件系统创建（`fdisk`/`parted`、`mkfs.ext4`/`mkfs.xfs`、`mkswap`）"
+      },
+      {
+        "id": "LX-104.2-02",
+        "name": "文件系统一致性检查与参数查看（`fsck`/`e2fsck`、`tune2fs`、`xfs_info`）"
+      },
+      {
+        "id": "LX-RHCSA-02",
+        "name": "LVM 逻辑卷管理基础（PV / VG / LV 概念、只读查看 `pvs`/`vgs`/`lvs` 与在线扩容思路）"
+      }
+    ]
+  },
+  {
+    "id": "audit-20261227-08",
+    "origin": "curriculum-audit",
+    "quiz": "学习/linux运维/章节/08-进程资源与信号.md",
+    "sourceLesson": "学习/linux运维/章节/08-进程资源与信号.md",
+    "qno": 1,
+    "question": "核验第08课补讲目标：进程控制与诊断结论的边界。延迟时更换场景，检验机制与适用边界，不复用补讲自测原题。",
+    "mode": "skill",
+    "status": "待补讲",
+    "created": "2026-12-27",
+    "lesson": "学习/linux运维/补讲/范围核验-08-进程控制与诊断结论的边界.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 2,
+    "verificationTargets": [
+      {
+        "id": "LX-103.5-03",
+        "name": "前后台作业控制与会话保持（`&`、`jobs`、`fg`、`bg`、`nohup`、`tmux`/`screen`）"
+      },
+      {
+        "id": "LX-103.6-01",
+        "name": "进程调度优先级调整（`nice`、`renice`）"
+      },
+      {
+        "id": "LX-103.5-02",
+        "name": "进程信号与终止机制（`kill`、`pkill`、`SIGTERM` vs `SIGKILL`、`D/Z` 状态免疫 `-9`）"
+      },
+      {
+        "id": "GOAL-4",
+        "name": "在一台 **2 核 CPU** 的服务器上，`top` 显示 `load average: 2.35, 1.80, 1.15`，但 `%us`（用户态 CPU）只有 `12.5%`，反而是 `%wa` 高达 `36.8%`。你觉得瓶颈是 CPU 算力不够，还是别的硬件堵住了？"
+      }
+    ]
+  },
+  {
+    "id": "audit-20261227-09",
+    "origin": "curriculum-audit",
+    "quiz": "学习/linux运维/章节/09-软件包与软件源.md",
+    "sourceLesson": "学习/linux运维/章节/09-软件包与软件源.md",
+    "qno": 1,
+    "question": "核验第09课补讲目标：软件包查询与版本表述校正。延迟时更换场景，检验机制与适用边界，不复用补讲自测原题。",
+    "mode": "skill",
+    "status": "待补讲",
+    "created": "2026-12-27",
+    "lesson": "学习/linux运维/补讲/范围核验-09-软件包查询与版本表述校正.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 2,
+    "verificationTargets": [
+      {
+        "id": "LX-102.3-01",
+        "name": "共享库依赖查看与加载路径（`ldd`、`ldconfig`、`/etc/ld.so.conf.d`）"
+      },
+      {
+        "id": "GOAL-4",
+        "name": "能解释 Signed-By 的仓库信任范围，并核对实际 APT 版本、配置格式与废弃功能的边界"
+      },
+      {
+        "id": "GOAL-5",
+        "name": "线上脚本突然报 `ss: command not found`，你想知道应该 `apt install` 哪个软件包才能补回 `ss`（注意包名往往不叫 `ss`），或者想反查已有的 `/usr/bin/ss` 是哪个包装进来的，该怎么查？"
+      }
+    ]
+  },
+  {
+    "id": "audit-20261227-12",
+    "origin": "curriculum-audit",
+    "quiz": "学习/linux运维/章节/12-Shell变量条件与循环.md",
+    "sourceLesson": "学习/linux运维/章节/12-Shell变量条件与循环.md",
+    "qno": 1,
+    "question": "核验第12课补讲目标：while循环与Shell解释器边界。延迟时更换场景，检验机制与适用边界，不复用补讲自测原题。",
+    "mode": "skill",
+    "status": "待补讲",
+    "created": "2026-12-27",
+    "lesson": "学习/linux运维/补讲/范围核验-12-while循环与Shell解释器边界.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 1,
+    "verificationTargets": [
+      {
+        "id": "LX-105.1-01",
+        "name": "Shell 启动文件与环境持久化（`/etc/profile`、`~/.bashrc`、`~/.profile`、`alias`）"
+      },
+      {
+        "id": "LX-105.2-01",
+        "name": "Bash 脚本基础：Shebang、变量引用、条件判断（`[[ ]]`/`(( ))`）与循环（`for`/`while`）"
+      }
+    ]
+  },
+  {
+    "id": "audit-20261227-10",
+    "origin": "curriculum-audit",
+    "quiz": "学习/linux运维/章节/10-归档备份与同步.md",
+    "sourceLesson": "学习/linux运维/章节/10-归档备份与同步.md",
+    "qno": 1,
+    "question": "备份验证与同步边界：使用新案例检验可验证结论与证据边界，不复用补讲自测。",
+    "mode": "skill",
+    "status": "待补讲",
+    "created": "2026-12-27",
+    "lesson": "学习/linux运维/补讲/范围核验-10-备份验证与同步边界.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 2,
+    "verificationTargets": [
+      {
+        "id": "GOAL-4",
+        "name": "能使用可信校验清单核对传输内容，并说明内容校验、来源可信与可恢复性验证的区别"
+      },
+      {
+        "id": "GOAL-6",
+        "name": "传单个 20KB 的脚本用 `scp` 很快，但如果每天要同步一个 10GB、里面只改了 5 个文件的目录，为什么一定要用 `rsync` 而不是 `scp`？"
+      }
+    ]
+  },
+  {
+    "id": "audit-20261227-11",
+    "origin": "curriculum-audit",
+    "quiz": "学习/linux运维/章节/11-综合实战服务器体检手工版.md",
+    "sourceLesson": "学习/linux运维/章节/11-综合实战服务器体检手工版.md",
+    "qno": 1,
+    "question": "体检报告不能预填健康结论：使用新案例检验可验证结论与证据边界，不复用补讲自测。",
+    "mode": "skill",
+    "status": "待补讲",
+    "created": "2026-12-27",
+    "lesson": "学习/linux运维/补讲/范围核验-11-体检报告不能预填健康结论.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 2,
+    "verificationTargets": [
+      {
+        "id": "LX-107.3-01",
+        "name": "时区与本地化编码配置（`timedatectl`、`TZ`、`/etc/localtime`、`LANG`/`LC_*`、UTF-8）"
+      },
+      {
+        "id": "GOAL-2",
+        "name": "更新 [[学习/linux运维/项目/里程碑/M2-巡检与备份]] 产出状态"
+      },
+      {
+        "id": "GOAL-5",
+        "name": "一份能让主管和面试官一眼认可的《服务器体检报告》，除了贴原始命令输出，还必须包含哪一项最值钱的内容？"
+      }
+    ]
   }
 ]

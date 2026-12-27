@@ -205,7 +205,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.2.10';
+const VERSION = 'v4.2.11';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -953,13 +953,7 @@ async function settleQuiz(app, ctx, file, aiBody) {
     await teachingGap(app).update(app, ctx, (items) => {
       const item = items.find((x) => x.id === fm.teaching_gap);
       if (item) {
-        if (!Array.isArray(item.verifications)) item.verifications=[];
-        const verification={quiz:file.path,date:today,score:sc.text,evidenceVerified};
-        if(!item.verifications.some(v=>v.quiz===file.path&&v.date===today&&v.score===sc.text&&v.evidenceVerified===evidenceVerified)) item.verifications.push(verification);
-        item.status = sc.total && sc.got === sc.total && evidenceVerified ? '独立验证通过' : '待补讲';
-        item.verified = today;
-        item.verificationScore = sc.text;
-        if (item.status === '待补讲') { item.attempt = (item.attempt || 1) + 1; delete item.variant; }
+        teachingGap(app).recordVerification(item,{quiz:file.path,date:today,score:sc.text,evidenceVerified:sc.got===sc.total&&evidenceVerified,targetId:fm.teaching_gap_target||''});
       }
     });
   }
@@ -3792,6 +3786,7 @@ async function qualityReport(app, ctx) {
     `- 尚未分配到单元的必讲项 ${unassigned.length} 项`,
     ...unassigned.map((k) => `- ${k.id} ${k.name} · 需分配课程或补讲单元`), '', '> AI 核验记录对应正文与标准的当前版本，独立掌握另由练习与延迟检验确认。', '',
     ...rows.flatMap((r) => [`## [[${r.file.path.replace(/\.md$/, '')}]]`, `- ${r.status}`,
+      ...(r.pending||[]).map(g=>`- 待补讲 [[${String(g.lesson).replace(/\.md$/,'')}]] · 确认完成后再安排延迟复测`),
       ...dependencies.get(r.file.path).issues.map((d) => `- 先修缺口 [[${d.link}]] · ${d.reason}`), ...r.targets.map((g) => {
       const evidence = r.recordCurrent && Array.isArray(r.record?.targets) && r.record.targets.find((t) => t?.id === g.id);
       return `- ${g.id} ${g.name.trim()} · ${evidence ? evidence.reason + '\n  - 正文依据 “' + evidence.quote + '”' : '待核验正文解释与例证'}`;
@@ -3828,7 +3823,8 @@ ${snapshot.sourceText}
     await Q.save(app, ctx, file, { ...record, reviewed: ctx.today });
     const report = await qualityReport(app, ctx);
     await app.workspace.getLeaf(true).openFile(report.file);
-    new Notice(record.targets.every((r) => r.covered) ? '教学核验已通过，证据已保存' : '已登记教学缺口，请按核验报告补齐正文再核验', 9000);
+    const current=await Q.inspect(app,ctx,file,COV);
+    new Notice(current.valid ? '教学核验已通过，证据已保存' : current.pending?.length ? '正文依据已保存；仍需你确认补讲完成，原成绩和进度保留' : '已登记教学缺口，请按核验报告补齐正文再核验', 9000);
   } catch (e) {
     await logIssue(app, ctx, '教学核验', e, '未保存本次结果；打开对应章节，从主菜单重新核验');
     new Notice(`教学核验未保存：${e.message}。原有核验记录保留；打开对应章节，按 Ctrl+Shift+S →「核验教学覆盖（当前课或书章）」（未显示时在「更多展开」里找）重试。后端额度不足时可先切换模型。`, 18000);
@@ -3899,7 +3895,8 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action) {
     } else {
       const entries = (await gap.read(app, ctx)).filter((x) => ['待补讲', '待延迟验证'].includes(x.status));
       if (!entries.length) { new Notice('当前没有待补讲或到期的延迟验证'); return; }
-      item = await tp.system.suggester(entries.map((x) => `${x.status}${x.due ? ' · ' + x.due + (x.due > ctx.today ? '（未到期）' : '（已到期）') : ''} · ${x.quiz.split('/').pop()} 第 ${x.qno} 题`), entries, false, '教学疑点');
+      entries.sort((a,b)=>(a.priority||2)-(b.priority||2));
+      item = await tp.system.suggester(entries.map((x) => `${x.status}${x.due ? ' · ' + x.due + (x.due > ctx.today ? '（未到期）' : '（已到期）') : ''} · ${x.quiz.split('/').pop()} ${x.origin==='curriculum-audit'?'课程核验补讲':`第 ${x.qno} 题`}`), entries, false, '教学疑点');
       if (!item) return;
     }
     if (item.status === '待延迟验证' && (!/^\d{4}-\d{2}-\d{2}$/.test(item.due || '') || !Number.isFinite(Date.parse(item.due)) || new Date(item.due).toISOString().slice(0, 10) !== item.due)) {
@@ -3912,6 +3909,12 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action) {
       return;
     }
     const variant = item.status === '待延迟验证';
+    if(variant && item.origin==='curriculum-audit') {
+      const source=app.vault.getAbstractFileByPath(item.sourceLesson);
+      if(!source)throw Error('复测来源课程缺失');
+      const current=await learningQuality(app).inspect(app,ctx,source,COV),target=gap.nextTarget(item);
+      if(!current.valid || !target || !current.targets.some(t=>t.id===target.id&&t.name===target.name))throw Error('复测来源或目标已变化，请先重新核验教学覆盖');
+    }
     const lessonPath = `${ctx.projectDir}/补讲/${require('crypto').createHash('sha256').update(item.id).digest('hex').slice(0, 24)}.md`;
     const existing = variant ? item.variant : item.lesson;
     if (existing && app.vault.getAbstractFileByPath(existing)) {
@@ -3921,7 +3924,7 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action) {
         if (done) {
           await gap.complete(app, ctx, item.id);
           const source = app.vault.getAbstractFileByPath(item.quiz);
-          if (source) {
+          if (source && item.origin!=='curriculum-audit') {
             const hasNext = await gap.advance(app, source, item.qno);
             if (!hasNext) await app.fileManager.processFrontMatter(source, (fm) => { fm.status = '待结算'; });
             await app.workspace.getLeaf(true).openFile(source);
@@ -3940,9 +3943,11 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action) {
     if (variant) {
       const questions = CORE.parseRecallBank(out, 1);
       if (!questions) throw Error('延迟检验题格式无效，请重试');
+      if(gap.nextTarget(item))learningQuality(app).validateQuizTargets(questions,[{valid:true,targets:[gap.nextTarget(item)]}]);
       const ex = extractRubric(questions[0], 1);
       target = lessonPath.replace('/补讲/', '/测验/').replace(/\.md$/, `-延迟验证-${item.attempt || 1}.md`);
       body = ['---', 'type: 测验', 'kind: 复习', 'review_mode: teaching_gap', 'review_questions: 1',
+        ...(gap.nextTarget(item)?[`teaching_gap_target: ${JSON.stringify(gap.nextTarget(item).id)}`]:[]),
         `teaching_gap: ${JSON.stringify(item.id)}`, 'evidence_version: 1', `verification_after: ${item.completed}`, `created: ${ctx.today}`, 'status: 进行中', '---', withTemplate(ex.clean)].join('\n');
       if (!(await app.vault.adapter.exists(`${ctx.projectDir}/测验`))) await app.vault.createFolder(`${ctx.projectDir}/测验`);
       await writeRubrics(app, target, { '1': ex.rubric });

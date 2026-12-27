@@ -44,9 +44,26 @@ function goals(text, unit, kps) {
 function material(text) {
   const sections = [...text.replace(/\r/g, '').matchAll(/^## ([^\n]+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)];
   return sections.filter((m) => /^(讲义|实操任务|原文|导读|阅读块|示范)/.test(m[1]))
-    .map(m=>m[2].split(/^#{3,6}\s+(?:我的|学习者)(?:回答|总结|实操记录|理解).*$/m)[0])
+    .map(m=>m[2].split(/^#{3,6}\s+(?:我的|学习者)(?:回答|总结|实操记录|理解).*$/m)[0].split(/^(?:在这节课当中，我|本节课我|我的笔记[：:])/m)[0])
     .join('\n').replace(/<!--[\s\S]*?-->/g,'')
     .replace(/^\*\*(?:我的|学习者)(?:回答|总结|理解)[^\n]*\*\*[\s\S]*?(?=^#{2,6}\s|$(?![\s\S]))/gm,'').trim();
+}
+async function supplementBinding(app,ctx,file) {
+  const raw=await optional(app,rel(ctx,'标准/教学补充.json'));
+  if(raw===null)return null;
+  const data=JSON.parse(raw);
+  if(data.version!==1 || !data.lessons || typeof data.lessons!=='object')throw Error('教学补充绑定格式损坏');
+  const binding=data.lessons[file.path];if(!binding)return null;
+  if(!Array.isArray(binding.notes)||!Array.isArray(binding.prerequisites))throw Error('教学补充缺少材料或先修列表');
+  const notes=[];
+  for(const p of binding.notes){
+    if(typeof p!=='string'||!p.startsWith(rel(ctx,'补讲/'))||p.includes('..')||p.includes('\\'))throw Error('补讲材料必须在本项目补讲目录');
+    const text=await optional(app,p);if(text===null)throw Error('补讲材料缺失：'+p);
+    const body=material(text);if(!body.trim())throw Error('补讲缺少教学正文：'+p);
+    notes.push({path:p,body});
+  }
+  for(const p of binding.prerequisites)if(typeof p!=='string'||!p.startsWith(rel(ctx,'章节/'))||p.includes('..')||p.includes('\\'))throw Error('先修绑定必须是本项目章节');
+  return {...binding,notes};
 }
 // 可选的范围依据绑定：只证明目标可追溯，不声称来源权威或范围绝对完整。
 async function scopeAudit(app, ctx, kps) {
@@ -94,22 +111,33 @@ async function inspect(app, ctx, file, COV) {
   if(ctx.skill===false && !kps.length) for(const g of scope.objectives || []) {
     if(g.required!==false && /^\d+$/.test(String(g.unit ?? '')) && Number(g.unit)===unit && !targets.some(t=>t.id===g.id)) targets.push({id:g.id,name:g.name,origin:'scope',source:g.source});
   }
-  const sourceText = material(text) + (original === null ? '' : '\n原书材料\n' + original.replace(/\r/g, '').trim());
-  const prerequisite = (text.replace(/\r/g, '').match(/^## 前置回顾\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)?.[1] || '').trim();
+  const binding=await supplementBinding(app,ctx,file);
+  for(const [id,fix] of Object.entries(binding?.targetCorrections||{})) {
+    const goal=targets.find(g=>g.id===id);
+    if(!goal||fix.expectedName!==goal.name||typeof fix.name!=='string'||fix.name.trim().length<8||typeof fix.reason!=='string')throw Error('目标校正与当前章节不匹配，请复核：'+id);
+    goal.originalName=goal.name;goal.name=fix.name;goal.correction=fix.reason;
+  }
+  const sourceText = material(text) + (original === null ? '' : '\n原书材料\n' + original.replace(/\r/g, '').trim())
+    +(binding?.notes||[]).map(n=>'\n补讲材料 '+n.path+'\n'+n.body).join('');
+  const prerequisite = (text.replace(/\r/g, '').match(/^## 前置回顾\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)?.[1] || '').trim()+(binding?'\n绑定先修：'+JSON.stringify(binding.prerequisites):'');
+  const gapRaw=await optional(app,rel(ctx,'标准/教学疑点.json'));
+  const gapItems=gapRaw===null?[]:JSON.parse(gapRaw);
+  if(!Array.isArray(gapItems))throw Error('教学疑点格式损坏');
+  const pending=gapItems.filter(g=>g.origin==='curriculum-audit'&&g.sourceLesson===file.path&&g.required!==false&&g.status==='待补讲');
   const key = digest(JSON.stringify({sourceText, targets, prerequisite, standard, scope:scope.fingerprint, version:3}));
   // 只兼容仍涵盖全部当前目标的旧核验；不批量改写旧记录或迫使未变章节重新调用 AI。
   const legacyMaterial=[...text.replace(/\r/g,'').matchAll(/^## ([^\n]+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)]
     .filter(m=>/^(讲义|实操任务|原文|导读|阅读块|示范)/.test(m[1])).map(m=>m[0].trimEnd()).join('\n');
   const legacySource=legacyMaterial+(original===null?'':'\n原书材料\n'+original.replace(/\r/g,'').trim());
-  const legacyHash=scope.fingerprint===null ? digest(JSON.stringify({sourceText:legacySource,targets:targets.map(g=>({id:g.id,name:g.name})),prerequisite,standard,version:2})) : null;
+  const legacyHash=scope.fingerprint===null && !binding ? digest(JSON.stringify({sourceText:legacySource,targets:targets.map(g=>({id:g.id,name:g.name})),prerequisite,standard,version:2})) : null;
   const records = await state(app, ctx);
   const record = records[file.path];
   const recordCurrent = record && (record.hash === key || record.hash === legacyHash);
-  const valid = recordCurrent && Array.isArray(record.targets) && record.targets?.length === targets.length && targets.length > 0
+  const valid = !pending.length && recordCurrent && Array.isArray(record.targets) && record.targets?.length === targets.length && targets.length > 0
     && targets.every((g) => record.targets.some((r)=>r && r.id===g.id && r.covered===true && typeof r.quote === 'string' && r.quote.trim().length >= 12 && sourceText.includes(r.quote)));
-  const status = valid ? 'AI 核验通过' : !record ? '待教学核验'
+  const status = pending.length ? '待确认补讲（不改原成绩和进度）' : valid ? 'AI 核验通过' : !record ? '待教学核验'
     : recordCurrent ? '教学覆盖有缺口' : '教材或必教目标已变化，待重新核验';
-  return {text, sourceText, sourceLink, unit, targets, scope, hash:key, status, valid:!!valid, record,recordCurrent:!!recordCurrent};
+  return {text, sourceText, sourceLink, unit, targets, scope, binding,pending,hash:key, status, valid:!!valid, record,recordCurrent:!!recordCurrent};
 }
 function parseReview(out, snapshot) {
   const cleaned = out.trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'');
@@ -135,10 +163,11 @@ async function dependencies(app, ctx, file, COV) {
   async function walk(note, stack) {
     const text = await app.vault.read(note);
     const sec = text.match(/^## 前置回顾\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m);
-    if (!sec) return;
-    const links = [...sec[1].matchAll(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g)].map((m) => m[1].replace(/\.md$/, ''));
+    const binding=await supplementBinding(app,ctx,note);
+    if (!sec && !binding) return;
+    const links = [...new Set([...((sec?.[1]||'').matchAll(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g))].map((m) => m[1].replace(/\.md$/, '')).concat(binding?.prerequisites||[]))];
     if (note.path === file.path) {
-      declared = links.length > 0 || /无前置|无需前置|独立章节/.test(sec[1]);
+      declared = !!binding || links.length > 0 || /无前置|无需前置|独立章节/.test(sec?.[1]||'');
       direct.push(...links);
     }
     for (const link of links) {
@@ -177,5 +206,5 @@ async function report(app,ctx,COV) {
   const rows=await Promise.all(files.map(async f=>({file:f,...await inspect(app,ctx,f,COV)})));
   return rows.sort((a,b)=>a.unit-b.unit);
 }
-Object.assign(entry,{rel,digest,state,save,goals,material,scopeAudit,inspect,parseReview,dependencies,validateQuizTargets,report});
+Object.assign(entry,{rel,digest,state,save,goals,material,supplementBinding,scopeAudit,inspect,parseReview,dependencies,validateQuizTargets,report});
 module.exports=entry;
