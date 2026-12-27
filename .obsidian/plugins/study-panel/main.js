@@ -1,5 +1,5 @@
 'use strict';
-// 学习面板（Obsidian 插件 v1.3.0）：
+// 学习面板（Obsidian 插件 v1.3.2）：
 // 1. 记住每个页面的阅读/滚动位置（切页、重启 Obsidian 不回顶部）。
 // 2. 在笔记顶部显示吸顶「当前章节/知识点/任务」定位条（含 📖 对照分屏按钮），点击展开全章目录随时跳转。
 // 3. 右侧边栏「学习面板」同步显示本章导航 + 学习面板.md +「下一步 / 会话 / 场景布局」按钮。
@@ -283,6 +283,21 @@ function makeTp(app) {
   };
 }
 
+async function runStudyAction(app, action) {
+    try {
+      const base = app.vault.adapter.getBasePath();
+      const scriptFolder = app.plugins?.plugins?.['templater-obsidian']?.settings?.user_scripts_folder || 'Scripts';
+      const script = path.join(base, scriptFolder, 'lib_study.js');
+      const localRequire = require('module').createRequire(script);
+      try { delete localRequire.cache[localRequire.resolve(script)]; } catch (_) {}
+      const study = localRequire(script);
+      if (typeof study !== 'function') throw new Error('lib_study.js 没有导出函数');
+      await study(makeTp(app), action);
+    } catch (e) {
+      new Notice(`学习面板：${e && e.message ? e.message : e}。请检查安装文件后重试，详情可查看控制台。`, 12000);
+    }
+  }
+
 class StudyPanelView extends ItemView {
   constructor(leaf, plugin) {
     super(leaf);
@@ -290,25 +305,14 @@ class StudyPanelView extends ItemView {
     this.outlineBox = null;
     this.panelBox = null;
   }
+  async onClose() { this.renderId = (this.renderId || 0) + 1; }
   getViewType() { return VIEW_TYPE; }
   getDisplayText() { return '学习面板'; }
   getIcon() { return 'layout-dashboard'; }
 
   async onOpen() { await this.render(); }
 
-  async run(action) {
-    try {
-      let study = window.__studyLib;
-      if (typeof study !== 'function') {
-        const base = this.app.vault.adapter.getBasePath();
-        study = require(path.join(base, 'Scripts', 'lib_study.js'));
-      }
-      if (typeof study !== 'function') throw new Error('lib_study.js 没有导出函数');
-      await study(makeTp(this.app), action);
-    } catch (e) {
-      new Notice(`学习面板：${e && e.message ? e.message : e}。先按一次 Ctrl+Shift+S 再试。`, 12000);
-    }
-  }
+  async run(action) { return runStudyAction(this.app, action); }
 
   renderOutlineSection() {
     if (!this.outlineBox) return;
@@ -346,6 +350,7 @@ class StudyPanelView extends ItemView {
   }
 
   async render() {
+    const renderId = this.renderId = (this.renderId || 0) + 1;
     const el = this.contentEl;
     el.empty();
     const head = el.createEl('div');
@@ -363,6 +368,7 @@ class StudyPanelView extends ItemView {
     open.onclick = () => {
       const f = this.plugin.panelFile();
       if (f) this.app.workspace.getLeaf(true).openFile(f);
+      else this.run('panel');
     };
 
     const scenes = el.createEl('div');
@@ -385,11 +391,17 @@ class StudyPanelView extends ItemView {
     this.panelBox = el.createEl('div');
     const file = this.plugin.panelFile();
     if (!file) {
-      this.panelBox.createEl('p', { text: '还没有 学习面板.md。在 Obsidian 里按 Ctrl+Shift+S →「📋 学习面板」生成一次。' });
+      this.panelBox.createEl('p', { text: '当前项目还没有学习面板。按 Ctrl+Shift+S →「📋 学习面板（一页看进度）」生成，或点击下方按钮。' });
+      const generate = this.panelBox.createEl('button', { text: '生成当前项目学习面板' });
+      generate.onclick = () => this.run('panel');
       return;
     }
-    const md = await this.app.vault.cachedRead(file);
-    const body = this.panelBox.createEl('div');
+    const panelBox = this.panelBox;
+    let md;
+    try { md = await this.app.vault.cachedRead(file); }
+    catch (e) { if (renderId === this.renderId) panelBox.setText('面板读取失败：' + e.message + '。点击刷新重试。'); return; }
+    if (renderId !== this.renderId) return;
+    const body = panelBox.createEl('div');
     body.style.cssText = 'font-size:var(--font-ui-small)';
     try {
       await MarkdownRenderer.render(this.app, md, body, file.path, this);
@@ -418,6 +430,10 @@ class StudyPanelPlugin extends Plugin {
     this.addRibbonIcon('layout-dashboard', '学习面板', () => this.activate());
     this.addCommand({ id: 'open-study-panel', name: '打开学习面板', callback: () => this.activate() });
     this.addCommand({
+      id: 'open-study-assistant', name: '打开学习助手（无需插入模板）',
+      callback: () => runStudyAction(this.app),
+    });
+    this.addCommand({
       id: 'toggle-chapter-nav',
       name: '打开本章知识点/任务目录',
       callback: () => this.openActivePopover(),
@@ -445,6 +461,7 @@ class StudyPanelPlugin extends Plugin {
         if (leaf && leaf.view instanceof MarkdownView && file) {
           this.handleLeafFileChange(leaf, leaf.view, file);
         }
+        this.schedulePanelRefresh();
         this.syncAmbientMode(file || this.app.workspace.getActiveFile());
         this.syncAllMarkdownLeaves();
       })
@@ -459,6 +476,7 @@ class StudyPanelPlugin extends Plugin {
         }
         this.syncAmbientMode(leaf && leaf.view && leaf.view.file ? leaf.view.file : this.app.workspace.getActiveFile());
         this.refreshSidebarOutlines();
+        this.schedulePanelRefresh();
       })
     );
 
@@ -482,8 +500,12 @@ class StudyPanelPlugin extends Plugin {
         if (!file) return;
         this.outlineCache.delete(file.path);
         this.scheduleOutlineRefresh(file.path);
+        if (file.name === '学习面板.md' || file.path === '学习设置.md' || file.name === 'CLAUDE.md') this.schedulePanelRefresh();
       })
     );
+    for (const event of ['create', 'delete']) this.registerEvent(this.app.vault.on(event, (file) => {
+      if (file?.name === '学习面板.md') this.schedulePanelRefresh();
+    }));
 
     this.registerEvent(
       this.app.vault.on('rename', (file, oldPath) => {
@@ -493,6 +515,7 @@ class StudyPanelPlugin extends Plugin {
           this.scheduleSave();
         }
         if (oldPath) this.outlineCache.delete(oldPath);
+        if (file?.name === '学习面板.md' || oldPath?.endsWith('/学习面板.md')) this.schedulePanelRefresh();
       })
     );
 
@@ -517,6 +540,7 @@ class StudyPanelPlugin extends Plugin {
   }
 
   onunload() {
+    clearTimeout(this.panelTimer);
     this.clearAmbientMode();
     this.closePopover();
     if (this.saveTimer) {
@@ -899,7 +923,8 @@ class StudyPanelPlugin extends Plugin {
     }
 
     if (this.statusBarEl) {
-      const unitNo = (file.basename.match(/^(\d+)/) || [])[1];
+      const isUnitFile = file.path.startsWith(meta.projectDir ? meta.projectDir + '/章节/' : '章节/');
+      const unitNo = isUnitFile ? (file.basename.match(/^(\d+)/) || [])[1] : null;
       let unitTag = '';
       if (unitNo) {
         const progPath = meta.projectDir ? `${meta.projectDir}/进度.md` : '进度.md';
@@ -1156,8 +1181,31 @@ class StudyPanelPlugin extends Plugin {
   }
 
   panelFile() {
-    const files = this.app.vault.getMarkdownFiles().filter((f) => f.name === '学习面板.md');
-    return files.length ? files[0] : null;
+    const active = this.app.workspace.getActiveFile();
+    let dir = active?.path?.split('/').slice(0, -1).join('/') || '';
+    let project = null;
+    while (true) {
+      if (this.app.vault.getAbstractFileByPath(dir ? dir + '/CLAUDE.md' : 'CLAUDE.md')) { project = dir; break; }
+      if (!dir) break;
+      dir = dir.includes('/') ? dir.slice(0, dir.lastIndexOf('/')) : '';
+    }
+    if (project === null) {
+      const settings = this.app.vault.getAbstractFileByPath('学习设置.md');
+      const last = settings && this.app.metadataCache.getFileCache(settings)?.frontmatter?.上次项目;
+      if (last && this.app.vault.getAbstractFileByPath(last + '/CLAUDE.md')) project = last;
+      else project = this.panelProject ?? null;
+    }
+    this.panelProject = project;
+    return this.app.vault.getAbstractFileByPath(project ? project + '/学习面板.md' : '学习面板.md');
+  }
+
+  schedulePanelRefresh() {
+    clearTimeout(this.panelTimer);
+    this.panelTimer = setTimeout(() => {
+      for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+        leaf.view?.render?.().catch((e) => console.error('学习面板刷新失败', e));
+      }
+    }, 100);
   }
 
   async activate() {
