@@ -1,5 +1,5 @@
 'use strict';
-// 学习面板（Obsidian 插件 v1.3.3）：
+// 学习面板（Obsidian 插件 v1.3.4）：
 // 1. 记住每个页面的阅读/滚动位置（切页、重启 Obsidian 不回顶部）。
 // 2. 在笔记顶部显示吸顶「当前章节/知识点/任务」定位条（含 📖 对照分屏按钮），点击展开全章目录随时跳转。
 // 3. 右侧边栏「学习面板」同步显示本章导航 + 学习面板.md +「下一步 / 会话 / 场景布局」按钮。
@@ -283,6 +283,23 @@ function makeTp(app) {
   };
 }
 
+// Fold legacy generated panels at display time; do not rewrite the user's notes.
+function compactPanelMd(md) {
+  const text = String(md || '');
+  if (text.includes('> [!note]- 更多详情')) return text;
+  const at = text.search(/^## 项目概况/m);
+  if (at < 0) return text;
+  const top = [], prerequisites = [];
+  for (const line of text.slice(0, at).trimEnd().split('\n')) {
+    if (/^- 先修缺口 /.test(line)) prerequisites.push(line);
+    else top.push(line.replace('Ctrl+Shift+S →「📋 学习面板（一页看进度）」', 'Ctrl+Shift+S →「更多展开 → 📋 学习面板」'));
+  }
+  return [...top, '', '> [!note]- 更多详情（进度、复习、卡片与历史）', '>',
+    ...prerequisites.map(line => '> ' + line),
+    ...text.slice(at).split('\n').map(line => '> ' + line),
+  ].join('\n');
+}
+
 async function runStudyAction(app, action) {
     try {
       const base = app.vault.adapter.getBasePath();
@@ -326,7 +343,7 @@ class StudyPanelView extends ItemView {
     }
     box.style.display = '';
 
-    const titleRow = box.createEl('div', { cls: 'study-panel-outline-title' });
+    const titleRow = box.createEl('summary', { cls: 'study-panel-outline-title' });
     titleRow.createEl('span', { text: `📍 本章导航 · ${info.file.basename}` });
     if (info.progressText) {
       titleRow.createEl('span', { text: info.progressText });
@@ -360,8 +377,8 @@ class StudyPanelView extends ItemView {
     bar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap';
     const step = bar.createEl('button', { text: '▶ 下一步', cls: 'mod-cta' });
     step.onclick = () => this.run('continue');
-    const sess = bar.createEl('button', { text: '⏱ 会话' });
-    sess.onclick = () => this.run('session');
+    const more = bar.createEl('button', { text: '更多' });
+    more.onclick = () => this.run('more');
     const refresh = bar.createEl('button', { text: '刷新' });
     refresh.onclick = async () => { await this.run('panelRefresh'); await this.render(); };
     const open = bar.createEl('button', { text: '打开' });
@@ -371,21 +388,8 @@ class StudyPanelView extends ItemView {
       else this.run('panel');
     };
 
-    const scenes = el.createEl('div');
-    scenes.style.cssText = 'display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap';
-    for (const [id, label, tip] of [
-      ['reading', '📖 读书沉浸', '收起左侧文件树 + 右侧分屏打开双语对照/原文'],
-      ['skill', '🛠 技能实战', '展开双栏 + 学习面板'],
-      ['focus', '🎯 极简复习', '收起左右双栏，进入全屏专注'],
-    ]) {
-      const b = scenes.createEl('button', { text: label });
-      b.title = tip;
-      b.style.cssText = 'font-size:11.5px;padding:2px 7px;flex:1 1 auto';
-      b.onclick = () => this.plugin.applySceneLayout(id);
-    }
-
     // 本章实时导航卡片
-    this.outlineBox = el.createEl('div', { cls: 'study-panel-outline-card' });
+    this.outlineBox = el.createEl('details', { cls: 'study-panel-outline-card' });
     this.renderOutlineSection();
 
     this.panelBox = el.createEl('div');
@@ -404,9 +408,9 @@ class StudyPanelView extends ItemView {
     const body = panelBox.createEl('div');
     body.style.cssText = 'font-size:var(--font-ui-small)';
     try {
-      await MarkdownRenderer.render(this.app, md, body, file.path, this);
+      await MarkdownRenderer.render(this.app, compactPanelMd(md), body, file.path, this);
     } catch (e) {
-      body.setText(String(md));
+      body.setText(compactPanelMd(md));
     }
   }
 }
@@ -414,6 +418,7 @@ class StudyPanelView extends ItemView {
 class StudyPanelPlugin extends Plugin {
   async onload() {
     const saved = (await this.loadData()) || {};
+    this.simpleFiles = saved.simpleFiles !== false;
     this.positions = saved.positions && typeof saved.positions === 'object' ? saved.positions : {};
     this.leafStates = new WeakMap();
     this.attachedLeaves = new Set();
@@ -429,6 +434,7 @@ class StudyPanelPlugin extends Plugin {
     this.registerView(VIEW_TYPE, (leaf) => new StudyPanelView(leaf, this));
     this.addRibbonIcon('layout-dashboard', '学习面板', () => this.activate());
     this.addCommand({ id: 'open-study-panel', name: '打开学习面板', callback: () => this.activate() });
+    this.addCommand({ id:'toggle-study-file-list', name:'文件列表：切换精简/完整', callback:()=>this.toggleFileList() });
     this.addCommand({
       id: 'open-study-assistant', name: '打开学习助手（无需插入模板）',
       callback: () => runStudyAction(this.app),
@@ -530,6 +536,7 @@ class StudyPanelPlugin extends Plugin {
     );
 
     this.app.workspace.onLayoutReady(() => {
+      this.applyFileList();
       this.syncAllMarkdownLeaves();
       const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
       if (activeView && activeView.file && activeView.leaf) {
@@ -540,6 +547,7 @@ class StudyPanelPlugin extends Plugin {
   }
 
   onunload() {
+    if (typeof document !== 'undefined') document.body.classList.remove('study-full-file-list');
     clearTimeout(this.panelTimer);
     this.clearAmbientMode();
     this.closePopover();
@@ -565,6 +573,16 @@ class StudyPanelPlugin extends Plugin {
     this.app.workspace.detachLeavesOfType(VIEW_TYPE);
   }
 
+  applyFileList() {
+    if (typeof document !== 'undefined') document.body.classList.toggle('study-full-file-list', this.simpleFiles === false);
+  }
+  async toggleFileList() {
+    this.simpleFiles = this.simpleFiles === false;
+    this.applyFileList();
+    await this.saveData({positions:this.positions, simpleFiles:this.simpleFiles});
+    new Notice(this.simpleFiles ? '左侧文件列表已精简，系统文件与自动索引收起' : '左侧已恢复完整文件列表');
+  }
+
   scheduleSave() {
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
@@ -579,7 +597,7 @@ class StudyPanelPlugin extends Plugin {
       entries.sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0));
       this.positions = Object.fromEntries(entries.slice(0, MAX_SAVED_POSITIONS));
     }
-    this.saveData({ positions: this.positions }).catch(() => {});
+    this.saveData({ positions: this.positions, simpleFiles: this.simpleFiles }).catch(() => {});
   }
 
   scheduleOutlineRefresh(filePath) {
@@ -1221,4 +1239,5 @@ class StudyPanelPlugin extends Plugin {
 }
 
 StudyPanelPlugin.parseOutline = parseOutline;
+StudyPanelPlugin.compactPanelMd = compactPanelMd;
 module.exports = StudyPanelPlugin;

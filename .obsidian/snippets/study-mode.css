@@ -140,3 +140,18 @@ body[data-study-mode] li.task-list-item[data-task="x"] {
 .markdown-preview-view.study-progress-view .metadata-container {
   display: none;
 }
+
+
+/* Compact file explorer: visual only. Source/quiz/chapter files remain searchable and linked. */
+body:not(.study-full-file-list) .nav-folder:has(> .nav-folder-title[data-path="Scripts"]),
+body:not(.study-full-file-list) .nav-folder:has(> .nav-folder-title[data-path="Templates"]),
+body:not(.study-full-file-list) .nav-folder:has(> .nav-folder-title[data-path="学习工作流指令"]),
+body:not(.study-full-file-list) .nav-folder:has(> .nav-folder-title[data-path="学习视图"]),
+body:not(.study-full-file-list) .nav-folder:has(> .nav-folder-title[data-path^="学习/"][data-path$="/概念"]),
+body:not(.study-full-file-list) .nav-folder:has(> .nav-folder-title[data-path^="学习/"][data-path$="/题目"]),
+body:not(.study-full-file-list) .nav-file:has(> .nav-file-title[data-path^="学习/"][data-path$="/CLAUDE.md"]),
+body:not(.study-full-file-list) .nav-file:has(> .nav-file-title[data-path^="学习/"][data-path$="/AGENTS.md"]),
+body:not(.study-full-file-list) .nav-file:has(> .nav-file-title[data-path^="学习/"][data-path$="/掌握账本.md"]),
+body:not(.study-full-file-list) .nav-file:has(> .nav-file-title[data-path^="学习/"][data-path$="/课程进度视图.md"]) {
+  display: none !important;
+}
