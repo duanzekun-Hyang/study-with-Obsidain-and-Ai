@@ -205,7 +205,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.2.4';
+const VERSION = 'v4.2.5';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -3198,7 +3198,7 @@ async function study(tp, presetAction) {
     if (projectDir !== null && opt.fromContinue !== undefined) { ctx.prep = await readPrep(app, projectDir); ctx.envLine = envLine(ctx.prep); }
     if (action === 'qualityReview') return reviewTeaching(tp, app, Notice, ctx, file);
     if (action === 'qualityReport') { const r = await qualityReport(app, ctx); return app.workspace.getLeaf(true).openFile(r.file); }
-    if (action === 'notTaught' || action === 'gapQueue') return handleTeachingGap(tp, app, Notice, ctx, file, action);
+    if (action === 'notTaught' || action === 'gapQueue' || action === 'gapComplete') return handleTeachingGap(tp, app, Notice, ctx, file, action);
     if (action === 'gapSettle') {
       return settleQuiz(app, ctx, file, '');
     }
@@ -3531,6 +3531,8 @@ async function study(tp, presetAction) {
       if (fmOf(active).status === '待结算') items.push(['结算已批改的题', 'gapSettle']);
     }
     const teachingItems = await teachingGap(app).read(app, baseCtx).catch(() => []);
+    const currentLesson = teachingItems.find((x) => x.lesson === active?.path);
+    if (currentLesson?.status === '待补讲') items.unshift(['确认补讲完成（3 天后独立检验）', 'gapComplete']);
     const pendingTeaching = teachingItems.filter((x) => x.status === '待补讲').length;
     const dueTeaching = teachingItems.filter((x) => x.status === '待延迟验证' && x.due <= today).length;
     items.push(['核验教学覆盖（当前课或书章）', 'qualityReview'], ['查看教学覆盖与先修缺口', 'qualityReport']);
@@ -3733,6 +3735,9 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action) {
         new Notice(hasNext ? '下一题已展示，补讲可从学习助手继续' : '本卷已到末尾，可从学习助手结算已批改题或继续补讲');
         return;
       }
+    } else if (action === 'gapComplete') {
+      item = (await gap.read(app, ctx)).find((x) => x.lesson === file?.path && x.status === '待补讲');
+      if (!item) { new Notice('当前补讲已确认，或没有关联的待补讲记录'); return; }
     } else {
       const entries = (await gap.read(app, ctx)).filter((x) => x.status === '待补讲' || (x.status === '待延迟验证' && x.due <= ctx.today));
       if (!entries.length) { new Notice('当前没有待补讲或到期的延迟验证'); return; }
@@ -3745,7 +3750,7 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action) {
     if (existing && app.vault.getAbstractFileByPath(existing)) {
       await app.workspace.getLeaf(true).openFile(app.vault.getAbstractFileByPath(existing));
       if (!variant) {
-        const done = await tp.system.suggester(['确认补讲完成，3 天后独立检验', '继续阅读'], [true, false], false, '补讲完成了吗？');
+        const done = action === 'gapComplete' || await tp.system.suggester(['确认补讲完成，3 天后独立检验', '继续阅读'], [true, false], false, '补讲完成了吗？');
         if (done) {
           await gap.complete(app, ctx, item.id);
           const source = app.vault.getAbstractFileByPath(item.quiz);
@@ -3777,7 +3782,7 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action) {
     const note = app.vault.getAbstractFileByPath(target) || await app.vault.create(target, body);
     await gap.update(app, ctx, (items) => { const saved = items.find((x) => x.id === item.id); saved[variant ? 'variant' : 'lesson'] = target; });
     await app.workspace.getLeaf(true).openFile(note);
-    new Notice(variant ? '请独立作答，再提交回答' : '读完补讲后，在学习助手中选择「补讲与延迟检验」，确认完成即可安排 3 天后验证');
+    new Notice(variant ? '请独立作答，再提交回答' : '读完补讲后按 Ctrl+Shift+S →「确认补讲完成」，即可安排 3 天后验证');
   } finally { window.__studyBusy.delete(ctx.projectDir); }
 }
 

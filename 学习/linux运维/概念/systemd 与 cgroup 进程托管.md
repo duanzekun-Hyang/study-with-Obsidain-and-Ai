@@ -38,7 +38,7 @@ mastery: "未考"
 <!-- AUTO-INDEX:BEGIN 以下由「🗂️ 重建学习索引」自动生成，重建时会被覆盖，请勿手改 -->
 ## 📚 哪些章节讲到它（9）
 - 🎯 **主讲**：[[学习/linux运维/章节/14-systemd服务管理#实操任务|14 · 实操任务]]（未学）（提到 53 次）
-- 🔗 也涉及：[[学习/linux运维/章节/05-SSH登录与密钥#排障与扩展附录|05 · 排障与扩展附录]]（提到 4 次）
+- 🔗 也涉及：[[学习/linux运维/章节/05-SSH登录与密钥#六、云主机与镜像克隆：cloud-init、machine-id 与 SSH host key（LX-102.6-01）|05 · 六、云主机与镜像克隆：cloud-init、mach…]]（提到 7 次）
 - 🔗 也涉及：[[学习/linux运维/章节/11-综合实战服务器体检手工版#三、时区、编码本地化与系统时间同步（timedatectl / locale / NTP）|11 · 三、时区、编码本地化与系统时间同步（timedate…]]（提到 4 次）
 - 🔗 也涉及：[[学习/linux运维/章节/15-journalctl与logrotate#一、journalctl：统一按服务、时间与严重级别精准捞日志|15 · 一、journalctl：统一按服务、时间与严重级别…]]（未学）（提到 9 次）
 - 🔗 也涉及：[[学习/linux运维/章节/16-cron与systemd-timer#二、现代替代品：systemd.timer 与 systemd-analyze calendar 校验|16 · 二、现代替代品：systemd.timer 与 sy…]]（未学）（提到 18 次）

@@ -78,7 +78,7 @@ function prompt(item, ctx, variant) {
 ${item.question}
 </question>
 ${task}
-${variant ? '格式必须为 ## 第 1 题，下一行 > [!question]，随后引用格式题干，包含【得分点】和【/得分点】，最后单独一行 **我的回答：**。' : '标题包含本次学习目标。正文说明依据来源及边界，末尾提示学完后按学习助手的「确认补讲完成」，再安排延迟独立检验。'}
+${variant ? '格式必须为 ## 第 1 题，下一行 > [!question]，随后引用格式题干，包含【得分点】和【/得分点】，最后单独一行 **我的回答：**。' : '标题包含本次学习目标。正文说明依据来源及边界，末尾提示学完后按 Ctrl+Shift+S →「确认补讲完成」，再安排延迟独立检验。'}
 `;
 }
 async function complete(app, ctx, id, days = 3) {

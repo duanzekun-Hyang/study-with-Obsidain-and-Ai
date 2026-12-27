@@ -42,13 +42,13 @@ chapters:
   - "[[学习/linux运维/章节/31-面试题与项目表述]]"
   - "[[学习/linux运维/章节/32-综合实战P04盲排障]]"
 chapter_count: 27
-question_count: 16
-wrong_count: 16
+question_count: 17
+wrong_count: 17
 high_conf_wrong: 1
 weak_open: 18
 card_count: 27
 qa_count: 11
-last_wrong: 2026-12-26
+last_wrong: 2026-12-27
 mastery: "待巩固"
 ---
 # grep 文本过滤
@@ -86,7 +86,11 @@ mastery: "待巩固"
 - 🔗 也涉及：[[学习/linux运维/章节/31-面试题与项目表述#实操任务|31 · 实操任务]]（未学）（提到 6 次）
 - 🔗 也涉及：[[学习/linux运维/章节/32-综合实战P04盲排障#实操任务|32 · 实操任务]]（未学）（提到 4 次）
 
-## ❌ 错题与半对题（16）
+## ❌ 错题与半对题（17）
+> [!warning]- 复习 2026-12-27 第5题 ⚠️ · 把握 4/5（2026-12-27）
+> 记录页：[[学习/linux运维/题目/知识点巩固 20261226-1644 第5题|复习 2026-12-27 第5题]]
+> ![[学习/linux运维/测验/知识点巩固 20261226-1644#第 5 题]]
+
 > [!warning]- 复习 2026-12-26 第1题 ⚠️ · 把握 3/5（2026-12-26）
 > 记录页：[[学习/linux运维/题目/复习 20261225-2234 第1题|复习 2026-12-26 第1题]]
 > ![[学习/linux运维/测验/复习 20261225-2234#第 1 题]]
@@ -206,13 +210,13 @@ mastery: "待巩固"
 
 ## ❓ 相关提问（11）
 - [[学习/linux运维/问答/配置的优先级是： 命令行参数 ~ .ssh config e 20261210-151858|配置的优先级是： 命令行参数 ~ .ssh config e…]]
-- [[学习/linux运维/问答/第 2 小问不对：实际结果是 errors.txt 为空（0 20261106-192805|第 2 小问不对：实际结果是 errors.txt 为空（0…]]
 - [[学习/linux运维/问答/第一层提示：先想清楚三件事 任务1 可以拆成三步，每步都对应 20261104-222954|第一层提示：先想清楚三件事 任务1 可以拆成三步，每步都对应…]]
+- [[学习/linux运维/问答/第 2 小问不对：实际结果是 errors.txt 为空（0 20261106-192805|第 2 小问不对：实际结果是 errors.txt 为空（0…]]
 - [[学习/linux运维/问答/任务1：在 ~ practice 02 下写一个 app.l 20261104-222826|任务1：在 ~ practice 02 下写一个 app.l…]]
-- [[学习/linux运维/问答/grep -r ERROR var log 20261106-121539|grep -r ERROR var log 20261106…]]
 - [[学习/linux运维/问答/stat -c ' a U G n' 文件 20261130-111145|stat -c ' a U G n' 文件 20261130…]]
 - [[学习/linux运维/问答/stat -c ' a U G n' ~ practice 20261114-204418|stat -c ' a U G n' ~ practice …]]
 - [[学习/linux运维/问答/grep -rIh ERROR var log 2 dev 20261106-140836|grep -rIh ERROR var log 2 dev …]]
+- [[学习/linux运维/问答/grep -r ERROR var log 20261106-121539|grep -r ERROR var log 20261106…]]
 - [[学习/linux运维/问答/grep -E 'WARN ERROR' app.log 2 20261104-221809|grep -E 'WARN ERROR' app.log 2…]]
 - [[学习/linux运维/问答/e xtended regex（扩展正则） 20261105-212351|e xtended regex（扩展正则） 20261105…]]
 - [[学习/linux运维/问答/4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单 20261106-154454|4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单…]]
