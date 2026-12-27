@@ -190,6 +190,60 @@ function findDuplicateWeakPoints(weakRows, threshold = 0.28) {
   return pairs.sort((x, y) => y.similarity - x.similarity);
 }
 
+// ---------- 不可替代的作答证据（保存在原题内，不新增交互） ----------
+const ATTEMPT_RE = /<!-- STUDY_ATTEMPT ([^\n]*?) -->/g;
+function questionSection(text,qno) {
+  const heads=[...norm(text).matchAll(/^## 第\s*(\d+)\s*题.*$/gm)];
+  const i=heads.findIndex(h=>Number(h[1])===Number(qno));
+  if(i<0) throw Error('无法定位作答证据的题号');
+  return {start:heads[i].index,end:heads[i+1]?.index ?? text.length};
+}
+function attemptEvidence(section) {
+  const events=[];let malformed=false;
+  for(const m of norm(section).matchAll(ATTEMPT_RE)) {
+    try { const e=JSON.parse(m[1]);
+      const sectionNo=section.match(/^## 第\s*(\d+)\s*题/m)?.[1];
+      if(e.version!==1 || (sectionNo && Number(e.qno)!==Number(sectionNo)) || !['normal','stuck','end'].includes(e.kind) || !['none_observed','hint','answer'].includes(e.help) || typeof e.answer!=='string' || !e.answer.trim() || !Number.isFinite(Date.parse(e.at))) throw Error();
+      events.push(e);
+    } catch(_){malformed=true;}
+  }
+  const help=events.some(e=>e.help==='answer')?'answer':events.some(e=>e.help==='hint')?'hint':'none_observed';
+  // 兼容升级前留下的求助/反馈；不把旧请求重新解释成无帮助作答。
+  const lastAttempt=[...norm(section).matchAll(ATTEMPT_RE)].at(-1);
+  const priorFeedback=lastAttempt && /^>\s*\[!(?:success|warning|failure|tip)\]/m.test(section.slice(0,lastAttempt.index));
+  const legacyHelp=/(?:^|\n)(?:卡住了?|没思路|看答案)(?:[，,。！!：:\s]|$)|^>\s*\[!tip\].*(?:提示|答案)/m.test(section);
+  return {events,firstAnswer:events[0]?.answer,help,known:events.length>0&&!malformed,
+    independent:events.length>0&&!malformed&&!legacyHelp&&!priorFeedback&&help==='none_observed'&&events.some(e=>e.kind==='normal'),malformed};
+}
+function recordAttempt(text,qno,kind,answer,at,studyDate=String(at).slice(0,10)) {
+  if(!['normal','stuck','end'].includes(kind) || !String(answer||'').trim() || !Number.isFinite(Date.parse(at))) throw Error('作答证据参数无效');
+  const {start,end}=questionSection(text,qno),sec=text.slice(start,end);
+  const old=attemptEvidence(sec);
+  if(old.malformed) throw Error('作答证据损坏，保留现场并停止提交');
+  const help=kind==='stuck'?(/(?:^|\n|\d+[.、)）]\s*)看答案(?:[，,。！!：:\s]|$)/.test(answer)?'answer':'hint'):'none_observed';
+  const prev=old.events.at(-1);
+  if(prev?.answer===answer && prev?.kind===kind) return text;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(studyDate) || !Number.isFinite(Date.parse(studyDate)) || new Date(studyDate).toISOString().slice(0,10)!==studyDate) throw Error('作答日期无效');
+  const event={version:1,qno:Number(qno),kind,help,answer,at,studyDate};
+  const encoded=JSON.stringify(event).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/-/g,'\\u002d');
+  return text.slice(0,end)+'\n<!-- STUDY_ATTEMPT '+encoded+' -->\n'+text.slice(end);
+}
+function isDelayed(date,baseline) {
+  const valid=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+  return valid(date)&&valid(baseline)&&date>baseline;
+}
+function verificationBaseline(progress,links) {
+  if(!links.length) return '';
+  const dates=[];
+  for(const link of links){
+    const row=norm(progress).split('\n').find(l=>/^\|/.test(l)&&l.match(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/)?.[1]===stripMdExt(link));
+    const date=row?.split('|')[3]?.trim();
+    if(!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date) return '';
+    dates.push(date);
+  }
+  return dates.sort().at(-1);
+}
+
 // ---------- 测验解析 ----------
 function parseQuizQuestions(quizPath, md) {
   const t = norm(md);
@@ -223,6 +277,15 @@ function parseQuizQuestions(quizPath, md) {
     const conf = confs.length ? Number(confs[confs.length - 1][1]) : null;
     if (mappedReview && !conf) continue;
     const qno = Number(heads[i][1]);
+    const taggedIds=[...qtext.matchAll(/(?:知识点|目标)[：:]\s*([A-Z][A-Z0-9.-]*)/g)].map(m=>m[1]);
+    const explicitId=knowledgeIds[qno-1] || (taggedIds.length===1&&!taggedIds[0].startsWith('GOAL-')?taggedIds[0]:undefined);
+    const evidence = attemptEvidence(sec);
+    const variant = kind === '复习' || kind === '第二轮';
+    const independent = evidence.independent;
+    // 使用作答当天，而不是结算当天；隔天重试结算不能把同日练习变成延迟证据。
+    const assessedDate=evidence.events.find(e=>e.kind==='normal')?.studyDate || '';
+    const delayed = isDelayed(assessedDate, scalar('verification_after'));
+    const qualifiesMastery = judge==='✅' && variant && independent && delayed && scalar('evidence_version') === '1';
     const feedback = sec.slice(lastJ.index).split(/\n(?!>)/)[0];
     const errorType = suggestErrorType(judge, feedback, qtext);
     const explicitType = parseExplicitErrorType(feedback);
@@ -234,14 +297,15 @@ function parseQuizQuestions(quizPath, md) {
       date,
       unit,
       qno,
-      knowledgeId: knowledgeIds[qno - 1],
+      knowledgeId: explicitId,
       qtext,
       judge,
       conf,
       feedback,
       errorType,
       explicitType,
-      isVariant: kind === '复习' || kind === '第二轮',
+      isVariant: variant,
+      evidence, independent, delayed, qualifiesMastery,
     });
   }
   return qs;
@@ -351,8 +415,14 @@ function buildMasteryLedger(opts) {
     target.studied = true;
     if (q.isVariant) target.round = Math.max(target.round, 2);
     if (q.judge === '✅') {
-      target.evidence.push(`${q.date} ${q.kind}第 ${q.qno} 题 ✅${q.isVariant ? '（独立变式）' : ''}`);
-      if (q.isVariant && q.date > target.latestVariantOkDate) target.latestVariantOkDate = q.date;
+      target.evidence.push(`${q.date} ${q.kind}第 ${q.qno} 题 ✅${q.qualifiesMastery ? '（延迟变式；未观察到求助）' : q.evidence.help === 'answer' ? '（看答案后）' : q.evidence.help === 'hint' ? '（提示后）' : q.evidence.known ? '（独立性或延迟条件不足）' : '（历史帮助条件未记录）'}`);
+      // 自动别名匹配只用于归类，不足以证明某个具体知识点已独立掌握。
+      if (q.qualifiesMastery && q.knowledgeId===target.id && q.date > target.latestVariantOkDate) {
+        target.latestVariantOkDate = q.date;
+        // 旧错题保留在原始记录中；后一天的合格变式才解除同一知识点的旧待验证项。
+        // 同日记录没有可靠先后次序，未知日期也不能自动清除。
+        target.unresolved=target.unresolved.filter(u=>!isDelayed(q.date,u.date));
+      }
     } else if (shouldEnterReview(q.judge, q.errorType)) {
       const sev = q.judge === '❌' && Number(q.conf) >= 4 ? '高把握错' : (q.judge === '❌' ? '错' : '半对');
       // 若同日期同来源尚未收录薄弱点，补充进未解决列表
@@ -611,7 +681,7 @@ Object.assign(lib_ledger, {
   parseKnowledgeItems,
   parseWeakPointRows,
   findDuplicateWeakPoints,
-  parseQuizQuestions,
+  parseQuizQuestions, attemptEvidence, recordAttempt, questionSection, isDelayed, verificationBaseline,
   buildMasteryLedger,
   parseMissingLog,
   selectMilestoneRound2Items,

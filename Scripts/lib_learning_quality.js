@@ -29,18 +29,53 @@ async function save(app, ctx, file, record) {
 }
 function goals(text, unit, kps) {
   text = text.replace(/\r/g, '');
-  const assigned = kps.filter((k) => Number(k.unit) === Number(unit) && ['详讲','讲清'].includes(k.level) && k.status !== '用户决定不讲');
-  if (assigned.length) return assigned.map((k) => ({ id:k.id, name:k.name }));
-  const sec = text.match(/^## (?:学习目标|完成标准)\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m);
+  const assigned = kps.filter((k) => k.unit !== '' && Number(k.unit) === Number(unit) && ['详讲','讲清'].includes(k.level) && k.status !== '用户决定不讲');
+  const required = assigned.map((k) => ({ id:k.id, name:k.name, origin:'standard', source:k.source }));
+  const secs = [...text.matchAll(/^## (?:学习目标|完成标准)\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)];
   const reading = text.match(/^## 读前问题\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m);
-  if (!sec && reading) return reading[1].split('\n').filter((l) => /^\d+[.、]\s+/.test(l)).map((l, i) => ({ id: 'GOAL-' + i, name: l.replace(/^\d+[.、]\s+/, '').trim() }));
-  return (sec?.[1] || '').split('\n').filter((l) => /^-\s+(?:\[[ xX]\]\s*)?\S/.test(l)).map((l,i) => ({
-    id: 'GOAL-' + i, name:l.replace(/^-\s+(?:\[[ xX]\]\s*)?/,'').trim(),
-  }));
+  const local = secs.map(s=>s[1]).join('\n').split('\n').filter((l) => /^(?:-\s+(?:\[[ xX]\]\s*)?|\d+[.、]\s+)\S/.test(l))
+    .map(l=>l.replace(/^(?:-\s+(?:\[[ xX]\]\s*)?|\d+[.、]\s+)/,'').trim());
+  // 读前问题也是教学承诺，不能被学习目标或标准清单遮蔽；只读取题目行。
+  if (reading) local.push(...reading[1].split('\n').filter(l=>/^\d+[.、]\s+/.test(l)).map(l=>l.replace(/^\d+[.、]\s+/, '').trim()));
+  const names=new Set(required.map(g=>g.name.trim()));
+  for(const name of local) if(!names.has(name)){ names.add(name); required.push({id:'GOAL-'+required.filter(g=>g.origin==='chapter').length,name,origin:'chapter'}); }
+  return required;
 }
 function material(text) {
   const sections = [...text.replace(/\r/g, '').matchAll(/^## ([^\n]+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)];
-  return sections.filter((m) => /^(讲义|实操任务|原文|导读|阅读块|示范)/.test(m[1])).map((m) => m[0].trimEnd()).join('\n');
+  return sections.filter((m) => /^(讲义|实操任务|原文|导读|阅读块|示范)/.test(m[1]))
+    .map(m=>m[2].split(/^#{3,6}\s+(?:我的|学习者)(?:回答|总结|实操记录|理解).*$/m)[0])
+    .join('\n').replace(/<!--[\s\S]*?-->/g,'')
+    .replace(/^\*\*(?:我的|学习者)(?:回答|总结|理解)[^\n]*\*\*[\s\S]*?(?=^#{2,6}\s|$(?![\s\S]))/gm,'').trim();
+}
+// 可选的范围依据绑定：只证明目标可追溯，不声称来源权威或范围绝对完整。
+async function scopeAudit(app, ctx, kps) {
+  const raw=await optional(app,rel(ctx,'标准/范围依据.json'));
+  if(raw===null) return {status:'范围来源待核实',issues:[],fingerprint:null};
+  const manifest=JSON.parse(raw);
+  if(manifest.version!==1 || !Array.isArray(manifest.sources) || !manifest.sources.length || !Array.isArray(manifest.objectives) || !manifest.objectives.length) throw Error('范围依据格式无效');
+  const sources=new Map(),contents=[];
+  for(const s of manifest.sources){
+    if(!s.id || sources.has(s.id) || typeof s.path!=='string' || !s.path || /(^[\\/]|:|(?:^|[\\/])\.\.(?:[\\/]|$))/.test(s.path)) throw Error('范围依据来源重复或路径无效');
+    const body=await optional(app,rel(ctx,s.path));
+    if(body===null) throw Error('范围依据材料缺失：'+s.path);
+    sources.set(s.id,{...s,body});contents.push([s.path,body]);
+  }
+  const ids=new Set(),issues=[];
+  for(const g of manifest.objectives){
+    const source=sources.get(g.source);
+    if(!g.id || ids.has(g.id) || typeof g.name!=='string' || !g.name.trim() || !source || typeof g.quote!=='string' || g.quote.trim().length<12 || !source.body.includes(g.quote)) throw Error('范围目标重复、缺少名称或原文依据无法定位');
+    ids.add(g.id);
+    if(g.required===false) continue;
+    if(ctx.skill===false && !kps.length) {
+      const files=app.vault.getMarkdownFiles().filter(f=>f.path.startsWith(rel(ctx,'章节/')));
+      if(!/^\d+$/.test(String(g.unit ?? '')) || !files.some(f=>Number(f.basename.match(/^\d+/)?.[0])===Number(g.unit))) issues.push({id:g.id,name:g.name,reason:'读书范围目标尚未分配书章'});
+      continue;
+    }
+    const kp=kps.find(k=>k.id===g.id);
+    if(!kp || !kp.unit || !['详讲','讲清'].includes(kp.level) || kp.status==='用户决定不讲') issues.push({id:g.id,name:g.name,reason:'范围必学项尚未分配为必讲标准'});
+  }
+  return {status:issues.length?'范围必学项有缺口':'已绑定范围依据（完整性仍需复核）',issues,objectives:manifest.objectives,fingerprint:digest(JSON.stringify([manifest,contents]))};
 }
 async function inspect(app, ctx, file, COV) {
   const text = await app.vault.read(file);
@@ -55,20 +90,31 @@ async function inspect(app, ctx, file, COV) {
     || text.match(/^原文[：:]\s*\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/m)?.[1];
   const original = sourceLink ? await optional(app, sourceLink.replace(/\.md$/, '') + '.md') : null;
   if (sourceLink && original === null) throw Error('书章原文链接缺失 ' + sourceLink);
+  const scope = await scopeAudit(app, ctx, kps);
+  if(ctx.skill===false && !kps.length) for(const g of scope.objectives || []) {
+    if(g.required!==false && /^\d+$/.test(String(g.unit ?? '')) && Number(g.unit)===unit && !targets.some(t=>t.id===g.id)) targets.push({id:g.id,name:g.name,origin:'scope',source:g.source});
+  }
   const sourceText = material(text) + (original === null ? '' : '\n原书材料\n' + original.replace(/\r/g, '').trim());
   const prerequisite = (text.replace(/\r/g, '').match(/^## 前置回顾\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)?.[1] || '').trim();
-  const key = digest(JSON.stringify({sourceText, targets, prerequisite, standard, version:2}));
+  const key = digest(JSON.stringify({sourceText, targets, prerequisite, standard, scope:scope.fingerprint, version:3}));
+  // 只兼容仍涵盖全部当前目标的旧核验；不批量改写旧记录或迫使未变章节重新调用 AI。
+  const legacyMaterial=[...text.replace(/\r/g,'').matchAll(/^## ([^\n]+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)]
+    .filter(m=>/^(讲义|实操任务|原文|导读|阅读块|示范)/.test(m[1])).map(m=>m[0].trimEnd()).join('\n');
+  const legacySource=legacyMaterial+(original===null?'':'\n原书材料\n'+original.replace(/\r/g,'').trim());
+  const legacyHash=scope.fingerprint===null ? digest(JSON.stringify({sourceText:legacySource,targets:targets.map(g=>({id:g.id,name:g.name})),prerequisite,standard,version:2})) : null;
   const records = await state(app, ctx);
   const record = records[file.path];
-  const valid = record?.hash === key && record.targets?.length === targets.length && targets.length > 0
-    && targets.every((g) => record.targets.some((r)=>r.id===g.id && r.covered && sourceText.includes(r.quote)));
+  const recordCurrent = record && (record.hash === key || record.hash === legacyHash);
+  const valid = recordCurrent && Array.isArray(record.targets) && record.targets?.length === targets.length && targets.length > 0
+    && targets.every((g) => record.targets.some((r)=>r && r.id===g.id && r.covered===true && typeof r.quote === 'string' && r.quote.trim().length >= 12 && sourceText.includes(r.quote)));
   const status = valid ? 'AI 核验通过' : !record ? '待教学核验'
-    : record.hash === key ? '教学覆盖有缺口' : '教材已变化，待重新核验';
-  return {text, sourceText, sourceLink, unit, targets, hash:key, status, valid, record};
+    : recordCurrent ? '教学覆盖有缺口' : '教材或必教目标已变化，待重新核验';
+  return {text, sourceText, sourceLink, unit, targets, scope, hash:key, status, valid:!!valid, record,recordCurrent:!!recordCurrent};
 }
 function parseReview(out, snapshot) {
   const cleaned = out.trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'');
   const value = JSON.parse(cleaned);
+  if (!snapshot.targets.length) throw Error('没有学习目标，不能判为覆盖通过');
   if (!Array.isArray(value.targets) || value.targets.length !== snapshot.targets.length) throw Error('核验结果目标数不匹配');
   const targets = snapshot.targets.map((g) => {
     const matches = value.targets.filter((x)=>x.id===g.id);
@@ -96,13 +142,14 @@ async function dependencies(app, ctx, file, COV) {
       direct.push(...links);
     }
     for (const link of links) {
-      const parent = app.vault.getAbstractFileByPath(link + '.md');
+      const target=link.split('#')[0];
+      const parent = app.metadataCache.getFirstLinkpathDest?.(target,note.path) || app.vault.getAbstractFileByPath(target.replace(/\.md$/,'') + '.md');
       if (!parent) { issues.push({ link, reason: '前置材料不存在' }); continue; }
       if (stack.has(parent.path)) { issues.push({ link, reason: '前置关系形成循环' }); continue; }
       if (visited.has(parent.path)) continue;
       visited.add(parent.path);
       const check = await inspect(app, ctx, parent, COV);
-      const row = progress.split('\n').find((l) => l.startsWith('| [[' + link + ']]'));
+      const row = progress.split('\n').find(l=>l.match(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/)?.[1]?.replace(/\.md$/,'')===parent.path.replace(/\.md$/,''));
       const status = row ? row.split('|')[2].trim() : app.metadataCache.getFileCache(parent)?.frontmatter?.status;
       if (!check.valid) issues.push({ link, reason: check.status });
       else if (!/^(已测验|复习中|已掌握|已完成)$/.test(status || '')) issues.push({ link, reason: '前置学习尚无完成记录' });
@@ -112,11 +159,23 @@ async function dependencies(app, ctx, file, COV) {
   await walk(file, new Set([file.path]));
   return { declared, issues, links: direct };
 }
+function validateQuizTargets(questions, profiles) {
+  if(!questions.length || !profiles.length) throw Error('测验缺少已核验目标');
+  questions.forEach((question,i)=>{
+    const profile=profiles.length===1?profiles[0]:profiles[i];
+    if(!profile || !profile.valid) throw Error('出题来源尚未通过当前版本教学核验');
+    const before=question.split(/^\*\*我的回答/m)[0];
+    const ids=[...before.matchAll(/(?:知识点|目标)[：:]\s*([A-Z][A-Z0-9.-]*(?:\s*[,，、]\s*[A-Z][A-Z0-9.-]*)*)/g)].flatMap(m=>m[1].split(/\s*[,，、]\s*/));
+    const allowed=new Set(profile.targets.map(g=>g.id));
+    if(!ids.length || ids.some(id=>!allowed.has(id))) throw Error(`第 ${i+1} 题未绑定已教目标或超出本次范围`);
+  });
+  return true;
+}
 async function report(app,ctx,COV) {
   const prefix=rel(ctx,'章节/');
   const files=app.vault.getMarkdownFiles().filter(f=>f.path.startsWith(prefix)&&/^\d+/.test(f.basename));
   const rows=await Promise.all(files.map(async f=>({file:f,...await inspect(app,ctx,f,COV)})));
   return rows.sort((a,b)=>a.unit-b.unit);
 }
-Object.assign(entry,{rel,digest,state,save,goals,material,inspect,parseReview,dependencies,report});
+Object.assign(entry,{rel,digest,state,save,goals,material,scopeAudit,inspect,parseReview,dependencies,validateQuizTargets,report});
 module.exports=entry;

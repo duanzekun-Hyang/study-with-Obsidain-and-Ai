@@ -140,7 +140,7 @@ function checkLessonCoverage(md, unitNo, kps, opts = {}) {
 }
 
 // ---------- 3. 测验题覆盖与边界检查 ----------
-function checkQuizCoverage(quizMd, unitNo, kps) {
+function checkQuizCoverage(quizMd, unitNo, kps, opts = {}) {
   const u = Number(unitNo);
   const kpMap = new Map((kps || []).map((k) => [k.id, k]));
   const text = norm(quizMd);
@@ -155,7 +155,7 @@ function checkQuizCoverage(quizMd, unitNo, kps) {
     const block = text.slice(start, end).split(/^##\s*测验总结/m)[0];
     const ids = [...new Set([...block.matchAll(/\b([A-Z][A-Z0-9]{1,5}-(?:\d{3}\.\d|RHCSA|PRJ|[A-Z0-9]+)-\d{2})\b/g)].map((m) => m[1]))];
     if (!ids.length) {
-      warnings.push(`第 ${qno} 题未标明知识点编号（建议注明如 LX-103.3-02）`);
+      (opts.requireIds ? errors : warnings).push(`第 ${qno} 题未标明知识点编号（建议注明如 LX-103.3-02）`);
       continue;
     }
     for (const id of ids) {
@@ -167,6 +167,8 @@ function checkQuizCoverage(quizMd, unitNo, kps) {
       if (kp.level === '不讲' || kp.status === '用户决定不讲') {
         errors.push(`第 ${qno} 题考察了「不讲」知识点 ${id}（${kp.name}）`);
       }
+      if (opts.allowedIds && !opts.allowedIds.includes(id)) errors.push(`第 ${qno} 题包含尚未核验教学覆盖的知识点 ${id}`);
+      if (!kp.unit) errors.push(`第 ${qno} 题考察了尚未分配教学单元的知识点 ${id}`);
       if (kp.unit && Number(kp.unit) > u) {
         errors.push(`第 ${qno} 题超纲考察了后续第 ${kp.unit} 课知识点 ${id}（当前为第 ${pad2(u)} 课）`);
       }

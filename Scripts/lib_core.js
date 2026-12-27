@@ -74,6 +74,7 @@ function parseRecallBank(body, expected) {
   const questions = heads.map((head, i) => text.slice(head.index, heads[i + 1]?.index).trim());
   const valid = questions.every((q, i) => Number(heads[i][1]) === i + 1
     && /^>\s*\[!question\][^\n]*\n>\s*\S/m.test(q)
+    && q.split('\n').some(l=>/^>\s*\S/.test(l)&&!/^>\s*(?:\[!|(?:目标|知识点)[：:])/.test(l))
     && /\*\*我的回答[：:]\*\*$/.test(q)
     && /【\/得分点】/.test(q)
     && extractRubric(q).rubric);
@@ -218,7 +219,7 @@ function settleProgressText(progress, o) {
       // 只有该课在薄弱点表中也没有待巩固项时，才允许标为「已掌握」
       const chUnit = (norm(r.link).split('/').pop().match(/^(\d+)/) || [])[1];
       const hasOpenWeak = chUnit && lines.some((l) => /^\|/.test(l) && /待巩固/.test(l) && new RegExp(`/${chUnit}-`).test(l));
-      c[2] = done && !(o.weak || []).length && !hasOpenWeak ? ' 已掌握 ' : ' 复习中 ';
+      c[2] = done && o.evidenceVerified === true && !(o.weak || []).length && !hasOpenWeak ? ' 已掌握 ' : ' 复习中 ';
       lines[i] = c.join('|'); changed.push(r.link);
       completedReviews.push({ ...r, date: dateOnly });
     }
@@ -228,7 +229,7 @@ function settleProgressText(progress, o) {
   if (wk) {
     let table = wk[1].replace(/\n?$/, '\n');
     // 解决标准：只有通过独立变式题（复习 / 第二轮 / verifiedByVariant）才允许将薄弱点标为「已巩固」
-    const canResolve = o.verifiedByVariant === true || o.kind === '复习' || o.kind === '第二轮';
+    const canResolve = o.verifiedByVariant === true || (o.evidenceVerified === true && (o.kind === '复习' || o.kind === '第二轮'));
     if (canResolve) {
       for (const s of o.solid || []) {
         table = table.split('\n').map((l) => (/^\|/.test(l) && l.includes(s.slice(0, 20)) ? l.replace(/\|\s*待巩固\s*\|\s*$/, '| 已巩固 |') : l)).join('\n');

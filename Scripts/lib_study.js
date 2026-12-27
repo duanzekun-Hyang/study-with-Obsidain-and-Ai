@@ -205,7 +205,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.2.9';
+const VERSION = 'v4.2.10';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -902,6 +902,10 @@ async function settleQuiz(app, ctx, file, aiBody) {
   const results = parseQuizResults(content).filter((r) => !isMappedReview || (r.conf && r.q <= Number(fm.review_questions)));
   const sc = scoreOf(results);
   const end = parseEndSections(aiBody);
+  // 得分与学习证据分开：求助后的正确保留分数，但不能消除薄弱点或宣称独立掌握。
+  const evidenceQuestions = LEDGER.parseQuizQuestions(file.path, content);
+  const evidenceVerified = results.length > 0 && results.every(r=>evidenceQuestions.some(q=>q.qno===r.q && q.judge==='✅' && q.qualifiesMastery));
+  if (!evidenceVerified) end.solid = [];
   // 硬限额：每道非 ✅ 的题最多记 1 条概念级薄弱点与 1 张卡片；全 ✅ 时新增为 0
   if (results.length) {
     const cap = results.filter((r) => r.judge !== '✅').length;
@@ -938,7 +942,7 @@ async function settleQuiz(app, ctx, file, aiBody) {
   if (prog && sc.total && !(kind === '读后' && content.includes('<!-- STUDY_TEACHING_GAP -->'))) {
     await app.vault.process(prog, (c) => {
       const hdr = kind === '复习' ? c : syncProgressReviewHeaders(c, reviewDays).text;
-      const r = settleProgressText(hdr, { kind, chapter, review, today, score: sc.text, weak: end.weak, solid: end.solid, quiz: quizLink, reviewDays });
+      const r = settleProgressText(hdr, { kind, chapter, review, today, score: sc.text, weak: end.weak, solid: end.solid, quiz: quizLink, reviewDays, evidenceVerified });
       changed = r.changed;
       completedReviews = r.completedReviews;
       return r.text;
@@ -949,7 +953,10 @@ async function settleQuiz(app, ctx, file, aiBody) {
     await teachingGap(app).update(app, ctx, (items) => {
       const item = items.find((x) => x.id === fm.teaching_gap);
       if (item) {
-        item.status = sc.total && sc.got === sc.total ? '独立验证通过' : '待补讲';
+        if (!Array.isArray(item.verifications)) item.verifications=[];
+        const verification={quiz:file.path,date:today,score:sc.text,evidenceVerified};
+        if(!item.verifications.some(v=>v.quiz===file.path&&v.date===today&&v.score===sc.text&&v.evidenceVerified===evidenceVerified)) item.verifications.push(verification);
+        item.status = sc.total && sc.got === sc.total && evidenceVerified ? '独立验证通过' : '待补讲';
         item.verified = today;
         item.verificationScore = sc.text;
         if (item.status === '待补讲') { item.attempt = (item.attempt || 1) + 1; delete item.variant; }
@@ -976,6 +983,7 @@ async function settleQuiz(app, ctx, file, aiBody) {
   const hiWrong = results.filter((r) => r.judge === '❌' && r.conf >= 4).map((r) => `第 ${r.q} 题`);
   const summary = ['## 测验总结', '', '| 题号 | 判定 | 把握 |', '|---|---|---|', ...results.map((r) => `| 第 ${r.q} 题 | ${r.judge} | ${r.conf ? r.conf + '/5' : '—'} |`), '',
     `- **得分**：${sc.text}（✅=1、⚠️=0.5、❌=0）`,
+    `- **掌握证据**：${evidenceVerified ? '延迟变式通过（系统内未观察到求助；外部帮助无法自动判断）' : '本次得分保留；帮助、独立性或延迟条件不足，不据此升级为独立掌握'}`,
     `- **高把握错误**：${hiWrong.length ? hiWrong.join('、') : '无'}`,
     `- **暴露的薄弱点**：${end.weak.length ? '\n' + end.weak.map((w) => `  - ${w}`).join('\n') : '无'}`,
     end.cards.length ? `- **新增待审卡片**：${end.cards.length} 张。按 Ctrl+Shift+S →「▶ 继续学习」审卡片，改成自己的话再收下` : '- **新增待审卡片**：无',
@@ -3779,11 +3787,13 @@ async function qualityReport(app, ctx) {
   const unassigned = standard === null ? [] : COV.checkUnassignedRequired(COV.parseStandardChecklist(standard));
   const lines = ['# 教学覆盖核验', '',
     '> 操作：点击下面的课程或先修链接打开笔记，按 Ctrl+Shift+S →「核验教学覆盖（当前课或书章）」（未显示时在「更多展开」里找）。补齐正文后重新核验；返回本项目主菜单选「▶ 继续学习」。本报告中调用核验会先让你选择课程。', '',
+    `- 范围依据：${rows[0]?.scope?.status || '范围来源待核实'}；正文覆盖通过不代表课程范围完整。`,
+    ...(rows[0]?.scope?.issues || []).map(g=>`- 范围缺口 ${g.id} ${g.name} · ${g.reason}`),
     `- 尚未分配到单元的必讲项 ${unassigned.length} 项`,
     ...unassigned.map((k) => `- ${k.id} ${k.name} · 需分配课程或补讲单元`), '', '> AI 核验记录对应正文与标准的当前版本，独立掌握另由练习与延迟检验确认。', '',
     ...rows.flatMap((r) => [`## [[${r.file.path.replace(/\.md$/, '')}]]`, `- ${r.status}`,
       ...dependencies.get(r.file.path).issues.map((d) => `- 先修缺口 [[${d.link}]] · ${d.reason}`), ...r.targets.map((g) => {
-      const evidence = r.record?.hash === r.hash && r.record.targets.find((t) => t.id === g.id);
+      const evidence = r.recordCurrent && Array.isArray(r.record?.targets) && r.record.targets.find((t) => t?.id === g.id);
       return `- ${g.id} ${g.name.trim()} · ${evidence ? evidence.reason + '\n  - 正文依据 “' + evidence.quote + '”' : '待核验正文解释与例证'}`;
     }), r.targets.length ? '' : '- 尚未建立本单元目标，请补充「## 学习目标」或「## 完成标准」', ''])];
   const text = lines.join('\n');
@@ -3933,7 +3943,7 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action) {
       const ex = extractRubric(questions[0], 1);
       target = lessonPath.replace('/补讲/', '/测验/').replace(/\.md$/, `-延迟验证-${item.attempt || 1}.md`);
       body = ['---', 'type: 测验', 'kind: 复习', 'review_mode: teaching_gap', 'review_questions: 1',
-        `teaching_gap: ${JSON.stringify(item.id)}`, 'status: 进行中', '---', withTemplate(ex.clean)].join('\n');
+        `teaching_gap: ${JSON.stringify(item.id)}`, 'evidence_version: 1', `verification_after: ${item.completed}`, `created: ${ctx.today}`, 'status: 进行中', '---', withTemplate(ex.clean)].join('\n');
       if (!(await app.vault.adapter.exists(`${ctx.projectDir}/测验`))) await app.vault.createFolder(`${ctx.projectDir}/测验`);
       await writeRubrics(app, target, { '1': ex.rubric });
     }
@@ -4018,10 +4028,17 @@ async function prepareSubmit(tp, app, Notice, file) {
     new Notice('复习题库缺少后续题目。可写「结束」提交，已批改的题仍可结算。', 10000);
     return null;
   }
-  return { qno, answerKind, confidence, bank, kind, answerEnd: content.length, stuckParts };
+  return { qno, answerKind, answer, confidence, bank, kind, answerEnd: content.length, stuckParts };
 }
 
 async function runSubmit(app, Notice, ctx, file) {
+  if(ctx.kind !== '费曼') {
+    // 先原子保存首答/求助，再发起 AI；失败、重试、额度中断也不会丢掉证据。
+    const current=await readLatest(app,file);
+    const saved=LEDGER.recordAttempt(current,ctx.qno,ctx.answerKind,ctx.answer,new Date().toISOString(),ctx.today);
+    if(saved!==current && !(await replaceInFile(app,file,current,saved))) throw Error('提交期间内容已变化，请重新提交；首答未被覆盖');
+    await flushEditors(app,file);
+  }
   if ((((app.metadataCache.getFileCache(file) || {}).frontmatter) || {}).status === '已完成')
     await app.fileManager.processFrontMatter(file, (f) => { f.status = '进行中'; });
   const ph = ctx.kind === '费曼' ? '> [!abstract] ⏳ 学生正在想问题……' : `> [!abstract] ⏳ 第 ${ctx.qno} 题批改中……（可以先做下一题）`;
@@ -4051,7 +4068,7 @@ async function gradeQuestionInner(app, Notice, ctx, file, ph) {
   const feynman = ctx.kind === '费曼';
   const fm = app.metadataCache.getFileCache(file)?.frontmatter || {};
   const planned = Number(fm.review_questions);
-  ctx.plannedReview = fm.kind === '复习' && planned > 0;
+  ctx.plannedReview = planned > 0;
   if (!feynman) {
     ctx.questionSlice = sliceQuestion(ctx.content, ctx.qno);
     const rubrics = await readRubrics(app, file.path);
@@ -4151,7 +4168,27 @@ async function runAction(app, Notice, tp, action, ctx, file) {
   const started = Date.now();
   try {
     if (!readOnly) snapshot(app);
-    out = await AI.run(runSettings, ACTIONS[action](ctx), cwd, {
+    if(action==='review' || action==='recall') {
+      const Q=learningQuality(app);
+      const chapters=app.vault.getMarkdownFiles().filter(f=>f.path.startsWith(rel('章节/'))&&/^\d+/.test(f.basename));
+      const wanted=action==='review'?[file]:ctx.recallMode==='knowledge'?ctx.recallKnowledge.map(k=>{
+        const matches=chapters.filter(f=>Number(f.basename.match(/^\d+/)?.[0])===Number(k.unit));
+        if(matches.length!==1) throw Error('知识点对应课程缺失或课号重复');
+        return matches[0];
+      }):ctx.dueToday.map(d=>app.vault.getAbstractFileByPath(d.link.replace(/\.md$/,'')+'.md'));
+      ctx.assessmentProfiles=[];
+      for(let i=0;i<wanted.length;i++) {
+        if(!wanted[i]) throw Error('出题来源章节缺失');
+        const profile=await Q.inspect(app,ctx,wanted[i],COV);
+        const deps=await Q.dependencies(app,ctx,wanted[i],COV);
+        if(!profile.valid || deps.issues.length) throw Error('出题来源或先修项尚未完成教学核验，请核验对应章节后重试');
+        if(ctx.recallMode==='knowledge' && action==='recall') profile.targets=profile.targets.filter(g=>g.id===ctx.recallKnowledge[i].id);
+        if(!profile.targets.length) throw Error('出题目标没有正文覆盖依据');
+        ctx.assessmentProfiles.push({...profile,file:wanted[i]});
+      }
+      ctx.assessmentInstructions='\n本次已核验目标（题目必须显式写“目标：编号”；只考这些目标）：'+JSON.stringify(ctx.assessmentProfiles.map((p,i)=>({question:action==='recall'?i+1:'本课各题',targets:p.targets})))+'\n'+(ctx.skill?'技能题检验机制、操作或排障；可以明确允许查文档，不把背命令当成全部能力。':'读书题检验原文论证、概念边界及新案例应用；允许有依据的不同解释，不把背诵原句作为理解标准。');
+    }
+    out = await AI.run(runSettings, ACTIONS[action](ctx)+(ctx.assessmentInstructions||''), cwd, {
       edit: !readOnly,
       minutes: action === 'scoutRefs' ? 15 : 25,
       model: scout ? scout.model : '',
@@ -4242,6 +4279,20 @@ async function runAction(app, Notice, tp, action, ctx, file) {
         }
       }
     }
+    // 不让未标目标、超出已教范围或材料生成中变化的题进入题库。
+    try {
+      const Q=learningQuality(app);
+      for(const profile of ctx.assessmentProfiles || []) {
+        const current=await Q.inspect(app,ctx,profile.file,COV);
+        if(!current.valid || current.hash!==profile.hash) throw Error('出题期间教材或标准已变化，请重新核验');
+      }
+      if(!CORE.parseRecallBank(rawQuestions.join('\n'),rawQuestions.length)) throw Error('题目结构、题号、题干或得分点不完整');
+      Q.validateQuizTargets(rawQuestions,ctx.assessmentProfiles||[]);
+    } catch(e) {
+      await logIssue(app,ctx,'测验目标绑定',e,'核验来源章节后重新生成；本次未创建测验或更改进度');
+      new Notice(`测验未创建：${e.message}。学习进度保留；请核验对应章节后重试。`,15000);
+      return;
+    }
     const rubrics = {};
     const questions = rawQuestions.map((q, idx) => {
       const ex = extractRubric(q, idx + 1);
@@ -4250,7 +4301,14 @@ async function runAction(app, Notice, tp, action, ctx, file) {
     });
     const folder = rel('测验');
     if (!app.vault.getAbstractFileByPath(folder)) await app.vault.createFolder(folder);
-    const fmLines = ['---', 'type: 测验', `kind: ${kind}`];
+    const fmLines = ['---', 'type: 测验', `kind: ${kind}`, 'evidence_version: 1'];
+    if(action==='review') fmLines.push(`review_questions: ${questions.length}`);
+    if(action==='recall') {
+      const links=ctx.assessmentProfiles.map(p=>p.file.path.replace(/\.md$/,''));
+      const progress=await app.vault.adapter.read(rel('进度.md'));
+      const baseline=LEDGER.verificationBaseline(progress,links);
+      if(baseline) fmLines.push(`verification_after: ${baseline}`);
+    }
     if (file && action === 'review') fmLines.push(`chapter: "[[${file.path.replace(/\.md$/, '')}]]"`);
     if (action === 'recall') {
       fmLines.push(`review_mode: ${ctx.recallMode}`, `review_questions: ${questions.length}`);
