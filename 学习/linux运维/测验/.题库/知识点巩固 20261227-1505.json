@@ -1,7 +1,4 @@
 [
- "## 第 2 题\n> [!question] 题型：排障场景\n> 你把一台已配置好的 Ubuntu 云服务器做成自定义镜像，批量克隆出 3 台新 ECS。新机器启动后，同事用 SSH 连接其中一台时，客户端报 `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED`；同时运维发现这 3 台机器的 DHCP 租约和监控记录互相混淆。\n> 1. 为什么会出现主机密钥告警？制作镜像前应如何处理 `/etc/ssh/ssh_host_*_key*`？\n> 2. DHCP 租约和监控数据混淆与哪个文件有关？制作镜像前应如何处理这个文件？\n\n**我的回答：**",
- "## 第 3 题\n> [!question] 题型：应用\n> 同事为 `opsdeploy` 在 `/etc/sudoers.d/opsdeploy` 写了一条规则：`opsdeploy ALL=(root) NOPASSWD: /usr/bin/systemctl status nginx`。\n> 1. 为什么规则里的命令必须写绝对路径，而不能只写 `systemctl`？\n> 2. 为什么执行 `sudo /usr/bin/systemctl status nginx --no-pager` 会被拒绝，规则那一行应改成什么？\n\n**我的回答：**",
- "## 第 4 题\n> [!question] 题型：命令\n> 现有日志 `~/practice/02/app.log`，每行是空格分隔的 4 列，第 3 列是日志级别（例如 `2026-11-04 09:01:12 ERROR connection refused: db`）。请写出：只处理第 3 列等于 `ERROR` 的行，并只打印该行第 1 列和第 2 列的命令？\n\n**我的回答：**",
  "## 第 5 题\n> [!question] 题型：排障场景\n> 你接手一台 Ubuntu 服务器排查 Nginx 故障，需要找到并修改它的配置、查看访问日志、寻找站点运行数据，并确认系统自带程序放在哪里。\n> 1. 按 FHS，配置、日志、运行数据、系统自带程序这四类内容分别应去哪个目录找？\n> 2. 为什么 `/usr` 下的程序文件不应手工直接修改？\n\n**我的回答：**",
  "## 第 6 题\n> [!question] 题型：应用\n> 团队要建协作目录 `/srv/share`，组员同属一个组；该目录已有基础权限 770，组员可读、可写、可进入。\n> 1. 要让组员以后在 `/srv/share` 里新建的文件自动继承该目录的属组，应设置哪个特殊权限位？写出设置它的 `chmod` 命令（保留原 770 权限）？\n> 2. 若另外建一个公共投递目录 `/srv/share/inbox`（基础权限 777），要求组员只能删除或重命名自己创建的文件，应设置哪个特殊权限位？写出设置它的 `chmod` 命令（保留原 777 权限）？\n\n**我的回答：**"
 ]
