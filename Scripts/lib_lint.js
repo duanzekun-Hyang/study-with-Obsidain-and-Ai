@@ -326,9 +326,72 @@ function lintCardDrafts(cards) {
   return { ok: rejected.length === 0, kept, rejected };
 }
 
+/** One visible question per collapsed answer. Ignore literal examples and learner text. */
+function selfTestLayout(markdown, { repair=false, required=false }={}) {
+  const input=String(markdown);
+  const rows=input.split('\n');
+  const errors=[];
+  let count=0, changed=0, fence=null, personal=false;
+  for(let i=0;i<rows.length;i++){
+    const line=rows[i].replace(/\r$/,'');
+    if(fence){
+      if(fence.test(line))fence=null;
+      continue;
+    }
+    const marker=line.match(/^ {0,3}(`{3,}|~{3,})/);
+    if(marker){fence=new RegExp('^ {0,3}'+marker[1][0]+'{'+marker[1].length+',}\\s*$');continue;}
+    if(/^#{1,2} /.test(line))personal=/^## (?:我的|学习者|问答|留言|测验记录|读前问题|阅读过程记录|实操记录|个人)/.test(line);
+    if(/^#{3,6} (?:我的|学习者|个人)/.test(line) || /^\*\*(?:我的|学习者)(?:回答|总结|笔记|理解)/.test(line))personal=true;
+    if(personal)continue;
+    const head=line.match(/^ {0,3}>\s*\[!(question|quiz|faq|tip|example|note)\]([-+]?)\s*(.*)$/i);
+    if(!head || (!/自测/.test(head[3]) && !(head[2] && /^question$/i.test(head[1]))))continue;
+    const start=i;
+    count++;
+    while(i+1<rows.length && /^ {0,3}>/.test(rows[i+1]) && !/^ {0,3}>\s*\[!/.test(rows[i+1]))i++;
+    const lines=rows.slice(start+1,i+1).map(l=>l.replace(/^ {0,3}>[ \t]?/,'').trim());
+    const label=head[3].match(/^(?:⏸️?\s*)?(?:停一下)?自测(?:[（(][^）)]*[）)])?[\s：:—-]*/)?.[0]||'';
+    let stem=head[3].slice(label.length).trim();
+    const generic=/^(?:⏸️?\s*)?(?:暂停|先想一想|点击展开|问题|不计分|核对|[\s…。.？?：:]*|<.*?>)$/;
+    const ask=t=>t.length>=4 && !generic.test(t) && !/^(?:核对|答案|解析|参考答案|解答)\s*[：:]/.test(t) && !/(?:^|[。？！?\s])(?:核对|答案|解析|参考答案)\s*[：:]/.test(t) && /[?？]|^(?:请|用自己的话|试着|解释|比较|说明|判断|预测|简述|给出|写出|举例|如何|为什么|怎样|能否|若|如果|假设|怎么)/.test(t);
+    const issue=reason=>errors.push('第 '+(start+1)+' 行自测：'+reason);
+    let first=lines.findIndex(Boolean);
+    if(!ask(stem) && (generic.test(stem)||!stem) && first>=0){
+      const question=lines[first].replace(/^(?:题干|问题|题目|自测题)[：:]\s*/,'');
+      const next=lines.findIndex((v,k)=>k>first&&v);
+      if(ask(question) && next>first && (next>first+1||/^(?:核对|答案|参考答案|解析|解答)\s*[：:]/.test(lines[next]))){
+        stem=question;first=next;
+      }
+    }
+    if(/(?:答案|核对|解答|解析|结论|参考答案)\s*[：:]/.test(stem) || /[?？]\s*(?:是的|没有|不能|应该|因为|所以|可以)/.test(stem)){
+      issue('标题同时出现答案');continue;
+    }
+    if(!ask(stem)){issue('折叠时必须看见完整问题，答案单独放在引用正文');continue;}
+    if(first<0 || !lines.slice(first).join('').replace(/^(?:核对|答案|参考答案|解析|解答)\s*[：:]/,'').trim()){
+      issue('缺少可展开的核对依据');continue;
+    }
+    if(/^([?？]|.+[？?])$/.test(lines[first]) && !/^(?:核对|答案|参考答案|解析|解答)[：:]/.test(lines[first])){
+      issue('折叠区仍有疑似题干，需分离题干和依据');continue;
+    }
+    if(lines.slice(first).some(v=>/^(?:题干|题目|问题)[：:]/.test(v))){issue('折叠正文仍含题干');continue;}
+    if(/^>\s*\[!/.test(rows[i+1]||'') && /^(?:>\s*\[!(?:answer|success|check|quote)\])/.test(rows[i+1])){
+      issue('核对依据必须在当前折叠内');continue;
+    }
+    if(head[2]==='-' && head[3].slice(label.length).trim()===stem && head[1].toLowerCase()==='question')continue;
+    if(!repair){issue('题干要完整放在默认可见的标题上，只有核对答案默认折叠');continue;}
+    const cr=rows[start].endsWith('\r')?'\r':'';
+    const title=(label.replace(/[\s：:—-]+$/,'')||'⏸ 停一下自测')+'：'+stem;
+    rows.splice(start,1+first,'> [!question]- '+title+cr);
+    i-=first;
+    changed++;
+  }
+  if(required&&!count)errors.push('自测缺少可见题干和默认折叠的核对答案');
+  return {text:rows.join('\n'),count,changed,errors};
+}
+
+
 function lintSkillLesson(md, opts = {}) {
   const text = String(md || '').replace(/\r/g, '');
-  const errors = [];
+  const errors = selfTestLayout(md).errors;
   const warnings = [];
 
   for (const sec of ['读前问题', '讲义', '实操任务', '排障与扩展附录']) {
@@ -378,7 +441,7 @@ function lintSkillLesson(md, opts = {}) {
 
 function lintBookChapter(md, opts = {}) {
   const text = String(md || '').replace(/\r/g, '');
-  const errors = [];
+  const errors = selfTestLayout(md).errors;
   const warnings = [];
 
   if (!/^source:\s*.+/m.test(text) && !/^原文[：:]\s*\[\[/m.test(text)) {
@@ -490,6 +553,7 @@ function formatLintReport(res) {
 
 function lib_lint() { return lib_lint; }
 Object.assign(lib_lint, {
+  selfTestLayout,
   SEO_BLOCKLIST,
   BASE_SHELL_CMDS,
   SHALLOW_CARD_PATTERNS,

@@ -124,7 +124,7 @@ async function inspect(app, ctx, file, COV) {
   const gapItems=gapRaw===null?[]:JSON.parse(gapRaw);
   if(!Array.isArray(gapItems))throw Error('教学疑点格式损坏');
   const pending=gapItems.filter(g=>g.origin==='curriculum-audit'&&g.sourceLesson===file.path&&g.required!==false&&g.status==='待补讲');
-  const key = digest(JSON.stringify({sourceText, targets, prerequisite, standard, scope:scope.fingerprint, version:3}));
+  let key = digest(JSON.stringify({sourceText, targets, prerequisite, standard, scope:scope.fingerprint, version:3}));
   // 只兼容仍涵盖全部当前目标的旧核验；不批量改写旧记录或迫使未变章节重新调用 AI。
   const legacyMaterial=[...text.replace(/\r/g,'').matchAll(/^## ([^\n]+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)]
     .filter(m=>/^(讲义|实操任务|原文|导读|阅读块|示范)/.test(m[1])).map(m=>m[0].trimEnd()).join('\n');
@@ -132,6 +132,14 @@ async function inspect(app, ctx, file, COV) {
   const legacyHash=scope.fingerprint===null && !binding ? digest(JSON.stringify({sourceText:legacySource,targets:targets.map(g=>({id:g.id,name:g.name})),prerequisite,standard,version:2})) : null;
   const records = await state(app, ctx);
   const record = records[file.path];
+  // 只接受能逐字还原到已核验版本的旧补讲排版。原句、目标、书籍原文或先修有任何变化都会改变摘要。
+  if(record && binding && record.hash!==key){
+    const previous=sourceText.replace(/^(> \[!question\]- ⏸ 停一下自测（不计分）)：([^\n]+)\n(?=> )/gm,'$1\n> $2\n>\n');
+    if(previous!==sourceText){
+      const prior=digest(JSON.stringify({sourceText:previous,targets,prerequisite,standard,scope:scope.fingerprint,version:3}));
+      if(prior===record.hash)key=prior;
+    }
+  }
   const recordCurrent = record && (record.hash === key || record.hash === legacyHash);
   const valid = !pending.length && recordCurrent && Array.isArray(record.targets) && record.targets?.length === targets.length && targets.length > 0
     && targets.every((g) => record.targets.some((r)=>r && r.id===g.id && r.covered===true && typeof r.quote === 'string' && r.quote.trim().length >= 12 && sourceText.includes(r.quote)));
