@@ -247,7 +247,7 @@
     "qno": 1,
     "question": "核验第12课补讲目标：while循环与Shell解释器边界。延迟时更换场景，检验机制与适用边界，不复用补讲自测原题。",
     "mode": "skill",
-    "status": "待补讲",
+    "status": "待延迟验证",
     "created": "2026-12-27",
     "lesson": "学习/linux运维/补讲/范围核验-12-while循环与Shell解释器边界.md",
     "required": true,
@@ -262,7 +262,9 @@
         "id": "LX-105.2-01",
         "name": "Bash 脚本基础：Shebang、变量引用、条件判断（`[[ ]]`/`(( ))`）与循环（`for`/`while`）"
       }
-    ]
+    ],
+    "completed": "2026-12-28",
+    "due": "2026-12-31"
   },
   {
     "id": "audit-20261227-10",
