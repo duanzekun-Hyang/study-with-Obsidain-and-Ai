@@ -135,7 +135,8 @@
     "学习/linux运维/章节/13-函数参数与退出码.md": {
       "notes": [
         "学习/linux运维/补讲/自动补讲-coverage-0503f07989af828326fb.md",
-        "学习/linux运维/补讲/自动补讲-coverage-19e06a19bfe87bdcc4f7.md"
+        "学习/linux运维/补讲/自动补讲-coverage-19e06a19bfe87bdcc4f7.md",
+        "学习/linux运维/补讲/自动补讲-coverage-0d21fc85c03bc0dc3967.md"
       ],
       "prerequisites": [
         "学习/linux运维/章节/12-Shell变量条件与循环"

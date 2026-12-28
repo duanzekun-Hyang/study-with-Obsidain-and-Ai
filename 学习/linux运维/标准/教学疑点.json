@@ -418,7 +418,7 @@
     "question": "只检验补讲目标并换新场景",
     "mode": "skill",
     "created": "2026-12-28",
-    "status": "待补讲",
+    "status": "待延迟验证",
     "lesson": "学习/linux运维/补讲/自动补讲-coverage-19e06a19bfe87bdcc4f7.md",
     "required": true,
     "afterDays": 3,
@@ -428,6 +428,31 @@
         "id": "GOAL-2",
         "name": "`~/practice/13/` 演练脚本通过自动验收（缺参数返回非 `0` 且报错打到 `stderr`）"
       }
-    ]
+    ],
+    "completed": "2026-12-28",
+    "due": "2026-12-31"
+  },
+  {
+    "id": "coverage-0d21fc85c03bc0dc3967",
+    "origin": "curriculum-audit",
+    "sourceLesson": "学习/linux运维/章节/13-函数参数与退出码.md",
+    "quiz": "学习/linux运维/章节/13-函数参数与退出码.md",
+    "qno": 1,
+    "question": "只检验补讲目标并换新场景",
+    "mode": "skill",
+    "created": "2026-12-28",
+    "status": "待延迟验证",
+    "lesson": "学习/linux运维/补讲/自动补讲-coverage-0d21fc85c03bc0dc3967.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 1,
+    "verificationTargets": [
+      {
+        "id": "GOAL-2",
+        "name": "`~/practice/13/` 演练脚本通过自动验收（缺参数返回非 `0` 且报错打到 `stderr`）"
+      }
+    ],
+    "completed": "2026-12-28",
+    "due": "2026-12-31"
   }
 ]
