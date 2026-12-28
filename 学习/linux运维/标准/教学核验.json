@@ -1,54 +1,54 @@
 {
   "学习/linux运维/章节/12-Shell变量条件与循环.md": {
-    "hash": "b064fb744bbf848e66408503c0a9020353d06ea7c8566425551b5dd684455397",
+    "hash": "906b1cc6b4bd0e6858764f624b0cd0ee648c82b79aa74f0de62cb0b2f5329239",
     "targets": [
       {
         "id": "LX-105.1-01",
-        "covered": false,
-        "quote": "登录 Shell（SSH 刚登进去）会依次加载系统级 `/etc/profile` 与用户级 `~/.profile`（再由它加载 `~/.bashrc`）",
-        "reason": "正文讲了持久化用途和 alias 示例，但把启动文件的加载顺序写成固定链条。Bash 登录时读取哪个用户文件、是否进一步加载 ~/.bashrc，取决于文件是否存在及其内容；这一关键边界未讲清。"
+        "covered": true,
+        "quote": "登录 Bash 先读取存在的 `/etc/profile`，再按顺序从 `~/.bash_profile`、`~/.bash_login`、`~/.profile` 中读取**第一个存在且可读的文件**。",
+        "reason": "补讲纠正了原讲义的固定加载链说法，并解释交互式 Bash 读取 ~/.bashrc、alias 的用途及脚本不应依赖别名；原讲义给出持久化示范。"
       },
       {
         "id": "LX-105.2-01",
         "covered": true,
         "quote": "`while 条件; do ...; done` 每轮先运行条件：退出状态 `0` 表示继续，非 `0` 表示结束。",
-        "reason": "正文及补讲解释了 Shebang、变量引用、[[ ]] 与 (( )) 条件、for 和 while 的机制，并给出短示例与停止边界。"
+        "reason": "正文与补讲合起来解释了 Shebang、变量引用、两种条件判断及 for、while 的机制，配有脚本片段和练习。"
       },
       {
         "id": "GOAL-0",
         "covered": true,
         "quote": "显式输入 `bash check.sh` 或 `sh check.sh` 时，前面的命令已经选好了读脚本的 Shell，首行 `#!` 不再替你改选。",
-        "reason": "补讲区分固定路径、env 按 PATH 查找，以及显式调用覆盖 Shebang，并说明要按目标环境选择。"
+        "reason": "补讲区分固定 Bash 路径、env 按 PATH 查找与显式调用，并说明应按目标环境和脚本语法选择。"
       },
       {
         "id": "GOAL-1",
         "covered": true,
         "quote": "`-n`（noexec）只解析语法树、**绝对不执行任何一行命令**；语法无误时**静默无输出且退出码为 `0`**，有错直接报出行号。",
-        "reason": "正文解释变量双引号、两类条件、for 循环与 bash -n 的用途和边界；巡检示范及折叠答案展示了组合写法。"
+        "reason": "正文解释双引号、[[ ]]、(( ))、for 与 bash -n，实操任务及折叠答案给出组合示范。"
       },
       {
         "id": "GOAL-2",
-        "covered": false,
-        "quote": "执行 `chmod u+x` 与 `bash -n` 静态校验，运行并将结果保存到 `~/practice/12/loop-check.out`。",
-        "reason": "这只是任务要求；自动验收处仅有结果嵌入链接。正文没有解释自动验收的执行方式、检查依据或实际通过证据，不能据此认定该目标已教或已达成。"
+        "covered": true,
+        "quote": "你先在服务器的 `~/practice/12/` 自己编写并运行 `loop-check.sh`，保存 `loop-check.out`；随后在 Obsidian 使用 **Ctrl+Shift+S →「🧪 验收」**。",
+        "reason": "补讲给出产物、执行、保存和触发验收的依据，并说明检查项与验收局限。教材足以指导完成；当前文件是否通过仍须重新验收。"
       },
       {
         "id": "GOAL-3",
         "covered": true,
         "quote": "先确认实际运行的是哪个 Shell，再用该机器的手册或受控试验核对支持情况。",
-        "reason": "补讲明确 Bash 专有语法与实际解释器的关系，并纠正了把 pipefail 支持情况一概归于 Shell 名称的说法。"
+        "reason": "补讲明确 [[ ]] 属于 Bash 语法，纠正了所有 dash 都不支持 pipefail 的绝对说法，并给出按实现与版本核对的边界。"
       },
       {
         "id": "GOAL-4",
         "covered": true,
         "quote": "防止变量值含空格（如 `\"my file.log\"`）或为空时被 Shell 拆成多个参数引发语法报错或误删。",
-        "reason": "正文说明未加引号的变量展开会因空格拆成多个参数，并给出带空格的示例及双引号写法。"
+        "reason": "正文用含空格的值说明未加双引号会发生参数拆分，并示范用双引号保护变量引用；可据此判断题中路径会被拆开。"
       },
       {
         "id": "GOAL-5",
-        "covered": false,
-        "quote": "纯整数大小比较用双小括号 `(( ... ))`（像 C/Python 一样直接写 `>=`、`>`、`==`，绝不会把 `>` 误当成文件重定向！）",
-        "reason": "正文给出正确的 (( usage >= 80 )) 写法，也提到重定向风险，但没有解释 [ \"$usage\" > 80 ] 中 > 如何被 Shell 当作重定向处理，以及字符串比较与整数比较的区别；错误边界尚未讲透。"
+        "covered": true,
+        "quote": "`[ \"$usage\" > 80 ]` 的问题发生在比较之前：Shell 先把未加保护的 `>` 解析为**输出重定向**，把 `80` 当文件名；交给 `[` 的实际参数近似是 `\"$usage\"` 和 `]`。",
+        "reason": "补讲解释了重定向先于比较发生、可能创建或截断文件，以及字符串字典序与整数比较的区别；正文示范 (( usage >= DISK_THRESHOLD ))。"
       }
     ],
     "reviewed": "2026-12-28",
@@ -128,6 +128,114 @@
         "reviewMethod": "目标与具体原文核对；重点缺口补讲；非独立第三方教育效果验证",
         "notMastery": true,
         "pendingLearnerConfirmation": true
+      },
+      {
+        "hash": "b064fb744bbf848e66408503c0a9020353d06ea7c8566425551b5dd684455397",
+        "targets": [
+          {
+            "id": "LX-105.1-01",
+            "covered": false,
+            "quote": "登录 Shell（SSH 刚登进去）会依次加载系统级 `/etc/profile` 与用户级 `~/.profile`（再由它加载 `~/.bashrc`）",
+            "reason": "正文讲了持久化用途和 alias 示例，但把启动文件的加载顺序写成固定链条。Bash 登录时读取哪个用户文件、是否进一步加载 ~/.bashrc，取决于文件是否存在及其内容；这一关键边界未讲清。"
+          },
+          {
+            "id": "LX-105.2-01",
+            "covered": true,
+            "quote": "`while 条件; do ...; done` 每轮先运行条件：退出状态 `0` 表示继续，非 `0` 表示结束。",
+            "reason": "正文及补讲解释了 Shebang、变量引用、[[ ]] 与 (( )) 条件、for 和 while 的机制，并给出短示例与停止边界。"
+          },
+          {
+            "id": "GOAL-0",
+            "covered": true,
+            "quote": "显式输入 `bash check.sh` 或 `sh check.sh` 时，前面的命令已经选好了读脚本的 Shell，首行 `#!` 不再替你改选。",
+            "reason": "补讲区分固定路径、env 按 PATH 查找，以及显式调用覆盖 Shebang，并说明要按目标环境选择。"
+          },
+          {
+            "id": "GOAL-1",
+            "covered": true,
+            "quote": "`-n`（noexec）只解析语法树、**绝对不执行任何一行命令**；语法无误时**静默无输出且退出码为 `0`**，有错直接报出行号。",
+            "reason": "正文解释变量双引号、两类条件、for 循环与 bash -n 的用途和边界；巡检示范及折叠答案展示了组合写法。"
+          },
+          {
+            "id": "GOAL-2",
+            "covered": false,
+            "quote": "执行 `chmod u+x` 与 `bash -n` 静态校验，运行并将结果保存到 `~/practice/12/loop-check.out`。",
+            "reason": "这只是任务要求；自动验收处仅有结果嵌入链接。正文没有解释自动验收的执行方式、检查依据或实际通过证据，不能据此认定该目标已教或已达成。"
+          },
+          {
+            "id": "GOAL-3",
+            "covered": true,
+            "quote": "先确认实际运行的是哪个 Shell，再用该机器的手册或受控试验核对支持情况。",
+            "reason": "补讲明确 Bash 专有语法与实际解释器的关系，并纠正了把 pipefail 支持情况一概归于 Shell 名称的说法。"
+          },
+          {
+            "id": "GOAL-4",
+            "covered": true,
+            "quote": "防止变量值含空格（如 `\"my file.log\"`）或为空时被 Shell 拆成多个参数引发语法报错或误删。",
+            "reason": "正文说明未加引号的变量展开会因空格拆成多个参数，并给出带空格的示例及双引号写法。"
+          },
+          {
+            "id": "GOAL-5",
+            "covered": false,
+            "quote": "纯整数大小比较用双小括号 `(( ... ))`（像 C/Python 一样直接写 `>=`、`>`、`==`，绝不会把 `>` 误当成文件重定向！）",
+            "reason": "正文给出正确的 (( usage >= 80 )) 写法，也提到重定向风险，但没有解释 [ \"$usage\" > 80 ] 中 > 如何被 Shell 当作重定向处理，以及字符串比较与整数比较的区别；错误边界尚未讲透。"
+          }
+        ],
+        "reviewed": "2026-12-28"
+      },
+      {
+        "hash": "7344f42fdf15d12a30fcaf6643d416257761fec02b435310aeba37ab74f20f8e",
+        "targets": [
+          {
+            "id": "LX-105.1-01",
+            "covered": true,
+            "quote": "登录 Bash 先读取存在的 `/etc/profile`，再按顺序从 `~/.bash_profile`、`~/.bash_login`、`~/.profile` 中读取**第一个存在且可读的文件**。",
+            "reason": "正文解释了登录与交互两条判断、启动文件的读取条件，以及 alias、PATH 的用途和脚本边界；补讲纠正了原课的固定加载链说法。"
+          },
+          {
+            "id": "LX-105.2-01",
+            "covered": true,
+            "quote": "`while 条件; do ...; done` 每轮先运行条件：退出状态 `0` 表示继续，非 `0` 表示结束。",
+            "reason": "正文及补讲解释了 Shebang、变量引用、条件判断、for 和 while 的机制，并给出示范与停止边界。"
+          },
+          {
+            "id": "GOAL-0",
+            "covered": true,
+            "quote": "显式输入 `bash check.sh` 或 `sh check.sh` 时，前面的命令已经选好了读脚本的 Shell，首行 `#!` 不再替你改选。",
+            "reason": "补讲区分了固定解释器路径、env 按 PATH 查找及显式调用 sh，并说明选择取决于目标环境。"
+          },
+          {
+            "id": "GOAL-1",
+            "covered": true,
+            "quote": "`-n`（noexec）只解析语法树、**绝对不执行任何一行命令**；语法无误时**静默无输出且退出码为 `0`**，有错直接报出行号。",
+            "reason": "正文解释了变量双引号、两类条件、for 循环和 bash -n，并提供巡检脚本示范及练习要求。"
+          },
+          {
+            "id": "GOAL-2",
+            "covered": false,
+            "quote": "它**不重新运行你的巡检脚本**；`bash -n` 也只查语法。",
+            "reason": "正文说明了产物和自动验收的检查范围，但历史回执不能证明当前练习文件及输出已通过验收；本次材料没有当前实测证据。"
+          },
+          {
+            "id": "GOAL-3",
+            "covered": true,
+            "quote": "先确认实际运行的是哪个 Shell，再用该机器的手册或受控试验核对支持情况。",
+            "reason": "补讲解释了 Bash 专有语法与解释器选择，并明确纠正了所有 dash 都不支持 pipefail 的绝对表述。"
+          },
+          {
+            "id": "GOAL-4",
+            "covered": true,
+            "quote": "防止变量值含空格（如 `\"my file.log\"`）或为空时被 Shell 拆成多个参数引发语法报错或误删。",
+            "reason": "正文解释了未加双引号的变量会因空格拆成多个参数，并给出带空格的示例和加引号的做法。"
+          },
+          {
+            "id": "GOAL-5",
+            "covered": true,
+            "quote": "Shell 先把未加保护的 `>` 解析为**输出重定向**，把 `80` 当文件名；交给 `[` 的实际参数近似是 `\"$usage\"` 和 `]`。",
+            "reason": "补讲解释了重定向先于比较、字符串比较与整数比较的区别，并给出 Bash 算术条件的正确示范及输入前提。"
+          }
+        ],
+        "reviewed": "2026-12-28"
       }
     ]
   },
@@ -1074,6 +1182,55 @@
     "reviewMethod": "目标与具体原文核对；重点缺口补讲；非独立第三方教育效果验证",
     "notMastery": true,
     "pendingLearnerConfirmation": true,
+    "history": []
+  },
+  "学习/linux运维/章节/13-函数参数与退出码.md": {
+    "hash": "e415e6b75427b6015fb67db3165dd3fdde60ec90675b634d440620f74e94461f",
+    "targets": [
+      {
+        "id": "LX-105.2-02",
+        "covered": false,
+        "quote": "位置参数：`$0` 脚本自身名、`$1`/`$2` 第 1/2 个参数、`$#` 传入参数总数",
+        "reason": "正文解释了位置参数、函数返回状态及防御性选项，但仅在示范命令中使用 `$?`，没有说明它表示上一条命令的退出码。"
+      },
+      {
+        "id": "GOAL-0",
+        "covered": false,
+        "quote": "默认 Bash 会当成空字符串继续狂奔（导致 `rm -rf \"${CLEN_DIR}/\"*` 瞬间变成毁灭性的 `rm -rf /*`！）",
+        "reason": "正文说明了 `set -u` 的原理，并给出 `pipefail` 的开关对比实验；缺少 `set -u` 的最小对比实验。"
+      },
+      {
+        "id": "GOAL-1",
+        "covered": false,
+        "quote": "主流程用 `rc=0; check_a || rc=1; check_b || rc=1; exit \"$rc\"` 汇总",
+        "reason": "正文解释了 `local`、`>&2` 和 `rc` 聚合，但参数个数校验与 `${3:-80}` 的写法主要出现在任务要求、自测答案或折叠标准答案中，未在正文讲透。"
+      },
+      {
+        "id": "GOAL-2",
+        "covered": false,
+        "quote": "测试 3 种场景并记录退出码到 `~/practice/13/exit-codes.txt`",
+        "reason": "这是待执行的任务要求；所给材料没有实际运行或自动验收通过的证据。"
+      },
+      {
+        "id": "GOAL-3",
+        "covered": true,
+        "quote": "变量名少打一个字母，默认 Bash 会当成空字符串继续狂奔（导致 `rm -rf \"${CLEN_DIR}/\"*` 瞬间变成毁灭性的 `rm -rf /*`！）",
+        "reason": "正文直接解释了未定义变量展开为空，以及该拼写错误如何把删除目标变成 `/*`。"
+      },
+      {
+        "id": "GOAL-4",
+        "covered": true,
+        "quote": "默认管道 `mysqldump 报错 | gzip 成功` 只看最后一道工序 `gzip` 的退出码（返回 `0`）",
+        "reason": "正文说明默认管道退出码取最后一环，并通过 `false | true` 的对比命令和预期输出展示 `pipefail` 开启后的非零结果。"
+      },
+      {
+        "id": "GOAL-5",
+        "covered": true,
+        "quote": "当 `systemctl is-active` 查到服务挂了，它会**合法地返回非 `0`**！如果开了全局 `set -e`，脚本刚查出服务挂了就直接暴毙",
+        "reason": "正文用巡检服务故障的场景解释慎用 `set -e` 的原因，并给出显式处理失败分支、汇总退出码的做法。"
+      }
+    ],
+    "reviewed": "2026-12-28",
     "history": []
   }
 }

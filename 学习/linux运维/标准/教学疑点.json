@@ -329,7 +329,7 @@
     "question": "只检验补讲目标并换新场景",
     "mode": "skill",
     "created": "2026-12-28",
-    "status": "待补讲",
+    "status": "待延迟验证",
     "lesson": "学习/linux运维/补讲/自动补讲-coverage-246aa72476f31287d6fd.md",
     "required": true,
     "afterDays": 3,
@@ -346,6 +346,64 @@
       {
         "id": "GOAL-5",
         "name": "在 Bash 里比较两个整数大小（比如磁盘使用率 `85` 是否大于等于阈值 `80`），用 `[ \"$usage\" > 80 ]` 为什么会出大错（把 `>` 当成输出重定向甚至按字符串字典序比较）？正确写法是什么？"
+      }
+    ],
+    "completed": "2026-12-28",
+    "due": "2026-12-31"
+  },
+  {
+    "id": "coverage-ceaa0c967f5bc1787796",
+    "origin": "curriculum-audit",
+    "sourceLesson": "学习/linux运维/章节/12-Shell变量条件与循环.md",
+    "quiz": "学习/linux运维/章节/12-Shell变量条件与循环.md",
+    "qno": 1,
+    "question": "只检验补讲目标并换新场景",
+    "mode": "skill",
+    "created": "2026-12-28",
+    "status": "待延迟验证",
+    "lesson": "学习/linux运维/补讲/自动补讲-coverage-ceaa0c967f5bc1787796.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 1,
+    "verificationTargets": [
+      {
+        "id": "GOAL-2",
+        "name": "`~/practice/12/` 下的演练脚本与输出通过自动验收"
+      }
+    ],
+    "completed": "2026-12-28",
+    "due": "2026-12-31"
+  },
+  {
+    "id": "coverage-0503f07989af828326fb",
+    "origin": "curriculum-audit",
+    "sourceLesson": "学习/linux运维/章节/13-函数参数与退出码.md",
+    "quiz": "学习/linux运维/章节/13-函数参数与退出码.md",
+    "qno": 1,
+    "question": "只检验补讲目标并换新场景",
+    "mode": "skill",
+    "created": "2026-12-28",
+    "status": "待补讲",
+    "lesson": "学习/linux运维/补讲/自动补讲-coverage-0503f07989af828326fb.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 1,
+    "verificationTargets": [
+      {
+        "id": "LX-105.2-02",
+        "name": "Bash 函数、位置参数（`$0/$1/$#/\"$@\"`）、退出码（`$?`）与防御性选项（`set -uo pipefail`）"
+      },
+      {
+        "id": "GOAL-0",
+        "name": "能用最小对比实验说明 `set -u`、`set -o pipefail` 的防翻车原理，以及**为什么健康巡检脚本慎用 `set -e`**"
+      },
+      {
+        "id": "GOAL-1",
+        "name": "能写出带参数个数校验、默认值 `${3:-80}`、函数封装（`local`、`>&2`）与聚合退出码 `rc` 的健壮脚本"
+      },
+      {
+        "id": "GOAL-2",
+        "name": "`~/practice/13/` 演练脚本通过自动验收（缺参数返回非 `0` 且报错打到 `stderr`）"
       }
     ]
   }
