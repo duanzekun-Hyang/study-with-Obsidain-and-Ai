@@ -319,5 +319,34 @@
         "name": "一份能让主管和面试官一眼认可的《服务器体检报告》，除了贴原始命令输出，还必须包含哪一项最值钱的内容？"
       }
     ]
+  },
+  {
+    "id": "coverage-246aa72476f31287d6fd",
+    "origin": "curriculum-audit",
+    "sourceLesson": "学习/linux运维/章节/12-Shell变量条件与循环.md",
+    "quiz": "学习/linux运维/章节/12-Shell变量条件与循环.md",
+    "qno": 1,
+    "question": "只检验补讲目标并换新场景",
+    "mode": "skill",
+    "created": "2026-12-28",
+    "status": "待补讲",
+    "lesson": "学习/linux运维/补讲/自动补讲-coverage-246aa72476f31287d6fd.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 1,
+    "verificationTargets": [
+      {
+        "id": "LX-105.1-01",
+        "name": "Shell 启动文件与环境持久化（`/etc/profile`、`~/.bashrc`、`~/.profile`、`alias`）"
+      },
+      {
+        "id": "GOAL-2",
+        "name": "`~/practice/12/` 下的演练脚本与输出通过自动验收"
+      },
+      {
+        "id": "GOAL-5",
+        "name": "在 Bash 里比较两个整数大小（比如磁盘使用率 `85` 是否大于等于阈值 `80`），用 `[ \"$usage\" > 80 ]` 为什么会出大错（把 `>` 当成输出重定向甚至按字符串字典序比较）？正确写法是什么？"
+      }
+    ]
   }
 ]

@@ -111,7 +111,8 @@
     },
     "学习/linux运维/章节/12-Shell变量条件与循环.md": {
       "notes": [
-        "学习/linux运维/补讲/范围核验-12-while循环与Shell解释器边界.md"
+        "学习/linux运维/补讲/范围核验-12-while循环与Shell解释器边界.md",
+        "学习/linux运维/补讲/自动补讲-coverage-246aa72476f31287d6fd.md"
       ],
       "prerequisites": [
         "学习/linux运维/章节/01-目录结构与基础命令",
