@@ -205,7 +205,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.2.15';
+const VERSION = 'v4.2.16';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -3211,7 +3211,14 @@ async function gatherInfo(app, ctx, filePath) {
 
 // 教学门禁也是下一步任务；提示和执行共用同一个决策。
 async function learningDecision(app, ctx, info) {
-  const d = decideNext(info);
+  let d = decideNext(info);
+  if(!info.current && info.nextNo!==null && info.nextNo!==undefined &&
+    ['preLessonWarn','next','cards','cardAudit','recall','feynmanMilestone'].includes(d.kind)){
+    const logPath=(ctx.projectDir?ctx.projectDir+'/':'')+'跳过记录.md';
+    const text=await app.vault.adapter.read(logPath).catch(()=>'');
+    if(text.split('\n').some(line=>line.startsWith('| '+ctx.today+' |') && line.includes('第 '+info.nextNo+' 课 |')))
+      d={kind:'next',label:'继续已选择的新课',no:info.nextNo,skipPreLesson:true};
+  }
 
   if(d.kind==='quiz' && d.file){
     const content=await readLatest(app,d.file);
@@ -3270,6 +3277,8 @@ function markCardsSeen(projectDir, today, which) {
 
 // 按 decideNext 的结论做下一步；需要你做的事只说一件
 async function continueLearning(tp, app, Notice, ctx, perform) {
+  if(window.__studyBusy.has(ctx.projectDir)){new Notice('当前项目正在处理，请等待本次操作结束');return;}
+
   const seen=new Set();
   for (let guard = 0; guard < 256; guard++) {
     const info = await gatherInfo(app, ctx, ctx.filePath);
@@ -3385,15 +3394,17 @@ async function continueLearning(tp, app, Notice, ctx, perform) {
         );
         if (!ans) return;
         if (ans === 'recall') return perform('recall', null, { fromContinue: true, fromPreLesson: true });
-        const reason = (await tp.system.prompt('请写一句跳过前置检查的原因（将写入 跳过记录.md 供每周简报统计）：', '第一轮先推进主线') || '未填写').trim();
+        const answer=await tp.system.prompt('请写一句跳过前置检查的原因（将写入 跳过记录.md 供每周简报统计）：', '第一轮先推进主线');
+        if(answer===null||answer===undefined||!answer.trim())return;
+        const reason=answer.trim();
         if (LEDGER) {
           const skipRel = rel('跳过记录.md');
           const curSkip = await app.vault.adapter.read(skipRel).catch(() => '');
           await writeFile(app, skipRel, LEDGER.appendSkipRecord(curSkip, { today: ctx.today, unit: d.nextNo || 0, reason }));
         }
-        return perform('next', null, { fromContinue: true });
+        return perform('next', null, { fromContinue: true, skipPreLesson:true, unitNo:d.nextNo });
       }
-      case 'next': return perform('next', null, { fromContinue: true });
+      case 'next': return perform('next', null, { fromContinue: true, skipPreLesson:d.skipPreLesson===true, unitNo:info.current?.no??info.nextNo });
       default: new Notice(`🎉 ${d.label}。可以「💬 给 AI 留言」加新内容，或者只做到期复习`, 10000); return;
     }
   }
@@ -3641,28 +3652,19 @@ async function study(tp, presetAction) {
     // 前置检查：前一步没完成就开始后一步，会把错误带下去
     if (action === 'roadmap' && !(await gate(tp, app, Notice, ctx, 'roadmap'))) return;
     if (action === 'next') {
-      if (!(await gate(tp, app, Notice, ctx, 'next', { gapDays: opt.fromContinue ? 0 : gapDays }))) return;
+      if (!(await gate(tp, app, Notice, ctx, 'next', { gapDays: opt.fromContinue ? 0 : gapDays, silentWarn:opt.skipPreLesson===true, unitNo:opt.unitNo }))) return;
       // 预生成课程零覆盖秒开：若目标课笔记已存在且含「## 讲义」，直接置为读前、解锁预备卡片并打开（0 Token）
       if (ctx.unitNo !== null) {
         const nn = String(ctx.unitNo).padStart(2, '0');
         const existing = app.vault.getMarkdownFiles().find((f) => f.path.startsWith(rel('章节/')) && f.basename.startsWith(nn + '-'));
         if (existing) {
-          if (!(await qualityGate(app, Notice, ctx, existing))) return;
+          // Reading an existing course must remain reachable after the learner chooses to proceed.
+          // Assessment keeps its own coverage and prerequisite checks.
+
           await fixSelfTestsInNote(app,existing);
           const txt = await app.vault.read(existing);
           if ((skill ? /^## 讲义\s*$/m : /^## (?:讲义|导读|阅读块)\s*$/m).test(txt)) {
             let covOk = true;
-            if (skill && COV) {
-              const stdText = await app.vault.adapter.read(rel('标准/知识点清单.md')).catch(() => '');
-              if (stdText) {
-                const covRes = COV.checkLessonCoverage(txt, ctx.unitNo, COV.parseStandardChecklist(stdText), { requireLinks: false });
-                if (!covRes.ok) {
-                  covOk = false;
-                  await log(app, ctx, `第 ${nn} 课标准覆盖缺口拦截`, covRes.errors.join('\n'));
-                  new Notice(`⚠️ 第 ${nn} 课预生成讲义尚未按标准补齐（${covRes.errors.length} 项缺口），正在按标准补齐…`, 8000);
-                }
-              }
-            }
             if (covOk) {
               const pf = app.vault.getAbstractFileByPath(rel('进度.md'));
               if (pf) {
@@ -4216,6 +4218,7 @@ async function prepareGeneratedLesson(app,ctx,text){
 
 function prepareSelfTests(app,text,required=false){
   const checker=LINT?.selfTestLayout?LINT:loadLint(app);
+  if(/\uFFFD|(?:锟斤拷){2,}|(?:Ã.|Â.){5,}/u.test(text))throw Error('返回的文字编码异常，已停止写入；稍后按继续学习重试');
   const result=checker.selfTestLayout(text,{repair:true,required});
   if(result.errors.length)throw Error(result.errors.join('；'));
   return result.text;

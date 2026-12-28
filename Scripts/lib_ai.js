@@ -703,7 +703,13 @@ function run(s, prompt, cwd, opts = {}) {
       if (!done && s.backend === 'codex') {
         feedCodex(decoder.end());
         if (codexState.buf.trim()) feedCodex('\n');
-        try { finalText = fs.readFileSync(finalFile, 'utf8').trim(); } catch (_) {}
+        try {
+          const bytes=fs.readFileSync(finalFile);
+          finalText=new (require('util').TextDecoder)('utf-8',{fatal:true}).decode(bytes).trim();
+          if(finalText.includes('�'))throw Error('invalid replacement character');
+        } catch (e) {
+          if(e.code!=='ENOENT')codexState.failure='Codex 返回文字编码异常，本次内容未写入笔记';
+        }
       }
       if (done) return; done = true; cleanup();
       // Only a shell launch failure is a startup error. Tool output and the model's
