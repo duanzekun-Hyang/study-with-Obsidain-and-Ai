@@ -205,7 +205,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.2.16';
+const VERSION = 'v4.2.17';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -3428,10 +3428,27 @@ async function autoUpgradeAll(app, Notice) {
 }
 
 // ---------- 主流程 ----------
+// Templater's optional highlighter treats literal <% in Bash printf / book
+// examples as a template command, even inside fenced code. Its unclosed state
+// consumes the remaining lesson. Keep execution/hotkeys, disable only this lexer.
+async function ensureLearningEditorCompatibility(app) {
+  const plugin=app?.plugins?.plugins?.['templater-obsidian'];
+  if(!plugin?.settings || (!plugin.settings.syntax_highlighting && !plugin.settings.syntax_highlighting_mobile))return false;
+  if(typeof plugin.save_settings!=='function')throw Error('Templater 不支持更新高亮设置');
+  const desktop=plugin.settings.syntax_highlighting,mobile=plugin.settings.syntax_highlighting_mobile;
+  plugin.settings.syntax_highlighting=false;
+  plugin.settings.syntax_highlighting_mobile=false;
+  try { await plugin.save_settings(); }
+  catch(e){plugin.settings.syntax_highlighting=desktop;plugin.settings.syntax_highlighting_mobile=mobile;throw e;}
+  return true;
+}
+
 async function study(tp, presetAction) {
   const app = tp.app || window.app;
   const { Notice, MarkdownView } = tp.obsidian;
   const selection = tp.file.selection ? tp.file.selection() || '' : '';
+  try { await ensureLearningEditorCompatibility(app); }
+  catch(e){new Notice('编辑高亮兼容设置未生效：'+e.message,8000);}
   window.__studyBusy = window.__studyBusy || new Set();
   try { await loadSettings(app); } catch (e) { new Notice('❌ 读取设置或 Scripts/lib_ai.js 失败：' + e.message, 12000); return selection; }
   try { await autoUpgradeAll(app, Notice); } catch (_) {}

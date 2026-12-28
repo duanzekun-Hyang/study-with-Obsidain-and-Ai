@@ -10,7 +10,7 @@
   "user_scripts_folder": "Scripts",
   "folder_templates": [],
   "file_templates": [],
-  "syntax_highlighting": true,
+  "syntax_highlighting": false,
   "syntax_highlighting_mobile": false,
   "enabled_templates_hotkeys": [
     {
