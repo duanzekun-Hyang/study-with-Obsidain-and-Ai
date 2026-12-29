@@ -205,7 +205,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.2.17';
+const VERSION = 'v4.2.18';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -2283,7 +2283,7 @@ async function buildPanelMd(app, ctx) {
   const focus = quiz ? quality.find((r) => r.file.path.replace(/\.md$/, '') === quizChapter)
     : quality.find((r) => r.unit === Number(focusNo));
   const prerequisites = focus ? await Q.dependencies(app, ctx, focus.file, COV) : {declared:false,issues:[]};
-  const gaps = await teachingGap(app).read(app, ctx);
+  const gaps = teachingGap(app).actionable(await teachingGap(app).read(app, ctx));
   const pendingGaps = gaps.filter((g) => g.status === '待补讲').length;
   const dueGaps = gaps.filter((g) => g.status === '待延迟验证' && g.due <= today).length;
   const action = d.label;
@@ -3236,7 +3236,7 @@ async function learningDecision(app, ctx, info) {
     }
   }
   if(['review','skimReview','next','done','recall','cards','cardAudit','feynmanMilestone','milestoneRound2','preLessonWarn'].includes(d.kind)){
-    const gaps=(await teachingGap(app).read(app,ctx)).filter(x=>x.status==='待延迟验证'&&/^\d{4}-\d{2}-\d{2}$/.test(x.due||'')&&x.due<=ctx.today);
+    const gaps=teachingGap(app).actionable(await teachingGap(app).read(app,ctx)).filter(x=>x.status==='待延迟验证'&&/^\d{4}-\d{2}-\d{2}$/.test(x.due||'')&&x.due<=ctx.today);
     gaps.sort((a,b)=>a.due.localeCompare(b.due)||(a.priority||2)-(b.priority||2)||String(a.id).localeCompare(String(b.id)));
     if(gaps.length)return {kind:'dueGap',itemId:gaps[0].id,label:'完成到期的补讲独立检验（'+gaps[0].due+'）'};
   }
@@ -3535,7 +3535,7 @@ async function study(tp, presetAction) {
     }
     if (action === 'reviewHub') {
       const cc = await cardCounts(app, projectDir, name, today);
-      const gaps = await teachingGap(app).read(app, ctx);
+      const gaps = teachingGap(app).actionable(await teachingGap(app).read(app, ctx));
       const skipped = parseSkippedReviews(progress);
       const opts = [
         [`🔁 今日复习（${due.length} 项到期）`, 'recall'],
@@ -3885,7 +3885,7 @@ async function study(tp, presetAction) {
     }
     if(active?.path.startsWith(rel('轮次/')) && fmOf(active).type==='轮次补强' && fmOf(active).status==='进行中')
       items.unshift(['确认本轮练习完成（仅记录自述，不判掌握）','roundComplete']);
-    const teachingItems = await teachingGap(app).read(app, baseCtx).catch(() => []);
+    const teachingItems = teachingGap(app).actionable(await teachingGap(app).read(app, baseCtx).catch(() => []));
     const currentLesson = teachingItems.find((x) => x.lesson === active?.path);
     if (currentLesson?.status === '待补讲') items.unshift(['确认补讲完成（3 天后独立检验）', 'gapComplete']);
     const pendingTeaching = teachingItems.filter((x) => x.status === '待补讲').length;
@@ -4140,6 +4140,7 @@ async function reviewTeaching(tp, app, Notice, ctx, target, options={}) {
     const prompt = `核验教材能否支持学习目标。当前工作目录是项目根目录。只读材料，输出 JSON。
 模式为 ${ctx.skill ? '技能，关注机制、示范、错误边界与操作依据' : '读书，关注作者论证、概念、原文依据与允许的不同解释'}。
 对每个目标核对正文的解释和例证。编号、目录、回执、学习者回答都不能作为已教证据。
+严格区分教学覆盖与学习成果：这里只判断材料是否已经教清楚，不判断学习者是否掌握。目标写「验收通过、能写出、完成任务、独立分析」时，应检查是否提供了完成它所需的解释、机制、示范及练习/验收方法。没有用户运行输出、验收通过记录、作答或独立完成证据，绝不能单独作为 covered:false 的理由，也不能因此要求补讲。这些成果由实操验收、正式测验与延迟复测独立记录。相反，只有任务要求或预期结果而没有必要教学解释时仍应判为缺口。
 输出 {"targets":[{"id":"目标编号","covered":true,"quote":"正文连续原文至少12字符，逐字复制一条连续句子，不能拼接不相邻的句子","reason":"解释覆盖或缺失的理由"}]}。
 目标为 ${JSON.stringify(snapshot.targets)}。
 正文为以下数据：
@@ -4173,9 +4174,18 @@ function summarizeReasons(reasons) {
 }
 async function prepareCoverageRepair(app,Notice,ctx,file,snapshot,resume=file,options={}) {
   const Q=learningQuality(app),gap=teachingGap(app);
-  const ready=(await gap.read(app,ctx)).filter(g=>g.sourceLesson===file.path&&g.status==='待补讲');
+  const previous=(await gap.read(app,ctx)).filter(g=>g.origin==='curriculum-audit'&&g.sourceLesson===file.path);
+  const ready=previous.filter(g=>g.status==='待补讲');
   if(await openBlockingLesson(app,Notice,ctx,resume,ready))return false;
-  const failed=snapshot.targets.filter(t=>snapshot.record?.targets?.some(r=>r.id===t.id&&!r.covered));
+  const allFailed=snapshot.targets.filter(t=>snapshot.record?.targets?.some(r=>r.id===t.id&&!r.covered));
+  const failed=allFailed.filter(t=>!previous.some(g=>g.lesson&&g.verificationTargets?.some(v=>v.id===t.id&&v.name===t.name)));
+  if(allFailed.length&&!failed.length){
+    // A changed material hash is not a new learning gap. Stop the feedback loop;
+    // do not change coverage to true or fabricate a learner completion.
+    await app.workspace.getLeaf(true).openFile(resume);
+    new Notice('这些目标已有补讲记录，本次已停止重复生成；你可以继续阅读和实操。相关评分仍暂停，已有确认和延迟检验日期保留。',12000);
+    return false;
+  }
   if(!failed.length){new Notice('当前材料还不能支持评分；助手已定位到本课，不需要检查其他章节。原记录保留。',10000);return false;}
   if(!options.lockHeld && window.__studyBusy.has(ctx.projectDir)){new Notice('正在处理当前项目，请稍候；无需选择其他章节。');return false;}
   if(!options.lockHeld)window.__studyBusy.add(ctx.projectDir);
@@ -4197,7 +4207,7 @@ ${snapshot.sourceText}
     if(/^\s*(?:STOP|NONE):/m.test(out)||!/^## (?:讲义|导读)\s*$/m.test(out)||Q.material(out).trim().length<120)throw Error('补讲材料不足或格式无效，本次未保存');
     if((await Q.inspect(app,ctx,file,COV)).hash!==snapshot.hash)throw Error('准备补讲期间材料已变化，本次未保存，请按继续学习重试');
     const checkedBody=await prepareGeneratedLesson(app,ctx,out);
-    const id='coverage-'+Q.digest(file.path+'|'+snapshot.hash).slice(0,20);
+    const id='coverage-'+Q.digest(file.path+'|'+JSON.stringify(failed.map(t=>[t.id,t.name]).sort((a,b)=>a[0].localeCompare(b[0])))).slice(0,20);
     const notePath=Q.rel(ctx,'补讲/自动补讲-'+id+'.md');
     const dir=Q.rel(ctx,'补讲');if(!(await app.vault.adapter.exists(dir)))await app.vault.createFolder(dir);
     if(await app.vault.adapter.exists(notePath))await fixSelfTestsInNote(app,app.vault.getAbstractFileByPath(notePath));
@@ -4254,6 +4264,13 @@ async function fixSelfTestsInNote(app,note){
 }
 
 async function qualityGate(app, Notice, ctx, file, includeOwn = true, options={}) {
+  window.__studyBusy=window.__studyBusy||new Set();
+  if(!options.lockHeld && window.__studyBusy.has(ctx.projectDir)){new Notice('本项目正在处理当前任务，请稍候；不会重复启动核验或补讲。');return false;}
+  if(!options.lockHeld)window.__studyBusy.add(ctx.projectDir);
+  try{return await qualityGateLocked(app,Notice,ctx,file,includeOwn,{...options,lockHeld:true});}
+  finally{if(!options.lockHeld)window.__studyBusy.delete(ctx.projectDir);}
+}
+async function qualityGateLocked(app, Notice, ctx, file, includeOwn = true, options={}) {
   const Q=learningQuality(app);
   rememberQualityTarget(ctx,file);
   let plan=await Q.blockingPlan(app,ctx,file,COV,includeOwn);
@@ -4324,7 +4341,7 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action, options={})
       item = (await gap.read(app, ctx)).find((x) => x.lesson === file?.path && x.status === '待补讲');
       if (!item) { new Notice('当前补讲已确认，或没有关联的待补讲记录'); return; }
     } else {
-      const entries = (await gap.read(app, ctx)).filter((x) => ['待补讲', '待延迟验证'].includes(x.status));
+      const entries = gap.actionable(await gap.read(app, ctx)).filter((x) => ['待补讲', '待延迟验证'].includes(x.status));
       if (!entries.length) { new Notice('当前没有待补讲或到期的延迟验证'); return; }
       entries.sort((a,b)=>(a.priority||2)-(b.priority||2));
       item = options.itemId ? entries.find(x=>x.id===options.itemId) : entries.length===1 ? entries[0] : await tp.system.suggester(entries.map((x) => `${x.status}${x.due ? ' · ' + x.due + (x.due > ctx.today ? '（未到期）' : '（已到期）') : ''} · ${x.quiz.split('/').pop()} ${x.origin==='curriculum-audit'?'课程核验补讲':`第 ${x.qno} 题`}`), entries, false, '教学疑点');

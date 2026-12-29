@@ -2,6 +2,7 @@ const crypto = require('crypto');
 function entry() { return entry; }
 const rel = (ctx, p) => ctx.projectDir ? ctx.projectDir + '/' + p : p;
 const digest = (text) => crypto.createHash('sha256').update(text).digest('hex');
+const REVIEW_POLICY = 'teaching-material-v2';
 async function optional(app, p) {
   if (!(await app.vault.adapter.exists(p))) return null;
   return app.vault.adapter.read(p);
@@ -140,12 +141,16 @@ async function inspect(app, ctx, file, COV) {
       if(prior===record.hash)key=prior;
     }
   }
-  const recordCurrent = record && (record.hash === key || record.hash === legacyHash);
+  // Failed legacy reviews may have confused an outcome (验收通过/独立作答)
+  // with missing instruction. Recheck once with the explicit teaching-only
+  // policy; preserve old reviews and all positive, unchanged teaching evidence.
+  const policyStale=!!record && record.reviewPolicy!==REVIEW_POLICY && record.targets?.some(t=>t.covered===false && /(?:实际|运行|执行|验收|通过|作答|独立完成)[^。；\n]*(?:证据|记录|结果)|实操通过状态/.test((t.reason||'')+' '+(t.quote||'')));
+  const recordCurrent = record && !policyStale && (record.hash === key || record.hash === legacyHash);
   const valid = !pending.length && recordCurrent && Array.isArray(record.targets) && record.targets?.length === targets.length && targets.length > 0
     && targets.every((g) => record.targets.some((r)=>r && r.id===g.id && r.covered===true && typeof r.quote === 'string' && r.quote.trim().length >= 12 && sourceText.includes(r.quote)));
   const status = pending.length ? '待确认补讲（不改原成绩和进度）' : valid ? 'AI 核验通过' : !record ? '待教学核验'
     : recordCurrent ? '教学覆盖有缺口' : '教材或必教目标已变化，待重新核验';
-  return {text, sourceText, sourceLink, unit, targets, scope, binding,pending,hash:key, status, valid:!!valid, record,recordCurrent:!!recordCurrent};
+  return {text, sourceText, sourceLink, unit, targets, scope, binding,pending,hash:key, status, valid:!!valid, record,recordCurrent:!!recordCurrent,policyStale};
 }
 function parseReview(out, snapshot) {
   const cleaned = out.trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'');
@@ -160,7 +165,7 @@ function parseReview(out, snapshot) {
     if(row.covered && (typeof row.quote!=='string' || row.quote.trim().length<12 || !(snapshot.sourceText || material(snapshot.text)).includes(row.quote))) throw Error('教学依据无法定位到正文');
     return {id:g.id,covered:row.covered,quote:row.quote||'',reason:row.reason};
   });
-  return {hash:snapshot.hash,targets};
+  return {hash:snapshot.hash,targets,reviewPolicy:REVIEW_POLICY};
 }
 async function dependencies(app, ctx, file, COV) {
   const progress = await optional(app, rel(ctx, '进度.md')) || '';

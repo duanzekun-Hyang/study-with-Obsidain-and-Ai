@@ -25,6 +25,21 @@ async function update(app, ctx, change) {
 }
 const idFor = (file, qno) => `${file.path}#${qno}`;
 const marker = '<!-- STUDY_TEACHING_GAP -->';
+// Read-time queue view only: retain every original note, date and result.
+// Old auto-repairs for an already scheduled identical target must not create
+// multiple independent test obligations. A started test/evidence is never hidden.
+function actionable(items) {
+  const prior=new Map();
+  return items.filter(item=>{
+    if(item.origin!=='curriculum-audit'||!item.sourceLesson||!item.completed||!Array.isArray(item.verificationTargets)||!item.verificationTargets.length)return true;
+    const keys=item.verificationTargets.map(t=>JSON.stringify([item.sourceLesson,item.mode,t.id,t.name]));
+    // Never postpone an earlier promise or hide a malformed due date.
+    const dateOK=/^\d{4}-\d{2}-\d{2}$/.test(item.due||'')&&Number.isFinite(Date.parse(item.due))&&new Date(item.due).toISOString().slice(0,10)===item.due;
+    const duplicate=dateOK&&keys.every(k=>prior.has(k)&&prior.get(k)<=item.due);
+    if(dateOK)keys.forEach(k=>{if(!prior.has(k)||item.due<prior.get(k))prior.set(k,item.due);});
+    return !duplicate||!!item.variant||!!item.verifications?.length||!!item.passedTargets?.length;
+  });
+}
 async function pause(app, ctx, file, qno, question) {
   const id = idFor(file, qno);
   await update(app, ctx, (items) => {
@@ -116,5 +131,5 @@ async function complete(app, ctx, id, days = 3) {
     item.status = '待延迟验证';
   });
 }
-Object.assign(entry, { read, update, pause, advance, prompt, complete, nextTarget, recordVerification, marker });
+Object.assign(entry, { read, update, pause, advance, prompt, complete, nextTarget, recordVerification, marker, actionable });
 module.exports = entry;
