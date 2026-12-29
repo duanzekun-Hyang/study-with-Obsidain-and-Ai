@@ -10,7 +10,7 @@ aliases:
   - "-nr"
   - "排序"
   - "去重"
-definition: "`uniq` 只合并相邻重复行，因此统计 Top N 频率的标准组合永远是 `sort \\"
+definition: "uniq 只比较相邻行。统计整行频次时可先排序，再用 `uniq -c` 计数，最后按数值降序排列。"
 chapters:
   - "[[学习/linux运维/章节/02-文本处理grep-sed-awk]]"
   - "[[学习/linux运维/章节/03-文件权限与umask]]"
@@ -37,7 +37,7 @@ mastery: "待巩固"
 # sort 与 uniq 去重统计
 
 > [!abstract] 一句话定义
-> `uniq` 只合并相邻重复行，因此统计 Top N 频率的标准组合永远是 `sort \
+> uniq 只比较相邻行。统计整行频次时可先排序，再用 `uniq -c` 计数，最后按数值降序排列。
 
 <!-- AUTO-INDEX:BEGIN 以下由「🗂️ 重建学习索引」自动生成，重建时会被覆盖，请勿手改 -->
 ## 📚 哪些章节讲到它（12）

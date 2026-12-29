@@ -86,6 +86,46 @@ function setFrontmatterKeys(md, kv) {
   return `---\n${newFm}\n---\n${body}`;
 }
 
+// Markdown cells may contain escaped shell pipes and aliased wiki links.
+function indexCells(line) {
+  return line.split(/(?<!\\)\|(?![^\[]*\]\])/).slice(1, -1)
+    .map(cell => cell.trim().replace(/\\\|/g, '|'));
+}
+
+// Only refresh an explicitly marked block in a learner-owned overview.
+function refreshOverview(note, progress, chapters, paths, prefix) {
+  const start = '<!-- REVIEW-LINKS:BEGIN -->';
+  const end = '<!-- REVIEW-LINKS:END -->';
+  if (!note || !progress || note.split(start).length !== 2 || note.split(end).length !== 2 ||
+      note.indexOf(start) > note.indexOf(end)) return note;
+  const lines = norm(progress).split('\n');
+  const header = lines.findIndex(line => line.trim() === '## 薄弱点');
+  if (header < 0 || !lines[header + 1]?.startsWith('|')) return note;
+  const groups = new Map();
+  for (const line of lines.slice(header + 1)) {
+    if (/^## /.test(line)) break;
+    if (!line.startsWith('|')) continue;
+    const cells = indexCells(line);
+    if (cells.at(-1) !== '待巩固') continue;
+    const src = cells.at(-3)?.match(/^\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]$/)?.[1];
+    if (!src || !src.startsWith(prefix) || !paths.has(src + '.md') || src === prefix + '知识点汇总') continue;
+    const unit = baseName(src).match(/^(\d+)-/)?.[1];
+    const matching = chapters.filter(ch => ch.unit === unit);
+    const chapter = matching.length === 1 ? matching[0] : null;
+    const key = chapter ? chapter.link : '';
+    if (!groups.has(key)) groups.set(key, new Map());
+    const sources = groups.get(key);
+    sources.set(src, (sources.get(src) || 0) + 1);
+  }
+  const rows = [...groups].sort(([a],[b]) => b.localeCompare(a)).map(([link, sources]) => {
+    const label = link ? '[[' + link + '|' + baseName(link) + ']]' : '跨课与其他记录';
+    return '- ' + label + ' · ' + [...sources].map(([src,n]) =>
+      '[[' + src + '|' + baseName(src) + '（' + n + ' 条）]]').join('、');
+  });
+  return note.slice(0, note.indexOf(start) + start.length) + '\n' +
+    (rows.join('\n') || '暂无可定位的待巩固来源。') + '\n' + note.slice(note.indexOf(end));
+}
+
 // ---------- 概念词表 ----------
 // 表格列：| 概念 | 匹配词（逗号分隔） | 主讲课 | 一句话定义 |
 function parseDictionary(md) {
@@ -93,7 +133,7 @@ function parseDictionary(md) {
   const seen = new Set();
   for (const line of norm(md).split('\n')) {
     if (!/^\|/.test(line) || /^\|\s*[-:]+\s*\|/.test(line)) continue;
-    const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+    const cells = indexCells(line);
     if (cells.length < 3 || /^概念$/.test(cells[0])) continue;
     const name = safeFileName(cells[0]);
     if (!name || seen.has(name)) continue;
@@ -217,7 +257,7 @@ function buildProjectIndex(opts) {
   // 进度表：章节状态
   const statusByUnit = {};
   for (const line of norm(progressText).split('\n')) {
-    const m = line.match(/^\|\s*\[\[([^\]|]+)(?:\|[^\]]+)?\]\]\s*\|\s*([^|]*?)\s*\|/);
+    const m = line.replace(/\\\|/g, '|').match(/^\|\s*\[\[([^\]|]+)(?:\|[^\]]+)?\]\]\s*\|\s*([^|]*?)\s*\|/);
     if (!m) continue;
     const u = (m[1].split('/').pop().match(/^(\d+)/) || [])[1];
     if (u) statusByUnit[pad2(u)] = m[2].trim();
@@ -259,6 +299,10 @@ function buildProjectIndex(opts) {
     list.sort((a, b) => (b.isHome - a.isHome) || (b.total - a.total));
     chapterConcepts.set(ch.path, list.filter((x) => x.isHome || x.total >= 3).slice(0, 12).map((x) => x.c));
   }
+
+  const overview = P('知识点汇总.md');
+  const previous = byPath.get(overview);
+  if (previous) pushWrite(overview, refreshOverview(previous, progressText, chapters, byPath, P('')));
 
   // 2) 题目
   const quizzes = files.filter((f) => f.path.startsWith(P('测验/')) && f.path.endsWith('.md') && !f.path.includes('/.题库/'))
@@ -354,7 +398,7 @@ function buildProjectIndex(opts) {
   if (wk) {
     for (const line of wk[1].split('\n')) {
       if (!/^\|/.test(line) || /^\|\s*(知识点|[-:]+)\s*\|/.test(line)) continue;
-      const cells = line.split('|').slice(1, -1).map((s) => s.trim());
+      const cells = indexCells(line);
       if (cells.length < 4) continue;
       weakRows.push({ text: cells[0], src: cells[1], date: cells[2], status: cells[3], concepts: matchConcepts(cells[0], dict).slice(0, 3).map((m) => m.c) });
     }

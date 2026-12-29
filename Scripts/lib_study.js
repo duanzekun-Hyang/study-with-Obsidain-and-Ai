@@ -205,7 +205,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.2.20';
+const VERSION = 'v4.2.21';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -1983,7 +1983,17 @@ async function reindexProject(app, Notice, ctx, quiet = false) {
   })));
   const projectName = ctx.name || (ctx.projectDir ? ctx.projectDir.split('/').pop() : '');
   const res = INDEX.buildProjectIndex({ projectDir: ctx.projectDir, projectName, files, dictText, progressText });
-  for (const w of res.writes) await writeFile(app, w.path, w.content);
+  for (const w of res.writes) {
+    if (w.path === rel('知识点汇总.md')) {
+      const file = app.vault.getAbstractFileByPath(w.path);
+      const snapshot = files.find(f => f.path === w.path)?.content;
+      if (file && snapshot) {
+        await app.vault.process(file, current => current === snapshot ? w.content : current);
+      }
+      continue;
+    }
+    await writeFile(app, w.path, w.content);
+  }
   for (const d of res.deletes) {
     const f = app.vault.getAbstractFileByPath(d);
     if (f) await app.vault.delete(f).catch(() => {});
