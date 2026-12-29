@@ -205,7 +205,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.2.18';
+const VERSION = 'v4.2.19';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -3678,7 +3678,8 @@ async function study(tp, presetAction) {
           // Reading an existing course must remain reachable after the learner chooses to proceed.
           // Assessment keeps its own coverage and prerequisite checks.
 
-          await fixSelfTestsInNote(app,existing);
+          if(!await chooseExistingLesson(tp,app,Notice,ctx,existing))return;
+          try{await fixSelfTestsInNote(app,existing);}catch(e){new Notice('已保留原文并打开课程；自测排版可稍后整理：'+e.message,9000);}
           const txt = await app.vault.read(existing);
           if ((skill ? /^## 讲义\s*$/m : /^## (?:讲义|导读|阅读块)\s*$/m).test(txt)) {
             let covOk = true;
@@ -3698,7 +3699,7 @@ async function study(tp, presetAction) {
               }
               const unlocked = await unlockPoolCards(app, projectDir, name, ctx.unitNo, today).catch(() => 0);
               await app.workspace.getLeaf(true).openFile(existing);
-              new Notice(`📖 第 ${nn} ${ctx.unit}已预先生成就位，已切为「读前」并为你打开${unlocked ? `（同步解锁 ${unlocked} 张本课核心卡到待审）` : ''}！`, 9000);
+              new Notice(`📖 第 ${nn} ${ctx.unit}已打开，可以开始学习${unlocked ? `（同步解锁 ${unlocked} 张本课核心卡到待审）` : ''}。`, 7000);
               return;
             }
           }
@@ -4250,6 +4251,41 @@ function prepareSelfTests(app,text,required=false){
   if(result.errors.length)throw Error(result.errors.join('；'));
   return result.text;
 }
+async function chooseExistingLesson(tp,app,Notice,ctx,file){
+  window.__studyBusy=window.__studyBusy||new Set();
+  if(window.__studyBusy.has(ctx.projectDir)){new Notice('当前项目正在处理，请稍候；不会重复打开选项或生成课程。');return false;}
+  window.__studyBusy.add(ctx.projectDir);
+  try{
+    await flushEditors(app,file);
+    const folder=app.plugins?.plugins?.['templater-obsidian']?.settings?.user_scripts_folder||'Scripts';
+    const moduleFile=path.join(app.vault.adapter.getBasePath(),folder,'lib_lesson_refresh.js');
+    const localRequire=require('module').createRequire(moduleFile);
+    try{delete localRequire.cache[localRequire.resolve(moduleFile)];}catch(_){}
+    const refresh=localRequire(moduleFile);
+    const targets=async()=>{
+      const standard=await app.vault.adapter.read(ctx.projectDir+'/标准/知识点清单.md').catch(()=>'');
+      return COV&&standard?COV.kpsForUnit(COV.parseStandardChecklist(standard),Number(file.basename.match(/^\d+/)?.[0])):[];
+    };
+    return await refresh.choose(tp,app,Notice,ctx,file,{
+      targets,
+      generate:prompt=>runClaude(prompt,path.join(app.vault.adapter.getBasePath(),ctx.projectDir),{edit:false,minutes:8,progressTitle:'按最新标准更新当前课'}),
+      validate:async(text,original)=>{
+        const checker=LINT||loadLint(app);const updated=prepareSelfTests(app,text,true);
+        const paths=new Set(app.vault.getMarkdownFiles().flatMap(f=>[f.path.replace(/\.md$/,''),f.basename]));
+        // An untouched acceptance-result embed may legitimately target a file
+        // that will be created by the future practical. Do not turn it into a
+        // prerequisite for updating the lecture; new teaching links are checked.
+        for(const link of checker.extractWikiLinks(refresh.protectedText(original)))paths.add(link);
+        const result=ctx.skill?checker.lintSkillLesson(updated,{vaultPaths:paths}):checker.lintBookChapter(updated,{vaultPaths:paths});
+        if(ctx.skill&&COV){const standard=await app.vault.adapter.read(ctx.projectDir+'/标准/知识点清单.md').catch(()=>'');if(standard){const coverage=COV.checkLessonCoverage(updated,Number(file.basename.match(/^\d+/)?.[0]),COV.parseStandardChecklist(standard),{requireLinks:false});result.errors.push(...coverage.errors);}}
+        if(result.errors.length)throw Error('更新尚未通过检查：'+result.errors.slice(0,3).join('；'));
+        return updated;
+      },
+    });
+  }catch(e){new Notice('本次开课更新未完成：'+e.message+'。旧稿和记录保留；再次开课可选择使用旧稿或手动重试，不会自动重复生成。',15000);return false;}
+  finally{window.__studyBusy.delete(ctx.projectDir);}
+}
+
 async function fixSelfTestsInNote(app,note){
   if(!note||!note.path.endsWith('.md'))return;
   await flushEditors(app,note);
