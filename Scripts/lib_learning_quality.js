@@ -49,6 +49,26 @@ function material(text) {
     .join('\n').replace(/<!--[\s\S]*?-->/g,'')
     .replace(/^\*\*(?:我的|学习者)(?:回答|总结|理解)[^\n]*\*\*[\s\S]*?(?=^#{2,6}\s|$(?![\s\S]))/gm,'').trim();
 }
+// Questions and their folded keys are assessment, not prior instruction.
+// Keep sourceText unchanged for hashes, and derive a stricter quote surface.
+function teachingEvidence(text) {
+  const lines=String(text).split('\n'),out=[];let skipping=0,fence=null;
+  for(const line of lines){
+    const depth=line.match(/^ {0,3}((?:> ?)+)/)?.[1]?.split('>').length-1||0;
+    const plain=line.replace(/^ {0,3}(?:> ?)+/,'');
+    if(skipping){
+      if(depth>=skipping||(line.trim()&&!/^#{1,6}\s/.test(line)&&!depth)){out.push('');continue;}
+      skipping=0;
+    }
+    if(fence){if(fence.test(plain))fence=null;out.push(line);continue;}
+    const marker=plain.match(/^ {0,3}(`{3,}|~{3,})/);
+    if(marker){fence=new RegExp('^ {0,3}'+marker[1][0]+'{'+marker[1].length+',}\\s*$');out.push(line);continue;}
+    const callout=plain.match(/^\[!(question|quiz|faq|tip|example|note)\][-+]?\s*(.*)$/i);
+    if(depth&&callout&&(/^(question|quiz)$/i.test(callout[1])||/自测/.test(callout[2]))){skipping=depth;out.push('');continue;}
+    out.push(line);
+  }
+  return out.join('\n');
+}
 async function supplementBinding(app,ctx,file) {
   const raw=await optional(app,rel(ctx,'标准/教学补充.json'));
   if(raw===null)return null;
@@ -120,6 +140,8 @@ async function inspect(app, ctx, file, COV) {
   }
   const sourceText = material(text) + (original === null ? '' : '\n原书材料\n' + original.replace(/\r/g, '').trim())
     +(binding?.notes||[]).map(n=>'\n补讲材料 '+n.path+'\n'+n.body).join('');
+  const teachingText=teachingEvidence(material(text))+(original===null?'':'\n原书材料\n'+teachingEvidence(original.replace(/\r/g,'').trim()))
+    +(binding?.notes||[]).map(n=>'\n补讲材料 '+n.path+'\n'+teachingEvidence(n.body)).join('');
   const prerequisite = (text.replace(/\r/g, '').match(/^## 前置回顾\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)?.[1] || '').trim()+(binding?'\n绑定先修：'+JSON.stringify(binding.prerequisites):'');
   const gapRaw=await optional(app,rel(ctx,'标准/教学疑点.json'));
   const gapItems=gapRaw===null?[]:JSON.parse(gapRaw);
@@ -147,10 +169,10 @@ async function inspect(app, ctx, file, COV) {
   const policyStale=!!record && record.reviewPolicy!==REVIEW_POLICY && record.targets?.some(t=>t.covered===false && /(?:实际|运行|执行|验收|通过|作答|独立完成)[^。；\n]*(?:证据|记录|结果)|实操通过状态/.test((t.reason||'')+' '+(t.quote||'')));
   const recordCurrent = record && !policyStale && (record.hash === key || record.hash === legacyHash);
   const valid = !pending.length && recordCurrent && Array.isArray(record.targets) && record.targets?.length === targets.length && targets.length > 0
-    && targets.every((g) => record.targets.some((r)=>r && r.id===g.id && r.covered===true && typeof r.quote === 'string' && r.quote.trim().length >= 12 && sourceText.includes(r.quote)));
+    && targets.every((g) => record.targets.some((r)=>r && r.id===g.id && r.covered===true && typeof r.quote === 'string' && r.quote.trim().length >= 12 && sourceText.includes(r.quote)&&teachingText.includes(r.quote)));
   const status = pending.length ? '待确认补讲（不改原成绩和进度）' : valid ? 'AI 核验通过' : !record ? '待教学核验'
     : recordCurrent ? '教学覆盖有缺口' : '教材或必教目标已变化，待重新核验';
-  return {text, sourceText, sourceLink, unit, targets, scope, binding,pending,hash:key, status, valid:!!valid, record,recordCurrent:!!recordCurrent,policyStale};
+  return {text, sourceText, teachingText, sourceLink, unit, targets, scope, binding,pending,hash:key, status, valid:!!valid, record,recordCurrent:!!recordCurrent,policyStale};
 }
 function parseReview(out, snapshot) {
   const cleaned = out.trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'');
@@ -162,7 +184,7 @@ function parseReview(out, snapshot) {
     if(matches.length!==1) throw Error('核验目标编号重复或遗漏');
     const row=matches[0];
     if(typeof row.covered!=='boolean' || typeof row.reason!=='string') throw Error('核验结果缺少判定或依据');
-    if(row.covered && (typeof row.quote!=='string' || row.quote.trim().length<12 || !(snapshot.sourceText || material(snapshot.text)).includes(row.quote))) throw Error('教学依据无法定位到正文');
+    if(row.covered && (typeof row.quote!=='string' || row.quote.trim().length<12 || !(snapshot.teachingText??teachingEvidence(snapshot.sourceText||material(snapshot.text))).includes(row.quote))) throw Error('教学依据无法定位到正文讲解（自测答案不计为已教证据）');
     return {id:g.id,covered:row.covered,quote:row.quote||'',reason:row.reason};
   });
   return {hash:snapshot.hash,targets,reviewPolicy:REVIEW_POLICY};
@@ -236,5 +258,5 @@ async function report(app,ctx,COV) {
   const rows=await Promise.all(files.map(async f=>({file:f,...await inspect(app,ctx,f,COV)})));
   return rows.sort((a,b)=>a.unit-b.unit);
 }
-Object.assign(entry,{rel,digest,state,save,goals,material,supplementBinding,scopeAudit,inspect,parseReview,dependencies,blockingPlan,validateQuizTargets,report});
+Object.assign(entry,{rel,digest,state,save,goals,material,teachingEvidence,supplementBinding,scopeAudit,inspect,parseReview,dependencies,blockingPlan,validateQuizTargets,report});
 module.exports=entry;

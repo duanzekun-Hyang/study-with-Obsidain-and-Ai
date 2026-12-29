@@ -122,7 +122,16 @@ function parseEndSections(body) {
   };
 }
 
-const cellsOf = (line) => line.split('|');
+const cellsOf = (line) => {
+  const cells=[''];let wiki=0;
+  for(let i=0;i<line.length;i++){
+    if(line.slice(i,i+2)==='[['){wiki++;cells[cells.length-1]+='[[';i++;continue;}
+    if(wiki&&line.slice(i,i+2)===']]'){wiki--;cells[cells.length-1]+=']]';i++;continue;}
+    if(line[i]==='|'&&!wiki){cells.push('');continue;}
+    cells[cells.length-1]+=line[i];
+  }
+  return cells;
+};
 
 // 进度表结算：支持读后测验（兼容自定义复习周期）、复习打卡、以及读书模式「已略读 / 已跳过」
 function parseReviewDays(spec) {
@@ -170,7 +179,7 @@ function syncProgressReviewHeaders(progress, reviewDays) {
 
 function settleProgressText(progress, o) {
   const lines = String(progress || '').split('\n');
-  const norm = (s) => String(s || '').replace(/\.md$/, '').trim();
+  const norm = (s) => String(s || '').replace(/\\+$/,'').replace(/\.md$/, '').trim();
   const rowIdx = (link) => lines.findIndex((l) => /^\|\s*\[\[/.test(l) && norm((l.match(/\[\[([^\]|]+)/) || [])[1]) === norm(link));
   const changed = [];
   const completedReviews = [];
@@ -408,11 +417,12 @@ function mainProgressTable(progress) {
 
 function parseProgressRows(text) {
   const rows = [];
-  const re = /^\|\s*\[\[([^\]|]+)\]\]\s*\|\s*([^|]*?)\s*\|/gm; let m;
+  const re = /^\|\s*\[\[([^\]]+)\]\]\s*\|\s*([^|]*?)\s*\|/gm; let m;
   while ((m = re.exec(mainProgressTable(text)))) {
-    const base = m[1].split('/').pop();
+    const link=m[1].split('|')[0].replace(/\\+$/,'').trim();
+    const base = link.split('/').pop();
     const no = (base.match(/^(\d+)/) || [])[1];
-    rows.push({ link: m[1], status: m[2].trim(), no: no ? Number(no) : null, base });
+    rows.push({ link, status: m[2].trim(), no: no ? Number(no) : null, base });
   }
   return rows;
 }
@@ -448,11 +458,11 @@ function dueReviews(progress, today, reviewDays) {
   const due = [];
   const names = reviewColLabels(reviewDays);
   for (const line of mainProgressTable(progress).split('\n').filter((l) => /^\|\s*\[\[/.test(l))) {
-    const cells = line.split('|');
+    const cells = cellsOf(line);
     if (cells.length < 9) continue;
     const status = (cells[2] || '').trim();
     if (status === '已略读' || status === '已跳过') continue;
-    const link = (line.match(/\[\[([^\]|]+)\]\]/) || [])[1];
+    const link = (line.match(/\[\[([^\]]+)\]\]/)?.[1]||'').split('|')[0].replace(/\\+$/,'').trim();
     for (let k = 0; k < 4; k++) {
       const c = (cells[4 + k] || '').trim();
       if (/^\d{4}-\d{2}-\d{2}$/.test(c) && c <= today) { due.push({ link, date: c, which: names[k] }); break; }

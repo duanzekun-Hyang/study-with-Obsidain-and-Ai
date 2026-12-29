@@ -42,7 +42,7 @@ function extractWikiLinks(md) {
   let m;
   while ((m = re.exec(clean))) {
     if (m[1] === '!') continue; // 跳过图片/块嵌入
-    const raw = m[2].split('|')[0].split('#')[0].replace(/\.md$/i, '').trim();
+    const raw = m[2].split('|')[0].replace(/\\+$/,'').split('#')[0].replace(/\.md$/i, '').trim();
     if (!raw || /[<>]/.test(raw)) continue;
     out.push(raw);
   }
@@ -326,6 +326,29 @@ function lintCardDrafts(cards) {
   return { ok: rejected.length === 0, kept, rejected };
 }
 
+/** Structural guard for generated Markdown; respect quoted/nested fences. */
+function markdownStructure(markdown) {
+  let open=null;const errors=[];
+  const lines=String(markdown).replace(/\r/g,'').split('\n');
+  for(let i=0;i<lines.length;i++){
+    const raw=lines[i],prefix=raw.match(/^ {0,3}(?:> ?)+/)?.[0]||'',depth=(prefix.match(/>/g)||[]).length;
+    if(open){
+      if(open.depth&&depth<open.depth&&raw.trim()){errors.push(`第 ${open.line} 行引用中的代码围栏未闭合`);open=null;}
+      else {
+        const body=open.depth?raw.replace(new RegExp('^ {0,3}(?:> ?){'+open.depth+'}'),''):raw;
+        if(new RegExp('^ {0,3}'+open.char+'{'+open.length+',}\\s*$').test(body))open=null;
+        continue;
+      }
+    }
+    const line=raw.slice(prefix.length);
+    const marker=line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if(!marker)continue;
+    if(marker[1][0]!=='`'||!marker[2].includes('`'))open={char:marker[1][0],length:marker[1].length,line:i+1,depth};
+  }
+  if(open)errors.push(`第 ${open.line} 行代码围栏未闭合，后续讲解可能被吞入代码块`);
+  return {ok:!errors.length,errors};
+}
+
 /** One visible question per collapsed answer. Ignore literal examples and learner text. */
 function selfTestLayout(markdown, { repair=false, required=false }={}) {
   const input=String(markdown);
@@ -391,7 +414,7 @@ function selfTestLayout(markdown, { repair=false, required=false }={}) {
 
 function lintSkillLesson(md, opts = {}) {
   const text = String(md || '').replace(/\r/g, '');
-  const errors = selfTestLayout(md).errors;
+  const errors = [...markdownStructure(md).errors,...selfTestLayout(md).errors];
   const warnings = [];
 
   for (const sec of ['读前问题', '讲义', '实操任务', '排障与扩展附录']) {
@@ -441,7 +464,7 @@ function lintSkillLesson(md, opts = {}) {
 
 function lintBookChapter(md, opts = {}) {
   const text = String(md || '').replace(/\r/g, '');
-  const errors = selfTestLayout(md).errors;
+  const errors = [...markdownStructure(md).errors,...selfTestLayout(md).errors];
   const warnings = [];
 
   if (!/^source:\s*.+/m.test(text) && !/^原文[：:]\s*\[\[/m.test(text)) {
@@ -553,6 +576,7 @@ function formatLintReport(res) {
 
 function lib_lint() { return lib_lint; }
 Object.assign(lib_lint, {
+  markdownStructure,
   selfTestLayout,
   SEO_BLOCKLIST,
   BASE_SHELL_CMDS,

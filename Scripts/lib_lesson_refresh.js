@@ -1,5 +1,6 @@
 /** Explicit, single-lesson refresh. AI returns data; only guarded code writes. */
 const crypto=require('crypto');
+const {Buffer}=require('buffer');
 function entry(){return entry;}
 const hash=text=>crypto.createHash('sha256').update(text).digest('hex');
 const rel=(ctx,p)=>ctx.projectDir+'/'+p;
@@ -23,10 +24,24 @@ function blocks(text){
   for(let i=0;i<all.length;i++){
     const h=all[i];if(h.level!==2||!/^(?:讲义|导读|阅读块|示范|实操任务|排障与扩展附录)(?:\s|$)/.test(h.title))continue;
     const end=all[i+1]?.start??text.length,body=text.slice(h.body,end);
-    const protectedAt=body.search(/^(?:#{3,6}\s+(?:我的|学习者|个人|自动验收)|\*\*(?:我的|学习者)|(?:我的|学习者)(?:笔记|记录|回答|总结)[：:]|在这节课当中，我|本节课我)/m);
+    const protectedAt=protectedOffset(body);
     result.push({id:'block-'+result.length,title:h.title,start:h.body,end:protectedAt<0?end:h.body+protectedAt,body:protectedAt<0?body:body.slice(0,protectedAt)});
   }
   return result;
+}
+function protectedOffset(body){
+  let offset=0,fence=null;
+  for(const line of body.match(/[^\n]*(?:\n|$)/g)||[]){
+    const plain=line.replace(/^ {0,3}(?:> ?)+/,'').replace(/\r?\n$/,'');
+    if(fence){if(fence.test(plain))fence=null;}
+    else {
+      const marker=plain.match(/^ {0,3}(`{3,}|~{3,})/);
+      if(marker)fence=new RegExp('^ {0,3}'+marker[1][0]+'{'+marker[1].length+',}\\s*$');
+      else if(/^(?:#{3,6}\s+(?:我的|学习者|个人|自动验收)|\*\*(?:我的|学习者)|(?:我的|学习者)(?:笔记|记录|回答|总结|理解|疑问)[：:]|在这节课当中，我|本节课我)/.test(plain)||/^\[![^\]]+\][-+]?\s*.*(?:我的笔记|我的理解|我的回答|我的总结|个人记录)/.test(plain))return offset;
+    }
+    offset+=line.length;
+  }
+  return -1;
 }
 function merge(original,value){
   const expected=blocks(original);
@@ -36,7 +51,7 @@ function merge(original,value){
     const found=value.blocks.filter(x=>x.id===b.id);
     if(found.length!==1||typeof found[0].body!=='string')throw Error('教学块重复或遗漏');
     const body=found[0].body;
-    if(body.trim().length<30||headings(body).length||/^(?:#{3,6}\s+(?:我的|学习者|个人|自动验收)|\*\*(?:我的|学习者))/m.test(body))throw Error('教学块包含无效结构或学习记录');
+    if(body.trim().length<30||headings(body).length||protectedOffset(body)>=0)throw Error('教学块包含无效结构或学习记录');
     for(const m of b.body.matchAll(/<!--\s*KP:\s*([^>]+?)\s*-->/g))if(!body.includes(m[0]))throw Error('更新遗漏已有知识点标记 '+m[1]);
     const eol=original.includes('\r\n')?'\r\n':'\n';
     const normalized=body.replace(/\r\n/g,'\n').replace(/^\n+|\n+$/g,'').replace(/\n/g,eol)+eol+eol;
@@ -52,7 +67,7 @@ function started(text,progress,file){
   const link=file.path.replace(/\.md$/,'');
   const source=fm.match(/^source:\s*["']?\[\[([^\]|]+)/m)?.[1]?.replace(/\.md$/,'');
   return progress.split('\n').some(row=>{
-    const target=row.match(/^\|\s*\[\[([^\]|]+)/)?.[1]?.replace(/\.md$/,'');
+    const target=row.match(/^\|\s*\[\[([^\]|]+)/)?.[1]?.replace(/\\+$/,'').replace(/\.md$/,'');
     const status=row.match(/^\|\s*\[\[[^\]]+\]\]\s*\|\s*([^|]+)/)?.[1]?.trim();
     return !!target&&(target===link||target===source)&&!!status&&status!=='未开始';
   });
@@ -114,6 +129,7 @@ async function choose(tp,app,Notice,ctx,file,options){
 <editable>${JSON.stringify(editable.map(b=>({id:b.id,title:b.title,body:b.body})))}</editable>`;
   new Notice('正在按最新标准更新当前课；旧稿和学习记录保留，本次只运行一次生成。',9000);
   const output=await options.generate(prompt);
+  if(typeof output!=='string'||Buffer.byteLength(output)>2*1024*1024)throw Error('课程更新输出无效或过大，旧稿保留');
   const parsed=JSON.parse(output.trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,''));
   let updated=merge(text,parsed);updated=await options.validate(updated,text);
   // Validation may normalize only inside editable ranges; protect every other byte.

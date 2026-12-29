@@ -89,12 +89,18 @@ function nextTarget(item) {
   return item.verificationTargets.find(t=>!(item.passedTargets||[]).some(p=>p.id===t.id))||null;
 }
 function recordVerification(item,event) {
-  if(!Array.isArray(item.verifications))item.verifications=[];
   const key=v=>JSON.stringify([v.quiz,v.date,v.score,v.evidenceVerified,v.targetId]);
-  if(item.verifications.some(v=>key(v)===key(event)))return;
+  if(item.verifications!==undefined&&!Array.isArray(item.verifications))throw Error('复测历史格式损坏，保留原记录');
+  if(item.verifications?.some(v=>key(v)===key(event)))return;
   if(item.verificationTargets && !item.verificationTargets.some(t=>t.id===event.targetId))throw Error('复测目标不属于本补讲');
   const target=nextTarget(item);
   if(item.verificationTargets && target?.id!==event.targetId)throw Error('复测目标状态已变化，请核对已有记录');
+  const dateOK=date=>typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date;
+  const score=typeof event.score==='string'&&event.score.match(/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);
+  if(typeof event.quiz!=='string'||!event.quiz.trim()||!dateOK(event.date)||typeof event.evidenceVerified!=='boolean'||!score||Number(score[2])<=0||Number(score[1])>Number(score[2]))throw Error('复测日期、分数或独立证据格式无效，保留原记录');
+  if(item.due&&(!dateOK(item.due)||event.date<item.due))throw Error('复测尚未到期或原日期无效，不能登记为独立验证');
+  if(event.evidenceVerified&&Number(score[1])!==Number(score[2]))throw Error('非满分结果不能登记为独立验证通过');
+  if(!item.verifications)item.verifications=[];
   item.verifications.push(event);item.verificationScore=event.score;
   if(event.evidenceVerified){
     if(target){if(!Array.isArray(item.passedTargets))item.passedTargets=[];item.passedTargets.push({id:target.id,date:event.date,quiz:event.quiz});}
