@@ -514,7 +514,7 @@
     "question": "只检验补讲目标并换新场景",
     "mode": "skill",
     "created": "2026-12-30",
-    "status": "待补讲",
+    "status": "待延迟验证",
     "lesson": "学习/linux运维/补讲/自动补讲-coverage-3a6ce00bc093028c05f3.md",
     "required": true,
     "afterDays": 3,
@@ -532,6 +532,8 @@
         "id": "GOAL-6",
         "name": "在生产服务器上，执行 `apt update` 和 `apt upgrade` 有什么本质区别？为什么严禁把 `apt upgrade -y` 写进每天自动跑的定时任务里？"
       }
-    ]
+    ],
+    "completed": "2026-12-30",
+    "due": "2027-01-02"
   }
 ]

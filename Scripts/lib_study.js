@@ -233,7 +233,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.3.2';
+const VERSION = 'v4.3.3';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -3385,6 +3385,10 @@ function verificationHoldReason(note,snapshot) {
   const due=snapshot.awaitingDue||'';
   return `「${note.basename}」有 ${count} 个目标已补讲、待独立检验${due?'（'+due+'）':''}，相关评分仍暂停；可先继续阅读或实操`;
 }
+function availableDueReviews(due,skip){
+  const blocked=new Set((Array.isArray(skip)?skip:[]).map(String));
+  return (due||[]).filter((item)=>!blocked.has(item.link));
+}
 
 // 复习批次的前置检查：只提前转交仍可推进的门禁。
 // 缺记录/材料修订会在出题动作里自动核验，不在这里多拦一次；
@@ -3394,20 +3398,22 @@ async function recallReadiness(app,ctx,info) {
   const due=(info.due||[]).slice(0,Number(info.reviewCap)||S.reviewCap||6);
   if(!due.length)return {status:'ready'};
   const Q=learningQuality(app);
-  let pendingNote=null,heldReason='';
+  let pendingNote=null;const ready=[],skipped=[];
   for(const item of due){
     const note=app.vault.getAbstractFileByPath(String(item.link||'').replace(/\.md$/,'')+'.md');
-    if(!note)return {status:'held',reason:'复习来源章节缺失，保留原排期；先继续阅读现有材料'};
+    if(!note){skipped.push({link:item.link,reason:'复习来源章节缺失，保留原排期'});continue;}
     const snap=await Q.inspect(app,ctx,note,COV);
     const deps=await Q.dependencies(app,ctx,note,COV);
     const depPending=(deps.nodes||[]).flatMap((n)=>n.snapshot.pending||[]);
     if((snap.pending&&snap.pending.length)||depPending.length){if(!pendingNote)pendingNote=note;continue;}
-    if(snap.awaitingVerification&&!heldReason){
-      heldReason=verificationHoldReason(note,snap);
-    }
+    if(snap.awaitingVerification){skipped.push({link:item.link,reason:verificationHoldReason(note,snap)});continue;}
+    ready.push(item);
   }
   if(pendingNote)return {status:'pending',note:pendingNote};
-  if(heldReason)return {status:'held',reason:heldReason};
+  if(skipped.length&&ready.length)return {status:'partial',ready,skipped};
+  if(skipped.length){
+    return {status:'held',reason:skipped.length===1?skipped[0].reason:`本次到期的 ${skipped.length} 项仍需补讲或待独立检验；原排期保留，先继续阅读或实操`};
+  }
   return {status:'ready'};
 }
 
@@ -3486,6 +3492,12 @@ async function learningDecision(app, ctx, info) {
       return {kind:'quality',file:ready.note,label:'继续当前步骤所需补讲'};
     }
     if(ready.status==='held') return localRoute(app,ctx,info,ready.reason);
+    if(ready.status==='partial') return {
+      ...d,
+      label:`复习到期可做的 ${ready.ready.length} 项（另 ${ready.skipped.length} 项保留原排期）`,
+      skipDue:ready.skipped.map(x=>x.link),
+      skipped:ready.skipped,
+    };
     return d;
   }
   if (!['review', 'skimReview'].includes(d.kind) || !d.file) return d;
@@ -3660,7 +3672,9 @@ async function followLearning(tp, app, Notice, ctx, perform) {
       case 'recall': {
         const cp=await routeState(app,ctx).catch(()=>null);
         if (!cp || cp.recallDay===ctx.today) return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,'本次保留其余到期项，原日期不变'));
-        return perform('recall', null, { fromContinue: true });
+        const skipped=Array.isArray(d.skipped)?d.skipped:[];
+        if(skipped.length)new Notice(`本轮先做其余可复习的到期项；暂缓 ${skipped.length} 项并保留原日期：${skipped[0].reason}${skipped.length>1?'；其余同理':''}`,14000);
+        return perform('recall', null, { fromContinue: true, ...(Array.isArray(d.skipDue)&&d.skipDue.length?{skipDue:d.skipDue}:{}) });
       }
       case 'feynmanMilestone': {
         const ans = await tp.system.suggester(
@@ -3813,6 +3827,7 @@ async function study(tp, presetAction) {
     const fm = fmOf(file);
     const isChapter = isChapterFile(file);
     const ctx = { ...baseCtx, filePath, fromContinue:opt.fromContinue===true };
+    const dueReady=availableDueReviews(due,opt.skipDue);
     if (projectDir !== null && opt.fromContinue !== undefined) { ctx.prep = await readPrep(app, projectDir); ctx.envLine = envLine(ctx.prep); }
     if (action === 'readingChapter') {
       const chapters = await readingChapters(app, projectDir, file);
@@ -4095,7 +4110,11 @@ async function study(tp, presetAction) {
         return;
       }
     }
-    if (action === 'recall' && (opt.fromPreLesson || !due.length)) {
+    if(action==='recall'&&!opt.fromPreLesson&&due.length&&!dueReady.length){
+      new Notice('本次到期复习均保留原排期；相关补讲或延迟检验完成后再做。',10000);
+      return;
+    }
+    if (action === 'recall' && (opt.fromPreLesson || !dueReady.length)) {
       if (LEDGER && (opt.fromPreLesson || skill)) {
         const quizFiles = await Promise.all(app.vault.getMarkdownFiles()
           .filter((f) => f.path.startsWith(rel('测验/')) && !f.path.includes('/.题库/'))
@@ -4114,8 +4133,8 @@ async function study(tp, presetAction) {
       }
       ctx.recallMode = 'knowledge';
     }
-    if (action === 'recall' && due.length && !ctx.recallMode) {
-      const batchDue = due.slice(0, S.reviewCap);
+    if (action === 'recall' && dueReady.length && !ctx.recallMode) {
+      const batchDue = dueReady.slice(0, S.reviewCap);
       const choice = opt.fromContinue ? 'go' : await tp.system.suggester(
         [
           `🔁 开始本次复习（${batchDue.length} 项）`,
@@ -4124,7 +4143,7 @@ async function study(tp, presetAction) {
         ],
         ['go', 'skip', 'cards'],
         false,
-        `到期复习（共 ${due.length} 项）—— 时间紧张可先跳过或改刷卡片`
+        `到期复习（共 ${dueReady.length} 项）—— 时间紧张可先跳过或改刷卡片`
       );
       if (!choice) return;
       if (choice === 'cards') { markCardsSeen(projectDir, today, 'review'); return reviewCards(tp, app, Notice, projectDir, name, today); }
@@ -4681,7 +4700,13 @@ async function qualityGateLocked(app, Notice, ctx, file, includeOwn = true, opti
     }
     new Notice(`正在自动检查「${node.file.basename}」的教学材料，你无需选择章节或逐项操作。`,6000);
     const checked=await reviewTeaching(null,app,Notice,ctx,node.file,{openReport:false,lockHeld:options.lockHeld});
-    if(!checked)return false;
+    if(!checked){
+      if(options && typeof options==='object'){
+        options.held=true;
+        options.heldReason='本次自动核验未完成；先继续阅读现有材料，稍后重试，原记录与排期保留';
+      }
+      return false;
+    }
     if(!checked.valid){
       if(await openBlockingLesson(app,Notice,ctx,file,checked.pending||[]))return false;
       await prepareCoverageRepair(app,Notice,ctx,node.file,checked,file,options);

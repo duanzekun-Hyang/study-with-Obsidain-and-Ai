@@ -138,8 +138,9 @@ async function inspect(app, ctx, file, COV) {
     if(!goal||fix.expectedName!==goal.name||typeof fix.name!=='string'||fix.name.trim().length<8||typeof fix.reason!=='string')throw Error('目标校正与当前章节不匹配，请复核：'+id);
     goal.originalName=goal.name;goal.name=fix.name;goal.correction=fix.reason;
   }
-  const sourceText = material(text) + (original === null ? '' : '\n原书材料\n' + original.replace(/\r/g, '').trim())
-    +(binding?.notes||[]).map(n=>'\n补讲材料 '+n.path+'\n'+n.body).join('');
+  const coreSourceText = material(text) + (original === null ? '' : '\n原书材料\n' + original.replace(/\r/g, '').trim());
+  const noteSegments=(binding?.notes||[]).map(n=>'\n补讲材料 '+n.path+'\n'+n.body);
+  const sourceText = coreSourceText + noteSegments.join('');
   const teachingText=teachingEvidence(material(text))+(original===null?'':'\n原书材料\n'+teachingEvidence(original.replace(/\r/g,'').trim()))
     +(binding?.notes||[]).map(n=>'\n补讲材料 '+n.path+'\n'+teachingEvidence(n.body)).join('');
   const prerequisite = (text.replace(/\r/g, '').match(/^## 前置回顾\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m)?.[1] || '').trim()+(binding?'\n绑定先修：'+JSON.stringify(binding.prerequisites):'');
@@ -148,7 +149,8 @@ async function inspect(app, ctx, file, COV) {
   if(!Array.isArray(gapItems))throw Error('教学疑点格式损坏');
   const pending=gapItems.filter(g=>g.origin==='curriculum-audit'&&g.sourceLesson===file.path&&g.required!==false&&g.status==='待补讲');
   const remediation=gapItems.filter(g=>g.origin==='curriculum-audit'&&g.sourceLesson===file.path&&g.required!==false&&['待延迟验证','独立验证通过'].includes(g.status));
-  let key = digest(JSON.stringify({sourceText, targets, prerequisite, standard, scope:scope.fingerprint, version:3}));
+  const keyOf=(src)=>digest(JSON.stringify({sourceText:src, targets, prerequisite, standard, scope:scope.fingerprint, version:3}));
+  let key = keyOf(sourceText);
   // 只兼容仍涵盖全部当前目标的旧核验；不批量改写旧记录或迫使未变章节重新调用 AI。
   const legacyMaterial=[...text.replace(/\r/g,'').matchAll(/^## ([^\n]+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)]
     .filter(m=>/^(讲义|实操任务|原文|导读|阅读块|示范)/.test(m[1])).map(m=>m[0].trimEnd()).join('\n');
@@ -160,7 +162,7 @@ async function inspect(app, ctx, file, COV) {
   if(record && binding && record.hash!==key){
     const previous=sourceText.replace(/^(> \[!question\]- ⏸ 停一下自测（不计分）)：([^\n]+)\n(?=> )/gm,'$1\n> $2\n>\n');
     if(previous!==sourceText){
-      const prior=digest(JSON.stringify({sourceText:previous,targets,prerequisite,standard,scope:scope.fingerprint,version:3}));
+      const prior=keyOf(previous);
       if(prior===record.hash)key=prior;
     }
   }
@@ -169,27 +171,44 @@ async function inspect(app, ctx, file, COV) {
   // policy; preserve old reviews and all positive, unchanged teaching evidence.
   const policyStale=!!record && record.reviewPolicy!==REVIEW_POLICY && record.targets?.some(t=>t.covered===false && /(?:实际|运行|执行|验收|通过|作答|独立完成)[^。；\n]*(?:证据|记录|结果)|实操通过状态/.test((t.reason||'')+' '+(t.quote||'')));
   const recordCurrent = record && !policyStale && (record.hash === key || record.hash === legacyHash);
-  const targetCovered=(g)=>!!recordCurrent && Array.isArray(record.targets) && record.targets.some((r)=>r && r.id===g.id && r.covered===true && typeof r.quote === 'string' && r.quote.trim().length >= 12 && sourceText.includes(r.quote)&&teachingText.includes(r.quote));
-  const uncoveredTargets=targets.filter((g)=>!targetCovered(g));
+  // Adding a new bound supplement can only add teaching evidence; it cannot make
+  // an older covered target stop being covered. Recognize a previous review if
+  // its exact hash matches the current material with a strict prefix of notes.
+  // Source/target/standard/prerequisite edits still fail this check.
+  const additiveRecord=(()=>{
+    if(!record||!binding||recordCurrent||policyStale)return false;
+    for(let n=0;n<noteSegments.length;n++){
+      const candidate=coreSourceText+noteSegments.slice(0,n).join('');
+      const previous=candidate.replace(/^(> \[!question\]- ⏸ 停一下自测（不计分）)：([^\n]+)\n(?=> )/gm,'$1\n> $2\n>\n');
+      if(keyOf(candidate)===record.hash||(previous!==candidate&&keyOf(previous)===record.hash))return true;
+    }
+    return false;
+  })();
+  const coverageBasis=!!recordCurrent||additiveRecord;
+  const recordCovers=(g)=>!!record&&Array.isArray(record.targets)&&record.targets.some((r)=>r && r.id===g.id && r.covered===true && typeof r.quote === 'string' && r.quote.trim().length >= 12 && sourceText.includes(r.quote)&&teachingText.includes(r.quote));
+  const targetCovered=(g)=>!!recordCurrent&&recordCovers(g);
+  const missingTargets=targets.filter((g)=>!recordCovers(g));
   // 已确认补讲的目标有两种合法状态：仍待延迟检验，或已通过独立检验。
   // 覆盖记录保持原判，不因学习者通过而倒推成“正文已经教清”。
   const targetAwaiting=(g)=>remediation.some((gap)=>gap.status==='待延迟验证'&&Array.isArray(gap.verificationTargets)&&gap.verificationTargets.some((t)=>t&&t.id===g.id));
   const targetPassed=(g)=>remediation.some((gap)=>Array.isArray(gap.passedTargets)&&gap.passedTargets.some((t)=>t&&t.id===g.id));
-  const remediationPassed=recordCurrent && !pending.length && uncoveredTargets.length>0 && uncoveredTargets.every(targetPassed);
-  const awaitingVerification=recordCurrent && !pending.length && uncoveredTargets.length>0 && !remediationPassed &&
-    uncoveredTargets.every((g)=>targetPassed(g)||targetAwaiting(g)) && uncoveredTargets.some((g)=>!targetPassed(g));
+  const remediationPassed=coverageBasis && !pending.length && missingTargets.length>0 && missingTargets.every(targetPassed);
+  const awaitingVerification=coverageBasis && !pending.length && missingTargets.length>0 && !remediationPassed &&
+    missingTargets.every((g)=>targetPassed(g)||targetAwaiting(g)) && missingTargets.some((g)=>!targetPassed(g));
   const awaitingGaps=awaitingVerification
-    ? remediation.filter((gap)=>gap.status==='待延迟验证'&&Array.isArray(gap.verificationTargets)&&gap.verificationTargets.some((t)=>t&&t.id&&uncoveredTargets.some((g)=>!targetPassed(g)&&g.id===t.id)))
+    ? remediation.filter((gap)=>gap.status==='待延迟验证'&&Array.isArray(gap.verificationTargets)&&gap.verificationTargets.some((t)=>t&&t.id&&missingTargets.some((g)=>!targetPassed(g)&&g.id===t.id)))
     : [];
   const awaitingDue=awaitingVerification ? awaitingGaps.map((gap)=>gap.due).filter((d)=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')).sort()[0]||'' : '';
   const valid = !pending.length && recordCurrent && Array.isArray(record.targets) && record.targets?.length === targets.length && targets.length > 0
     && targets.every((g)=>targetCovered(g));
   const status = pending.length ? '待确认补讲（不改原成绩和进度）' : valid ? 'AI 核验通过'
-    : remediationPassed ? '补讲已通过独立检验（覆盖记录保留）' : !record ? '待教学核验'
+    : remediationPassed ? '补讲已通过独立检验（覆盖记录保留）'
+    : additiveRecord ? (awaitingVerification ? '已绑定补讲，待独立检验（原覆盖记录保留）' : '新增补讲后待复核覆盖')
+    : !record ? '待教学核验'
     : recordCurrent ? '教学覆盖有缺口' : '教材或必教目标已变化，待重新核验';
-  return {text, sourceText, teachingText, sourceLink, unit, targets, scope, binding,pending,hash:key, status, valid:!!valid, record,recordCurrent:!!recordCurrent,policyStale,
+  return {text, sourceText, teachingText, sourceLink, unit, targets, scope, binding,pending,hash:key, status, valid:!!valid, record,recordCurrent:!!recordCurrent,additiveRecord,policyStale,
     awaitingVerification:!!awaitingVerification,remediationPassed:!!remediationPassed,assessmentReady:!!valid||!!remediationPassed,
-    awaitingTargets:uncoveredTargets.map((g)=>g.id),awaitingDue};
+    awaitingTargets:missingTargets.map((g)=>g.id),awaitingDue};
 }
 function parseReview(out, snapshot) {
   const cleaned = out.trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'');
