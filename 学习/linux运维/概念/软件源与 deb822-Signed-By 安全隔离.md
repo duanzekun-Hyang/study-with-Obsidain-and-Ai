@@ -20,7 +20,7 @@ chapter_count: 2
 question_count: 1
 wrong_count: 1
 high_conf_wrong: 0
-weak_open: 2
+weak_open: 1
 card_count: 2
 qa_count: 0
 last_wrong: 2026-12-19
@@ -33,7 +33,7 @@ mastery: "待巩固"
 
 <!-- AUTO-INDEX:BEGIN 以下由「🗂️ 重建学习索引」自动生成，重建时会被覆盖，请勿手改 -->
 ## 📚 哪些章节讲到它（2）
-- 🎯 **主讲**：[[学习/linux运维/章节/09-软件包与软件源#二、Ubuntu 26.04（APT 3.1）核心变革：读懂 deb822 与 Signed-By 安全隔离|09 · 二、Ubuntu 26.04（APT 3.1）核心变…]]（提到 54 次）
+- 🎯 **主讲**：[[学习/linux运维/章节/09-软件包与软件源#二、Ubuntu 26.04（APT 3.1）核心变革：读懂 deb822 与 Signed-By 安全隔离|09 · 二、Ubuntu 26.04（APT 3.1）核心变…]]（提到 55 次）
 - 🔗 也涉及：[[学习/linux运维/章节/11-综合实战服务器体检手工版#实操任务|11 · 实操任务]]（提到 9 次）
 
 ## ❌ 错题与半对题（1）
@@ -44,8 +44,8 @@ mastery: "待巩固"
 ## ✅ 答对的题（0）
 - 暂无
 
-## 🩹 薄弱点记录（待巩固 2 / 共 2）
-- 🔴 [L09-任务1] 第 09 课实操任务1未通过（deb822 软件源与核心包盘点准确）：缺失或未填 SourceFile; 缺失或未填 SourceFormat; 缺失或未填 SuiteCodename; 缺失或未填 PrimaryURI; 缺失或未填 SsOwnerPkg; 缺失或未填 RhelEquivalentCmd; 缺失或未填 WhySignedBy; SourceFormat 应为 deb822; SsOwnerPkg 应为 iproute2;（2026-12-19 · 待巩固）
+## 🩹 薄弱点记录（待巩固 1 / 共 2）
+- 🟢 [L09-任务1] 第 09 课实操任务1未通过（deb822 软件源与核心包盘点准确）：缺失或未填 SourceFile; 缺失或未填 SourceFormat; 缺失或未填 SuiteCodename; 缺失或未填 PrimaryURI; 缺失或未填 SsOwnerPkg; 缺失或未填 RhelEquivalentCmd; 缺失或未填 WhySignedBy; SourceFormat 应为 deb822; SsOwnerPkg 应为 iproute2;（2026-12-19 · 复验通过（交付））
 - 🔴 deb822 格式中 `URIs:` 填软件源地址、`Signed-By:` 绑定专属 GPG 公钥；`Signed-By:` 通过逐源公钥隔离取代全局信任的 `apt-key`，防止单一源私钥泄露危及全系统（2026-12-19 · 待巩固）
 
 ## 🃏 相关卡片（2）

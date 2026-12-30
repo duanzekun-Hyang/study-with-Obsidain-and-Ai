@@ -21,7 +21,7 @@ chapter_count: 4
 question_count: 1
 wrong_count: 1
 high_conf_wrong: 0
-weak_open: 2
+weak_open: 1
 card_count: 2
 qa_count: 0
 last_wrong: 2026-12-16
@@ -47,8 +47,8 @@ mastery: "待巩固"
 ## ✅ 答对的题（0）
 - 暂无
 
-## 🩹 薄弱点记录（待巩固 2 / 共 2）
-- 🔴 [L07-任务1] 第 07 课实操任务1未通过（disk-inventory.txt 完整记录了磁盘、容量、inode、Swap 与目录用量）：以下字段缺失或仍保留了尖括号占位符： RootDevice RootFS RootUsePct RootInodeUsePct HasDataDisk SwapType SwapSize PracticeTopDir。（2026-12-16 · 待巩固）
+## 🩹 薄弱点记录（待巩固 1 / 共 2）
+- 🟢 [L07-任务1] 第 07 课实操任务1未通过（disk-inventory.txt 完整记录了磁盘、容量、inode、Swap 与目录用量）：以下字段缺失或仍保留了尖括号占位符： RootDevice RootFS RootUsePct RootInodeUsePct HasDataDisk SwapType SwapSize PracticeTopDir。（2026-12-16 · 复验通过（交付））
 - 🔴 Swap 的作用是把暂时不用的冷内存页换出到磁盘、腾出物理内存以防 OOM Killer 杀进程，并非靠局部性提速；因磁盘远慢于内存，不能把 Swap 当物理内存跑重型服务，否则活跃页频繁换入换出（抖动）会卡死系统（2026-12-16 · 待巩固）
 
 ## 🃏 相关卡片（2）

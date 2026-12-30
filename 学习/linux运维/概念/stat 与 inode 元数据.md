@@ -25,7 +25,7 @@ chapter_count: 8
 question_count: 3
 wrong_count: 3
 high_conf_wrong: 0
-weak_open: 3
+weak_open: 2
 card_count: 2
 qa_count: 3
 last_wrong: 2026-12-18
@@ -42,7 +42,7 @@ mastery: "待巩固"
 - 🔗 也涉及：[[学习/linux运维/章节/05-SSH登录与密钥#实操任务|05 · 实操任务]]（提到 4 次）
 - 🔗 也涉及：[[学习/linux运维/章节/07-磁盘分区与挂载#二、容量排查双刃剑：df、du 与 inode 耗尽|07 · 二、容量排查双刃剑：df、du 与 inode 耗尽]]（提到 16 次）
 - 🔗 也涉及：[[学习/linux运维/章节/08-进程资源与信号#三、进程五态、信号机制与 kill -9 的两大免疫死角|08 · 三、进程五态、信号机制与 kill -9 的两大免疫…]]（提到 11 次）
-- 🔗 也涉及：[[学习/linux运维/章节/11-综合实战服务器体检手工版#一、新接手服务器「5 分钟手工体检 SOP」框架|11 · 一、新接手服务器「5 分钟手工体检 SOP」框架]]（提到 7 次）
+- 🔗 也涉及：[[学习/linux运维/章节/11-综合实战服务器体检手工版#一、新接手服务器「5 分钟手工体检 SOP」框架|11 · 一、新接手服务器「5 分钟手工体检 SOP」框架]]（提到 6 次）
 - 🔗 也涉及：[[学习/linux运维/章节/15-journalctl与logrotate#二、inode 与 logrotate 双策略上下分步拆解（核心必考）|15 · 二、inode 与 logrotate 双策略上下分…]]（未学）（提到 17 次）
 - 🔗 也涉及：[[学习/linux运维/章节/27-容器资源与日志排查#实操任务|27 · 实操任务]]（未学）（提到 3 次）
 - 🔗 也涉及：[[学习/linux运维/章节/29-分层排障方法#实操任务|29 · 实操任务]]（未学）（提到 4 次）
@@ -63,9 +63,9 @@ mastery: "待巩固"
 ## ✅ 答对的题（0）
 - 暂无
 
-## 🩹 薄弱点记录（待巩固 3 / 共 3）
+## 🩹 薄弱点记录（待巩固 2 / 共 3）
 - 🔴 `stat` 的 `%a` 是八进制权限、`%i` 是 inode 号；`namei` 只逐级列路径权限，不输出 inode（2026-12-02 · 待巩固）
-- 🔴 [L07-任务1] 第 07 课实操任务1未通过（disk-inventory.txt 完整记录了磁盘、容量、inode、Swap 与目录用量）：以下字段缺失或仍保留了尖括号占位符： RootDevice RootFS RootUsePct RootInodeUsePct HasDataDisk SwapType SwapSize PracticeTopDir。（2026-12-16 · 待巩固）
+- 🟢 [L07-任务1] 第 07 课实操任务1未通过（disk-inventory.txt 完整记录了磁盘、容量、inode、Swap 与目录用量）：以下字段缺失或仍保留了尖括号占位符： RootDevice RootFS RootUsePct RootInodeUsePct HasDataDisk SwapType SwapSize PracticeTopDir。（2026-12-16 · 复验通过（交付））
 - 🔴 磁盘有剩余容量却报 `No space left on device` 多为 inode 耗尽（用 `df -hi` 确认）；而 `df` 爆满但 `du` 远小于已用空间，多因已删除的大文件仍被进程占用句柄（内核 `i_count` 未归零），须重启对应进程释放数据块（2026-12-16 · 待巩固）
 
 ## 🃏 相关卡片（2）

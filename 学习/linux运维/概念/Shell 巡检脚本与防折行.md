@@ -17,13 +17,13 @@ chapters:
   - "[[学习/linux运维/章节/13-函数参数与退出码]]"
   - "[[学习/linux运维/章节/17-综合实战服务健康检查脚本]]"
 chapter_count: 5
-question_count: 7
-wrong_count: 6
+question_count: 8
+wrong_count: 7
 high_conf_wrong: 0
-weak_open: 1
+weak_open: 0
 card_count: 1
 qa_count: 0
-last_wrong: 2026-12-23
+last_wrong: 2026-12-30
 mastery: "待巩固"
 ---
 # Shell 巡检脚本与防折行
@@ -36,10 +36,14 @@ mastery: "待巩固"
 - 🎯 **主讲**：[[学习/linux运维/章节/07-磁盘分区与挂载#实操任务|07 · 实操任务]]（提到 29 次）
 - 🔗 也涉及：[[学习/linux运维/章节/08-进程资源与信号|08 · 进程资源与信号]]（提到 3 次）
 - 🔗 也涉及：[[学习/linux运维/章节/12-Shell变量条件与循环#实操任务|12 · 实操任务]]（提到 3 次）
-- 🔗 也涉及：[[学习/linux运维/章节/13-函数参数与退出码#一、防御性 Bash 三大核心机制：set -u、set -o pipefail 与慎用 set -e|13 · 一、防御性 Bash 三大核心机制：set -u、s…]]（未学）（提到 4 次）
+- 🔗 也涉及：[[学习/linux运维/章节/13-函数参数与退出码#一、防御性 Bash 三大核心机制：set -u、set -o pipefail 与慎用 set -e|13 · 一、防御性 Bash 三大核心机制：set -u、s…]]（提到 4 次）
 - 🔗 也涉及：[[学习/linux运维/章节/17-综合实战服务健康检查脚本#一、为什么需要 V1 → V2 → V3 渐进拼装？（工程思维拆解）|17 · 一、为什么需要 V1 → V2 → V3 渐进拼装？…]]（未学）（提到 3 次）
 
-## ❌ 错题与半对题（6）
+## ❌ 错题与半对题（7）
+> [!warning]- 13 读后 第3题 ⚠️ · 把握 5/5（2026-12-30）
+> 记录页：[[学习/linux运维/题目/13-函数参数与退出码 读后 20261229-1005 第3题|13 读后 第3题]]
+> ![[学习/linux运维/测验/13-函数参数与退出码 读后 20261229-1005#第 3 题]]
+
 > [!warning]- 12 读后 第1题 ⚠️ · 把握 3/5（2026-12-23）
 > 记录页：[[学习/linux运维/题目/12-Shell变量条件与循环 读后 20261223-2100 第1题|12 读后 第1题]]
 > ![[学习/linux运维/测验/12-Shell变量条件与循环 读后 20261223-2100#第 1 题]]
@@ -67,8 +71,8 @@ mastery: "待巩固"
 ## ✅ 答对的题（1）
 - [[学习/linux运维/题目/12-Shell变量条件与循环 读后 20261223-2100 第3题|12 读后 第3题]] ✅（2026-12-23）
 
-## 🩹 薄弱点记录（待巩固 1 / 共 1）
-- 🔴 [L07-任务3] 第 07 课实操任务3未通过（项目脚本 disk-audit.sh 已补全可执行且 disk-audit.out 巡检输出完整）：脚本里仍有未完成的 TODO 标记，请补全并删除 TODO 注释； disk-audit.out 缺少有效的 ROOT_DISK_USE=数字%； disk-audit.out 缺少有效的 ROOT_INODE_USE=数字%； disk-audit.out 缺少 SWAP_ACTIVE=yes； disk-audit.out 缺少 FSTAB_VERIFY=PASS； disk-audit.out 缺少「检查结束」汇总行；（2026-12-16 · 待巩固）
+## 🩹 薄弱点记录（待巩固 0 / 共 1）
+- 🟢 [L07-任务3] 第 07 课实操任务3未通过（项目脚本 disk-audit.sh 已补全可执行且 disk-audit.out 巡检输出完整）：脚本里仍有未完成的 TODO 标记，请补全并删除 TODO 注释； disk-audit.out 缺少有效的 ROOT_DISK_USE=数字%； disk-audit.out 缺少有效的 ROOT_INODE_USE=数字%； disk-audit.out 缺少 SWAP_ACTIVE=yes； disk-audit.out 缺少 FSTAB_VERIFY=PASS； disk-audit.out 缺少「检查结束」汇总行；（2026-12-16 · 复验通过（交付））
 
 ## 🃏 相关卡片（1）
 - 在 Shell 巡检脚本里，为何用 `df -P /` 而不是 `df -h /` 配合 `awk` 提取根分区使用率？怎么写才能拿到纯数字？
