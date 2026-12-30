@@ -198,7 +198,7 @@ function learningEvidenceView(progress, files, dir) {
       lines.push('- '+ref+' · '+fm.status+(status?'（进度表阶段：'+status+'）':'')+'，原进度待结算。');
       continue;
     }
-    if (fm.status!=='已完成') continue;
+    if (!['已完成','已结束（含教学疑点）'].includes(fm.status)) continue;
     const { results: grades } = reviewEvidence(fm, content);
     const score = scoreOf(grades);
     if (score.total && fm.score && score.text!==fm.score) lines.push('- '+ref+' · 历史 '+fm.score+'，正文判定 '+score.text+'，差异待核对。');
@@ -211,7 +211,11 @@ function learningEvidenceView(progress, files, dir) {
   const resolved = progress.split('\n').filter(l=>passed.some(no=>l.startsWith('| [L'+no+'-任务') && l.includes('/实操/'+no+'-验收结果]]')) && /待巩固/.test(l));
   if (resolved.length) lines.push('- 历史实操待巩固 '+resolved.length+' 条对应最新交付已通过，知识状态单独验证。');
   if (tasks.size) lines.unshift('- 有验收结果的课程中 '+passed.length+'/'+tasks.size+' 课交付通过。文件和语法检查只作为交付证据。');
-  return lines.length ? '\n## 学习记录核对\n\n'+lines.join('\n')+'\n' : '';
+  if (!lines.length) return '';
+  const history = lines.filter(line=>line.includes('差异待核对') || line.includes('历史日期保留'));
+  const current = lines.filter(line=>!history.includes(line));
+  if (history.length) current.push('\n> [!note]- 历史测验差异（'+history.length+' 份，原分数和排期保留）\n'+history.map(line=>'> '+line).join('\n'));
+  return '\n## 学习记录核对\n\n'+current.join('\n')+'\n';
 }
 
 function scoreOf(results) {
