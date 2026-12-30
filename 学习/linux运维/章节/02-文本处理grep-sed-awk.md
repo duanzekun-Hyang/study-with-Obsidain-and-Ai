@@ -552,7 +552,7 @@ flowchart TD
 - GNU Bash 手册 · 重定向：https://www.gnu.org/software/bash/manual/html_node/Redirections.html
 - GNU Bash 手册 · 管道：https://www.gnu.org/software/bash/manual/html_node/Pipelines.html
 - Ubuntu Server 文档：https://ubuntu.com/server/docs
-- 2026-11-14 复习（D+1）：[[学习/linux运维/测验/复习 20261113-2039]] 2/4
-- 2026-12-09 复习（D+3）：[[学习/linux运维/测验/复习 20261204-1132]] 3.5/7
-- 2026-12-23 复习（D+30）：[[学习/linux运维/测验/复习 20261223-1524]] 0.5/2
+- 2026-11-14 复习（D+1）：[[学习/linux运维/测验/复习 20261113-2039]] 1.5/3（本课第 1、3、5 题）
+- 2026-12-09 复习（D+3）：[[学习/linux运维/测验/复习 20261204-1132]] 1.5/3（本课第 1、4、7 题）
+- 2026-12-23 复习（D+30）：[[学习/linux运维/测验/复习 20261223-1524]] 0.5/1（本课第 1 题）
 - 2026-12-26 复习（D+7）：[[学习/linux运维/测验/复习 20261225-2234]] 4.5/6

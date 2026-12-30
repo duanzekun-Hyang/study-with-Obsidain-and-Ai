@@ -5,7 +5,7 @@ status: 读前
 project: "linux运维"
 mode: "skill"
 unit: "04"
-quiz_score: "2/4"
+quiz_score: "2.5/5"
 next_review: "2026-12-13"
 concepts:
   - "[[学习/linux运维/概念/sudo 与 sudoers 最小权限]]"
@@ -666,7 +666,7 @@ duanzekun@iZbp128c7gtbt4q4v14htmZ:/home$ sudo -u opsdeploy sudo -n /usr/bin/syst
 
 ## 测验记录
 
-- 2026-12-10 读后测验：[[学习/linux运维/测验/04-用户组与sudo 读后 20261210-1012]]（2/4）
+- 2026-12-10 读后测验：[[学习/linux运维/测验/04-用户组与sudo 读后 20261210-1012]]（2.5/5）
 - 2026-12-11 复习（D+1）：[[学习/linux运维/测验/复习 20261211-1500]] 1.5/4
 - 2026-12-17 复习（D+7）：[[学习/linux运维/测验/复习 20261217-1605]] 0/2
 - 2026-12-26 复习（D+3）：[[学习/linux运维/测验/复习 20261225-2234]] 4.5/6

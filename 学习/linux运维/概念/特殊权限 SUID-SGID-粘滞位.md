@@ -22,7 +22,7 @@ chapters:
 chapter_count: 5
 question_count: 6
 wrong_count: 6
-high_conf_wrong: 0
+high_conf_wrong: 1
 weak_open: 1
 card_count: 4
 qa_count: 3
@@ -43,7 +43,7 @@ mastery: "待巩固"
 - 🔗 也涉及：[[学习/linux运维/章节/16-cron与systemd-timer|16 · cron与systemd-timer]]（未学）（提到 3 次）
 
 ## ❌ 错题与半对题（6）
-> [!warning]- 复习 2026-12-27 第1题 ⚠️ · 把握 5/5（2026-12-27）
+> [!failure]- 复习 2026-12-27 第1题 ❌ · 把握 5/5 · 高把握错误（2026-12-27）
 > 记录页：[[学习/linux运维/题目/知识点巩固 20261226-1644 第1题|复习 2026-12-27 第1题]]
 > ![[学习/linux运维/测验/知识点巩固 20261226-1644#第 1 题]]
 
