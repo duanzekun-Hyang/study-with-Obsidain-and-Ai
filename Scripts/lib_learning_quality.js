@@ -251,10 +251,14 @@ async function dependencies(app, ctx, file, COV) {
 // Only the requested unit and its actual prerequisite chain; never the full course list.
 async function blockingPlan(app,ctx,file,COV,includeOwn=true) {
   const own=await inspect(app,ctx,file,COV),deps=await dependencies(app,ctx,file,COV);
-  const relevant=[...(deps.nodes||[]),...(includeOwn?[{file,snapshot:own}]:[])];
+  // Preserve whether a row is the requested lesson or one of its prerequisites.
+  // A prerequisite waiting for delayed verification is not a missing/stale review
+  // task for the requested lesson; it must not hijack that lesson's gate.
+  const relevant=[...(deps.nodes||[]).map(n=>({...n,own:false})),...(includeOwn?[{file,snapshot:own,own:true}]:[])];
   const pending=[],seen=new Set();
   for(const n of relevant)for(const gap of n.snapshot.pending||[])if(!seen.has(gap.id)){seen.add(gap.id);pending.push(gap);}
-  const technical=relevant.filter(n=>!n.snapshot.assessmentReady && !(n.snapshot.pending||[]).length);
+  const technical=relevant.filter(n=>!n.snapshot.assessmentReady && !(n.snapshot.pending||[]).length
+    && (n.own || !n.snapshot.awaitingVerification));
   return {own,deps,pending,technical,ready:(!includeOwn||own.assessmentReady)&&!deps.issues.length};
 }
 function validateQuizTargets(questions, profiles) {
