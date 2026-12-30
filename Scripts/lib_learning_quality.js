@@ -147,6 +147,7 @@ async function inspect(app, ctx, file, COV) {
   const gapItems=gapRaw===null?[]:JSON.parse(gapRaw);
   if(!Array.isArray(gapItems))throw Error('教学疑点格式损坏');
   const pending=gapItems.filter(g=>g.origin==='curriculum-audit'&&g.sourceLesson===file.path&&g.required!==false&&g.status==='待补讲');
+  const remediation=gapItems.filter(g=>g.origin==='curriculum-audit'&&g.sourceLesson===file.path&&g.required!==false&&['待延迟验证','独立验证通过'].includes(g.status));
   let key = digest(JSON.stringify({sourceText, targets, prerequisite, standard, scope:scope.fingerprint, version:3}));
   // 只兼容仍涵盖全部当前目标的旧核验；不批量改写旧记录或迫使未变章节重新调用 AI。
   const legacyMaterial=[...text.replace(/\r/g,'').matchAll(/^## ([^\n]+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)]
@@ -168,11 +169,27 @@ async function inspect(app, ctx, file, COV) {
   // policy; preserve old reviews and all positive, unchanged teaching evidence.
   const policyStale=!!record && record.reviewPolicy!==REVIEW_POLICY && record.targets?.some(t=>t.covered===false && /(?:实际|运行|执行|验收|通过|作答|独立完成)[^。；\n]*(?:证据|记录|结果)|实操通过状态/.test((t.reason||'')+' '+(t.quote||'')));
   const recordCurrent = record && !policyStale && (record.hash === key || record.hash === legacyHash);
+  const targetCovered=(g)=>!!recordCurrent && Array.isArray(record.targets) && record.targets.some((r)=>r && r.id===g.id && r.covered===true && typeof r.quote === 'string' && r.quote.trim().length >= 12 && sourceText.includes(r.quote)&&teachingText.includes(r.quote));
+  const uncoveredTargets=targets.filter((g)=>!targetCovered(g));
+  // 已确认补讲的目标有两种合法状态：仍待延迟检验，或已通过独立检验。
+  // 覆盖记录保持原判，不因学习者通过而倒推成“正文已经教清”。
+  const targetAwaiting=(g)=>remediation.some((gap)=>gap.status==='待延迟验证'&&Array.isArray(gap.verificationTargets)&&gap.verificationTargets.some((t)=>t&&t.id===g.id));
+  const targetPassed=(g)=>remediation.some((gap)=>Array.isArray(gap.passedTargets)&&gap.passedTargets.some((t)=>t&&t.id===g.id));
+  const remediationPassed=recordCurrent && !pending.length && uncoveredTargets.length>0 && uncoveredTargets.every(targetPassed);
+  const awaitingVerification=recordCurrent && !pending.length && uncoveredTargets.length>0 && !remediationPassed &&
+    uncoveredTargets.every((g)=>targetPassed(g)||targetAwaiting(g)) && uncoveredTargets.some((g)=>!targetPassed(g));
+  const awaitingGaps=awaitingVerification
+    ? remediation.filter((gap)=>gap.status==='待延迟验证'&&Array.isArray(gap.verificationTargets)&&gap.verificationTargets.some((t)=>t&&t.id&&uncoveredTargets.some((g)=>!targetPassed(g)&&g.id===t.id)))
+    : [];
+  const awaitingDue=awaitingVerification ? awaitingGaps.map((gap)=>gap.due).filter((d)=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')).sort()[0]||'' : '';
   const valid = !pending.length && recordCurrent && Array.isArray(record.targets) && record.targets?.length === targets.length && targets.length > 0
-    && targets.every((g) => record.targets.some((r)=>r && r.id===g.id && r.covered===true && typeof r.quote === 'string' && r.quote.trim().length >= 12 && sourceText.includes(r.quote)&&teachingText.includes(r.quote)));
-  const status = pending.length ? '待确认补讲（不改原成绩和进度）' : valid ? 'AI 核验通过' : !record ? '待教学核验'
+    && targets.every((g)=>targetCovered(g));
+  const status = pending.length ? '待确认补讲（不改原成绩和进度）' : valid ? 'AI 核验通过'
+    : remediationPassed ? '补讲已通过独立检验（覆盖记录保留）' : !record ? '待教学核验'
     : recordCurrent ? '教学覆盖有缺口' : '教材或必教目标已变化，待重新核验';
-  return {text, sourceText, teachingText, sourceLink, unit, targets, scope, binding,pending,hash:key, status, valid:!!valid, record,recordCurrent:!!recordCurrent,policyStale};
+  return {text, sourceText, teachingText, sourceLink, unit, targets, scope, binding,pending,hash:key, status, valid:!!valid, record,recordCurrent:!!recordCurrent,policyStale,
+    awaitingVerification:!!awaitingVerification,remediationPassed:!!remediationPassed,assessmentReady:!!valid||!!remediationPassed,
+    awaitingTargets:uncoveredTargets.map((g)=>g.id),awaitingDue};
 }
 function parseReview(out, snapshot) {
   const cleaned = out.trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'');
@@ -218,7 +235,7 @@ async function dependencies(app, ctx, file, COV) {
         const check = await inspect(app, ctx, parent, COV);
         const row = progress.split('\n').find(l=>l.match(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/)?.[1]?.replace(/\.md$/,'')===parent.path.replace(/\.md$/,''));
         const status = row ? row.split('|')[2].trim() : app.metadataCache.getFileCache(parent)?.frontmatter?.status;
-        if (!check.valid) issues.push({ link, reason: check.status });
+        if (!check.assessmentReady && !check.awaitingVerification) issues.push({ link, reason: check.status });
         else if (!/^(已测验|复习中|已掌握|已完成)$/.test(status || '')) issues.push({ link, reason: '前置学习尚无完成记录' });
         nodes.push({file:parent,snapshot:check});
       }
@@ -237,14 +254,14 @@ async function blockingPlan(app,ctx,file,COV,includeOwn=true) {
   const relevant=[...(deps.nodes||[]),...(includeOwn?[{file,snapshot:own}]:[])];
   const pending=[],seen=new Set();
   for(const n of relevant)for(const gap of n.snapshot.pending||[])if(!seen.has(gap.id)){seen.add(gap.id);pending.push(gap);}
-  const technical=relevant.filter(n=>!n.snapshot.valid && !(n.snapshot.pending||[]).length);
-  return {own,deps,pending,technical,ready:(!includeOwn||own.valid)&&!deps.issues.length};
+  const technical=relevant.filter(n=>!n.snapshot.assessmentReady && !(n.snapshot.pending||[]).length);
+  return {own,deps,pending,technical,ready:(!includeOwn||own.assessmentReady)&&!deps.issues.length};
 }
 function validateQuizTargets(questions, profiles) {
   if(!questions.length || !profiles.length) throw Error('测验缺少已核验目标');
   questions.forEach((question,i)=>{
     const profile=profiles.length===1?profiles[0]:profiles[i];
-    if(!profile || !profile.valid) throw Error('出题来源尚未通过当前版本教学核验');
+    if(!profile || (!profile.valid && !profile.remediationPassed)) throw Error('出题来源尚未通过当前版本教学核验');
     const before=question.split(/^\*\*我的回答/m)[0];
     const ids=[...before.matchAll(/(?:知识点|目标)[：:]\s*([A-Z][A-Z0-9.-]*(?:\s*[,，、]\s*[A-Z][A-Z0-9.-]*)*)/g)].flatMap(m=>m[1].split(/\s*[,，、]\s*/));
     const allowed=new Set(profile.targets.map(g=>g.id));

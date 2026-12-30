@@ -233,7 +233,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.3.0';
+const VERSION = 'v4.3.1';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -490,7 +490,8 @@ async function checkQuizSources(app, ctx, text) {
     const lesson = app.vault.getAbstractFileByPath(source.path);
     if (!lesson || !source.path.startsWith(ctx.projectDir?ctx.projectDir+'/章节/':'章节/')) throw Error('试卷来源章节缺失');
     const current = await Q.inspect(app,ctx,lesson,COV);
-    if (!current.valid || source.hash!==current.hash || (!fm.teaching_gap && (await Q.dependencies(app,ctx,lesson,COV)).issues.length))
+    const ready=current.assessmentReady||(!!fm.teaching_gap&&current.awaitingVerification);
+    if (!ready || source.hash!==current.hash || (!fm.teaching_gap && (await Q.dependencies(app,ctx,lesson,COV)).issues.length))
       throw Error('出题后材料、目标或先修发生变化，已保留回答和原排期，暂停结算');
   }
 }
@@ -522,7 +523,7 @@ async function resumeSettlement(app,Notice,ctx,file) {
     if(!lesson)throw Error('结算来源章节缺失；原批改结果已保留');
     if(!fm.study_sources){
       const Q=learningQuality(app);
-      if (!(await Q.inspect(app,ctx,lesson,COV)).valid || (await Q.dependencies(app,ctx,lesson,COV)).issues.length) {
+      if (!(await Q.inspect(app,ctx,lesson,COV)).assessmentReady || (await Q.dependencies(app,ctx,lesson,COV)).issues.length) {
         new Notice('关联材料待核对，批改已保留。需要时从原课手动核验一次。',9000);
         return;
       }
@@ -1111,7 +1112,7 @@ async function settleQuiz(app, ctx, file, aiBody) {
           const lesson=app.vault.getAbstractFileByPath(item.sourceLesson);
           if(!lesson)throw Error('复测来源章节缺失');
           const own=await learningQuality(app).inspect(app,ctx,lesson,COV);
-          if(!own.valid || !own.targets.some(t=>t.id===target.id&&t.name===target.name))throw Error('复测目标已变化，保留原回答与排期');
+          if((!own.assessmentReady&&!own.awaitingVerification) || !own.targets.some(t=>t.id===target.id&&t.name===target.name))throw Error('复测目标已变化，保留原回答与排期');
         }
       }
       const date=evidenceQuestions[0]?.evidence.events.find(e=>e.kind==='normal')?.studyDate;
@@ -1155,7 +1156,7 @@ async function settleQuiz(app, ctx, file, aiBody) {
     const Q = learningQuality(app);
     const verified = await Q.inspect(app, ctx, lesson, COV);
     const deps = await Q.dependencies(app, ctx, lesson, COV);
-    if (!verified.valid || deps.issues.length) throw Error('教材或先修项需要重新核验，请完成核验后重新结算');
+    if (!verified.assessmentReady || deps.issues.length) throw Error('教材或先修项需要重新核验，请完成核验后重新结算');
   }
   if (fm.study_sources && kind==='读后' && !chapter)throw Error('读后测验缺少章节关联');
 
@@ -3379,6 +3380,37 @@ async function gatherInfo(app, ctx, filePath) {
   };
 }
 
+function verificationHoldReason(note,snapshot) {
+  const count=(snapshot.awaitingTargets||[]).length||1;
+  const due=snapshot.awaitingDue||'';
+  return `「${note.basename}」有 ${count} 个目标已补讲、待独立检验${due?'（'+due+'）':''}，相关评分仍暂停；可先继续阅读或实操`;
+}
+
+// 复习批次的前置检查：只提前转交仍可推进的门禁。
+// 缺记录/材料修订会在出题动作里自动核验，不在这里多拦一次；
+// 待补讲要先打开已有材料，待延迟检验则保留排期并回到本地阅读。
+// 两种情况原本点“继续学习”都会反复停在同一个地方。
+async function recallReadiness(app,ctx,info) {
+  const due=(info.due||[]).slice(0,Number(info.reviewCap)||S.reviewCap||6);
+  if(!due.length)return {status:'ready'};
+  const Q=learningQuality(app);
+  let pendingNote=null,heldReason='';
+  for(const item of due){
+    const note=app.vault.getAbstractFileByPath(String(item.link||'').replace(/\.md$/,'')+'.md');
+    if(!note)return {status:'held',reason:'复习来源章节缺失，保留原排期；先继续阅读现有材料'};
+    const snap=await Q.inspect(app,ctx,note,COV);
+    const deps=await Q.dependencies(app,ctx,note,COV);
+    const depPending=(deps.nodes||[]).flatMap((n)=>n.snapshot.pending||[]);
+    if((snap.pending&&snap.pending.length)||depPending.length){if(!pendingNote)pendingNote=note;continue;}
+    if(snap.awaitingVerification&&!heldReason){
+      heldReason=verificationHoldReason(note,snap);
+    }
+  }
+  if(pendingNote)return {status:'pending',note:pendingNote};
+  if(heldReason)return {status:'held',reason:heldReason};
+  return {status:'ready'};
+}
+
 // 教学门禁也是下一步任务；提示和执行共用同一个决策。
 async function learningDecision(app, ctx, info) {
   // 进行中的卷子在环境探测、中断提醒、到期任务之前恢复，保留活动原卷。
@@ -3447,13 +3479,27 @@ async function learningDecision(app, ctx, info) {
   }
   if (d.kind==='recall' && checkpoint?.recallDay===ctx.today)
     return localRoute(app,ctx,info,'本次复习已安排，其他排期保留');
+  if (d.kind==='recall') {
+    const ready = await recallReadiness(app,ctx,info);
+    if(ready.status==='pending'){
+      rememberQualityTarget(ctx,ready.note);
+      return {kind:'quality',file:ready.note,label:'继续当前步骤所需补讲'};
+    }
+    if(ready.status==='held') return localRoute(app,ctx,info,ready.reason);
+    return d;
+  }
   if (!['review', 'skimReview'].includes(d.kind) || !d.file) return d;
   const Q = learningQuality(app);
   const own = await Q.inspect(app, ctx, d.file, COV);
   const deps = await Q.dependencies(app, ctx, d.file, COV);
-  if (!own.valid || deps.issues.length) { rememberQualityTarget(ctx,d.file);return {
-    kind: 'quality', file: d.file,
-    label: own.pending?.length || deps.nodes?.some(n=>n.snapshot.pending?.length) ? '继续当前步骤所需补讲' : '由助手检查当前步骤的教学材料',
+  const pending = own.pending?.length || deps.nodes?.some(n=>n.snapshot.pending?.length);
+  if (pending) { rememberQualityTarget(ctx,d.file);return {
+    kind: 'quality', file: d.file, label: '继续当前步骤所需补讲',
+  }; }
+  if (own.awaitingVerification && !deps.issues.length)
+    return localRoute(app,ctx,info,verificationHoldReason(d.file,own));
+  if (!own.assessmentReady || deps.issues.length) { rememberQualityTarget(ctx,d.file);return {
+    kind: 'quality', file: d.file, label: '由助手检查当前步骤的教学材料',
   }; }
   return d;
 }
@@ -3586,7 +3632,13 @@ async function followLearning(tp, app, Notice, ctx, perform) {
       case 'settle': return perform('gapSettle', d.file);
       case 'quality': {
         try {
-          if(await qualityGate(app, Notice, ctx, d.file))continue;
+          const qopt={};
+          if(await qualityGate(app, Notice, ctx, d.file, true, qopt))continue;
+          if(qopt.held){
+            // 不再把“同一道门已确认无法自动推进”当作下一步返回；
+            // 保留原课、记录和延迟检验日期，直接进入可阅读的本地材料。
+            return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,qopt.heldReason||'相关评分仍暂停，先继续阅读现有材料'));
+          }
           return;
         }catch(e){
           await saveRoute(app,ctx,{interrupted:true}).catch(()=>{});
@@ -4017,7 +4069,11 @@ async function study(tp, presetAction) {
     if (action === 'review' || action === 'skimReview') {
       if (!isChapter) { new Notice('请先打开要检查的章节笔记'); return; }
       const no = (file.basename.match(/^(\d+)/) || [])[1];
-      if (!(await qualityGate(app, Notice, ctx, file))) return;
+      const qopt={};
+      if (!(await qualityGate(app, Notice, ctx, file, true, qopt))) {
+        if(qopt.held)return openLocalStep(app,Notice,ctx,localRoute(app,ctx,await gatherInfo(app,ctx,ctx.filePath),qopt.heldReason||'相关评分仍暂停，先继续阅读现有材料'));
+        return;
+      }
       if (!(await gate(tp, app, Notice, ctx, 'review', { unitNo: no ? Number(no) : null }))) return;
       if (!summaryWritten(await app.vault.read(file))) { await app.workspace.getLeaf(true).openFile(file); new Notice('「我的总结」还是空的：合上讲义，用自己的话写 5 行左右再提交', 8000); return; }
     }
@@ -4467,10 +4523,23 @@ async function prepareCoverageRepair(app,Notice,ctx,file,snapshot,resume=file,op
     // A changed material hash is not a new learning gap. Stop the feedback loop;
     // do not change coverage to true or fabricate a learner completion.
     await app.workspace.getLeaf(true).openFile(resume);
+    if (options && typeof options === 'object') {
+      options.held = true;
+      options.heldReason = snapshot.awaitingVerification
+        ? verificationHoldReason(file,snapshot)
+        : '这些目标已有补讲记录，已停止重复生成；先继续阅读或实操，原记录与排期保留';
+    }
     new Notice('这些目标已有补讲记录，本次已停止重复生成；你可以继续阅读和实操。相关评分仍暂停，已有确认和延迟检验日期保留。',12000);
     return false;
   }
-  if(!failed.length){new Notice('当前材料还不能支持评分；助手已定位到本课，不需要检查其他章节。原记录保留。',10000);return false;}
+  if(!failed.length){
+    if (options && typeof options === 'object') {
+      options.held = true;
+      options.heldReason = '当前教学门槛还不能支持评分；先继续阅读或实操，原记录与排期保留';
+    }
+    new Notice('当前材料还不能支持评分；助手已定位到本课，不需要检查其他章节。原记录保留。',10000);
+    return false;
+  }
   if(!options.lockHeld && window.__studyBusy.has(ctx.projectDir)){new Notice('正在处理当前项目，请稍候；无需选择其他章节。');return false;}
   if(!options.lockHeld)window.__studyBusy.add(ctx.projectDir);
   try {
@@ -4588,10 +4657,13 @@ async function fixSelfTestsInNote(app,note){
 
 async function qualityGate(app, Notice, ctx, file, includeOwn = true, options={}) {
   window.__studyBusy=window.__studyBusy||new Set();
-  if(!options.lockHeld && window.__studyBusy.has(ctx.projectDir)){new Notice('本项目正在处理当前任务，请稍候；不会重复启动核验或补讲。');return false;}
-  if(!options.lockHeld)window.__studyBusy.add(ctx.projectDir);
-  try{return await qualityGateLocked(app,Notice,ctx,file,includeOwn,{...options,lockHeld:true});}
-  finally{if(!options.lockHeld)window.__studyBusy.delete(ctx.projectDir);}
+  const ownsLock=!options.lockHeld;
+  if(ownsLock && window.__studyBusy.has(ctx.projectDir)){new Notice('本项目正在处理当前任务，请稍候；不会重复启动核验或补讲。');return false;}
+  if(ownsLock)window.__studyBusy.add(ctx.projectDir);
+  // Keep the caller's object so an unresolved gate can report “转本地阅读” back to navigation.
+  const runOptions=Object.assign(options,{lockHeld:true});
+  try{return await qualityGateLocked(app,Notice,ctx,file,includeOwn,runOptions);}
+  finally{if(ownsLock)window.__studyBusy.delete(ctx.projectDir);}
 }
 async function qualityGateLocked(app, Notice, ctx, file, includeOwn = true, options={}) {
   const Q=learningQuality(app);
@@ -4621,6 +4693,10 @@ async function qualityGateLocked(app, Notice, ctx, file, includeOwn = true, opti
   if(await openBlockingLesson(app,Notice,ctx,file,plan.pending))return false;
   const report=await qualityReport(app,ctx,file);
   await app.workspace.getLeaf(true).openFile(report.file);
+  if (options && typeof options === 'object') {
+    options.held = true;
+    options.heldReason = '当前步骤还有材料或先修未就绪；先继续阅读，原进度与排期保留';
+  }
   new Notice('当前步骤还有材料缺失、先修未学习或依赖冲突，已只列出相关问题；原进度保留，不需要检查其他章节。',12000);
   return false;
 }
@@ -4689,7 +4765,7 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action, options={})
       const source=app.vault.getAbstractFileByPath(item.sourceLesson);
       if(!source)throw Error('复测来源课程缺失');
       let current=await learningQuality(app).inspect(app,ctx,source,COV);const target=gap.nextTarget(item);
-      if(!current.valid){
+      if(!current.assessmentReady&&!current.awaitingVerification){
         if(await openBlockingLesson(app,Notice,ctx,source,current.pending||[]))return;
         if(!current.recordCurrent){
           const checked=await reviewTeaching(null,app,Notice,ctx,source,{openReport:false,lockHeld:true});
@@ -4775,7 +4851,7 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action, options={})
       if(sourceProfile){
         const Q=learningQuality(app);
         const fresh=await Q.inspect(app,ctx,sourceProfile.file,COV);
-        if(!fresh.valid||fresh.hash!==sourceProfile.hash)
+        if((!fresh.assessmentReady&&!fresh.awaitingVerification)||fresh.hash!==sourceProfile.hash)
           throw Error('复测出题期间材料或先修已变化，排期保留');
       }
       const ex = extractRubric(questions[0], 1);
@@ -5094,10 +5170,15 @@ async function executeAction(app, Notice, tp, action, ctx, file) {
         }
         const profile=await Q.inspect(app,ctx,wanted[i],COV);
         const deps=await Q.dependencies(app,ctx,wanted[i],COV);
-        if(!profile.valid || deps.issues.length) {
-          if(!await qualityGate(app,Notice,ctx,wanted[i],true,{lockHeld:true})) { if(waitNotice)waitNotice.hide();return; }
+        if(!profile.assessmentReady || deps.issues.length) {
+          const qopt={lockHeld:true};
+          if(!await qualityGate(app,Notice,ctx,wanted[i],true,qopt)) {
+            if(waitNotice)waitNotice.hide();
+            if(qopt.held)return openLocalStep(app,Notice,ctx,localRoute(app,ctx,await gatherInfo(app,ctx,ctx.filePath),qopt.heldReason||'相关评分仍暂停，先继续阅读现有材料'));
+            return;
+          }
           Object.assign(profile,await Q.inspect(app,ctx,wanted[i],COV));
-          if(!profile.valid)throw Error('教材已变化，请按继续学习接续');
+          if(!profile.assessmentReady)throw Error('教材已变化，请按继续学习接续');
         }
         if(ctx.recallMode==='knowledge' && action==='recall') profile.targets=profile.targets.filter(g=>g.id===ctx.recallKnowledge[i].id);
         if(!profile.targets.length) throw Error('出题目标没有正文覆盖依据');
@@ -5219,7 +5300,7 @@ async function executeAction(app, Notice, tp, action, ctx, file) {
       const Q=learningQuality(app);
       for(const profile of ctx.assessmentProfiles || []) {
         const current=await Q.inspect(app,ctx,profile.file,COV);
-        if(!current.valid || current.hash!==profile.hash || (await Q.dependencies(app,ctx,profile.file,COV)).issues.length) throw Error('出题期间教材或标准已变化，请重新核验');
+        if(!current.assessmentReady || current.hash!==profile.hash || (await Q.dependencies(app,ctx,profile.file,COV)).issues.length) throw Error('出题期间教材或标准已变化，请重新核验');
       }
       if(!CORE.parseRecallBank(rawQuestions.join('\n'),rawQuestions.length)) throw Error('题目结构、题号、题干或得分点不完整');
       Q.validateQuizTargets(rawQuestions,ctx.assessmentProfiles||[]);
