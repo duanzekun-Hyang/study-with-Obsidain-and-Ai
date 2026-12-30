@@ -269,7 +269,7 @@ function parseQuizQuestions(quizPath, md, options={}) {
     if (sec.includes('<!-- STUDY_TEACHING_GAP -->') || /^> \[!(?:abstract|warning)\] (?:⏳ )?第 \d+ 题(?:批改中|这次没批改上)/m.test(sec)) continue;
     const ansIdx = sec.search(/^\*\*我的回答/m);
     const qtext = (ansIdx === -1 ? sec : sec.slice(0, ansIdx)).trim();
-    const judges = [...sec.matchAll(/^>\s*\[!(success|warning|failure)\]/gm)];
+    const judges = [...sec.matchAll(/^>\s*\[!(success|warning|failure)\](?![ \t]*(?:✍️?[ \t]*)?高把握错因归因|[ \t]*(?:⏳ )?第 \d+ 题(?:批改中|这次没批改上))/gm)];
     if (!judges.length) continue;
     const lastJ = judges[judges.length - 1];
     const judge = JUDGE_MAP[lastJ[1]];

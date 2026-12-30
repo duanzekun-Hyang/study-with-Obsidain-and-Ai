@@ -82,7 +82,7 @@ function parseRecallBank(body, expected) {
 }
 
 function judgeOf(text) {
-  const m = String(text || '').match(/^>\s*\[!(success|warning|failure)\]/m);
+  const m = String(text || '').match(/^>\s*\[!(success|warning|failure)\](?![ \t]*(?:✍️?[ \t]*)?高把握错因归因|[ \t]*(?:⏳ )?第 \d+ 题(?:批改中|这次没批改上))/m);
   return m ? JUDGE[m[1]] : null;
 }
 
@@ -93,12 +93,125 @@ function parseQuizResults(content) {
   heads.forEach((h, i) => {
     const sec = text.slice(h.index, i + 1 < heads.length ? heads[i + 1].index : undefined).split(/^## 测验总结/m)[0];
     if (sec.includes('<!-- STUDY_TEACHING_GAP -->')) return;
-    const js = [...sec.matchAll(/^>\s*\[!(success|warning|failure)\]/gm)];
+    const js = [...sec.matchAll(/^>\s*\[!(success|warning|failure)\](?![ \t]*(?:✍️?[ \t]*)?高把握错因归因|[ \t]*(?:⏳ )?第 \d+ 题(?:批改中|这次没批改上))/gm)];
     if (!js.length) return;
     const cs = [...sec.matchAll(/^把握：([1-5])\/5\s*$/gm)];
     out.push({ q: Number(h[1]), judge: JUDGE[js[js.length - 1][1]], conf: cs.length ? Number(cs[cs.length - 1][1]) : null });
   });
   return out;
+}
+
+// 分数、完成排期、独立掌握分别取证。排期必须能追溯到唯一一道题。
+function reviewEvidence(fm, content) {
+  const all = parseQuizResults(content);
+  if (fm.kind !== '复习') return { results: all, review: [] };
+  const count = Number(fm.review_questions);
+  const mapped = Number.isSafeInteger(count) && count > 0;
+  const seen = new Set();
+  const results = all.filter(r => r.conf && r.q >= 1 && (!mapped || r.q <= count));
+  for (const r of results) {
+    if (seen.has(r.q)) return {results:results.filter(x=>results.filter(y=>x.q===y.q).length===1),review:[]};
+    seen.add(r.q);
+  }
+  const review = [];
+  if (Array.isArray(fm.review) && mapped && fm.review.length === count &&
+      (!fm.review_mode || ['calendar','skipped'].includes(fm.review_mode)) && !fm.teaching_gap) {
+    const headings = [...content.matchAll(/^## 第\s*(\d+)\s*题/gm)].map(m=>Number(m[1]));
+    if (headings.some((q,i)=>q!==i+1) || headings.length>count) return { results, review };
+    const rows = fm.review.map(line => String(line).split('|'));
+    const keys = rows.map(([link,which,date]) => [link.replace(/\.md$/,''),which,date].join('|'));
+    for (const result of results) {
+      const index = result.q - 1;
+      const [link, which, date] = rows[index];
+      if (rows[index].length !== 3 || !link || !/^D\+\d+(?:\(旧\))?$/.test(which) ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(date) || keys.indexOf(keys[index]) !== keys.lastIndexOf(keys[index])) continue;
+      review.push({ link, which, date, mode: fm.review_mode || 'calendar', question: result.q,
+        itemScore: scoreOf([result]).text });
+    }
+  }
+  return { results, review };
+}
+
+function redoFeedback(results, questions) {
+  const first = results.find(r => r.q === 1);
+  const graded = questions.find(q => q.qno === 1);
+  if (!first || !graded) return '- **独立重做**：本次缺少完整判定。';
+  if (!graded.independent) return '- **反馈后重做**：保留判分，独立性证据不足。';
+  return '- **反馈后重做**：' + (first.judge === '✅' ? '本次变式答对，延迟检验沿用原排期。' : '本次仍有缺口，随原复习再看。');
+}
+
+function practiceEvidence(text, number) {
+  const body = String(text || '').replace(/\r/g,'').trim();
+  if (/^(?:# 第.*课验收结果|.*通过[：:]?\s*\d+\s*\/\s*\d+)/m.test(body) && (body.match(/^# 第/gm)||[]).length!==1) return null;
+  const header = body.match(/^# 第\s*(\d+)\s*课验收结果\s*$/m);
+  const sums = [...body.matchAll(/^-\s*通过[：:]?\s*(\d+)\s*\/\s*(\d+)\s*$/gm)];
+  if (!header || Number(header[1]) !== Number(number) || sums.length !== 1) return null;
+  const [, pass, total] = sums[0].map(Number);
+  const tasks = [...body.matchAll(/^-\s*(✅|❌)\s*任务\s*(\d+)[：:]/gm)];
+  const ids = tasks.map(t=>Number(t[2]));
+  // 旧课的一项任务可拆为多个检查点，必须全部通过才能关闭该任务。
+  if (!total || pass > total || tasks.length !== total || tasks.filter(t=>t[1]==='✅').length !== pass ||
+      ids[0]!==1 || ids.some((id,i)=>i && id!==ids[i-1] && id!==ids[i-1]+1)) return null;
+  if (body.split('\n').filter(l=>/^-\s*(?:✅|❌)/.test(l)).length!==total) return null;
+  const checks = body.match(/^- 行为验证：.*$/gm) || [];
+  const behavior = checks.length===1 && /^- 行为验证：通过（受控输入）$/m.test(body) && pass===total;
+  return { pass, total, tasks, behavior };
+}
+
+function reconcilePractice(rows, body, number, source) {
+  const check = practiceEvidence(body,number);
+  if (!check) return rows;
+  const unit = String(number).padStart(2,'0');
+  return rows.map(row=>{
+    if (!row.includes(source) || !/\|\s*待巩固\s*\|\s*$/.test(row)) return row;
+    const matches = check.tasks.filter(t=>row.startsWith('| [L'+unit+'-任务'+t[2]+']'));
+    if(!matches.length || matches.some(t=>t[1]!=='✅')) return row;
+    return row.replace(/待巩固(?=\s*\|\s*$)/, '复验通过（交付）');
+  });
+}
+
+function learningEvidenceView(progress, files, dir) {
+  const lines = [];
+
+  const tasks = new Map();
+  const statuses = new Map(parseProgressRows(progress).map(r=>[r.link,r.status]));
+  for (const {path,content} of files) {
+    const name = dir ? path.slice(dir.length+1) : path;
+    const report = name.match(/^实操\/(\d+)-验收结果\.md$/);
+    if (report) {
+      const result=practiceEvidence(content,report[1]);
+      if (result) {
+        tasks.set(report[1],result);
+        if (result.behavior) lines.push('- 第 '+report[1]+' 课 · 受控输入行为通过，独立迁移另计。');
+      }
+      continue;
+    }
+    const fm = parseFrontmatter(content);
+    const ref = '[['+path.slice(0,-3)+'|'+name.split('/').pop().slice(0,-3)+']]';
+    if (/^轮次\//.test(name) && fm.status==='已完成' && /^\|.*\|\s*未作答\s*\|/m.test(content)) {
+      lines.push('- '+ref+' · 材料已完成，表内仍有未作答项。');
+    }
+    if (fm.type!=='测验' || !/^测验\/[^/]+\.md$/.test(name)) continue;
+    if (['进行中','待结算'].includes(fm.status)) {
+      const chapter=String(fm.chapter||'').replace(/^\[\[|\]\]$/g,'').split('|')[0];
+      const status=statuses.get(chapter);
+      lines.push('- '+ref+' · '+fm.status+(status?'（进度表阶段：'+status+'）':'')+'，原进度待结算。');
+      continue;
+    }
+    if (fm.status!=='已完成') continue;
+    const { results: grades } = reviewEvidence(fm, content);
+    const score = scoreOf(grades);
+    if (score.total && fm.score && score.text!==fm.score) lines.push('- '+ref+' · 历史 '+fm.score+'，正文判定 '+score.text+'，差异待核对。');
+    if (fm.kind==='复习') {
+      const size=(content.split('\n---')[0].match(/^\s*- .*\|D\+/gm)||[]).length;
+      if (size>grades.length && !fm.review_questions) lines.push('- '+ref+' · 原计划 '+size+' 项，正文仅 '+grades.length+' 道有判定，历史日期保留。');
+    }
+  }
+  const passed = [...tasks].filter(([,t])=>t.pass===t.total).map(([no])=>no);
+  const resolved = progress.split('\n').filter(l=>passed.some(no=>l.startsWith('| [L'+no+'-任务') && l.includes('/实操/'+no+'-验收结果]]')) && /待巩固/.test(l));
+  if (resolved.length) lines.push('- 历史实操待巩固 '+resolved.length+' 条对应最新交付已通过，知识状态单独验证。');
+  if (tasks.size) lines.unshift('- 有验收结果的课程中 '+passed.length+'/'+tasks.size+' 课交付通过。文件和语法检查只作为交付证据。');
+  return lines.length ? '\n## 学习记录核对\n\n'+lines.join('\n')+'\n' : '';
 }
 
 function scoreOf(results) {
@@ -210,11 +323,13 @@ function settleProgressText(progress, o) {
   } else {
     const { col, gap } = buildReviewColMap(o.reviewDays);
     for (const r of o.review || []) {
+      if (o.requireQuestion && (!Number.isInteger(r.question) || r.question<1 || !r.date || !r.itemScore)) continue;
       const i = rowIdx(r.link);
       if (i === -1) continue;
       const c = c10(cellsOf(lines[i]));
       const k = reviewSlot(c, col[r.which], r);
-      if (!k) continue;
+      if (!k || (o.requireQuestion && (c[k].trim().slice(0,10)>o.today ||
+          (r.mode!=='skipped' && col[r.which]!==k)))) continue;
       const dateOnly = c[k].trim().slice(0, 10);
       c[k] = ` ${dateOnly} ✅ `;
       if (dateOnly < o.today) {
@@ -228,7 +343,7 @@ function settleProgressText(progress, o) {
       // 只有该课在薄弱点表中也没有待巩固项时，才允许标为「已掌握」
       const chUnit = (norm(r.link).split('/').pop().match(/^(\d+)/) || [])[1];
       const hasOpenWeak = chUnit && lines.some((l) => /^\|/.test(l) && /待巩固/.test(l) && new RegExp(`/${chUnit}-`).test(l));
-      c[2] = done && o.evidenceVerified === true && !(o.weak || []).length && !hasOpenWeak ? ' 已掌握 ' : ' 复习中 ';
+      c[2] = done && (o.requireQuestion ? r.independentPass === true : o.evidenceVerified === true) && !(o.weak || []).length && !hasOpenWeak ? ' 已掌握 ' : ' 复习中 ';
       lines[i] = c.join('|'); changed.push(r.link);
       completedReviews.push({ ...r, date: dateOnly });
     }
@@ -643,7 +758,7 @@ Object.assign(lib_core, {
   getBookMeta,
   extractRubric,
   judgeOf,
-  parseQuizResults,
+  parseQuizResults, reviewEvidence, redoFeedback, practiceEvidence, reconcilePractice, learningEvidenceView,
   parseRecallBank,
   scoreOf,
   parseEndSections,

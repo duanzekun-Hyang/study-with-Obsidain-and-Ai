@@ -218,9 +218,10 @@ function parseQuiz(path, md) {
     const qLines = qPart.split('\n').slice(1).filter((l) => /^>/.test(l)).map((l) => l.replace(/^>\s?/, ''));
     const qtypeM = qLines.join('\n').match(/题型[：:]\s*([^\n（(]+)/);
     const qtext = qLines.filter((l) => !/^\[!question\]/.test(l)).join('\n').trim();
-    const judges = [...sec.matchAll(/^>\s*\[!(success|warning|failure)\]/gm)];
+    const judges = [...sec.matchAll(/^>\s*\[!(success|warning|failure)\](?![ \t]*(?:✍️?[ \t]*)?高把握错因归因|[ \t]*(?:⏳ )?第 \d+ 题(?:批改中|这次没批改上))/gm)];
     const confs = [...sec.matchAll(/^把握[：:]\s*([1-5])\s*\/\s*5/gm)];
-    const lastJ = judges.length ? judges[judges.length - 1] : null;
+    const paused=sec.includes('<!-- STUDY_TEACHING_GAP -->');
+    const lastJ = !paused && judges.length ? judges[judges.length - 1] : null;
     const feedback = lastJ ? sec.slice(lastJ.index).split(/\n(?!>)/)[0] : '';
     return {
       qno: Number(h[1]),
