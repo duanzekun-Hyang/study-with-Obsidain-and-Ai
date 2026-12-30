@@ -504,5 +504,34 @@
     ],
     "completed": "2026-12-30",
     "due": "2027-01-02"
+  },
+  {
+    "id": "coverage-3a6ce00bc093028c05f3",
+    "origin": "curriculum-audit",
+    "sourceLesson": "学习/linux运维/章节/09-软件包与软件源.md",
+    "quiz": "学习/linux运维/章节/09-软件包与软件源.md",
+    "qno": 1,
+    "question": "只检验补讲目标并换新场景",
+    "mode": "skill",
+    "created": "2026-12-30",
+    "status": "待补讲",
+    "lesson": "学习/linux运维/补讲/自动补讲-coverage-3a6ce00bc093028c05f3.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 1,
+    "verificationTargets": [
+      {
+        "id": "LX-102.4-01",
+        "name": "Debian/Ubuntu 软件包管理（`apt` 与 `dpkg` 两层分工、查询、安装、卸载、清理）"
+      },
+      {
+        "id": "GOAL-0",
+        "name": "能用 `dpkg -S` 反查任意命令属于哪个安装包，用 `apt-cache policy` 看包版本与来源仓库"
+      },
+      {
+        "id": "GOAL-6",
+        "name": "在生产服务器上，执行 `apt update` 和 `apt upgrade` 有什么本质区别？为什么严禁把 `apt upgrade -y` 写进每天自动跑的定时任务里？"
+      }
+    ]
   }
 ]
