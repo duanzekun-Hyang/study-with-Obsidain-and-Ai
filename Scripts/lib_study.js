@@ -233,7 +233,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.3.3';
+const VERSION = 'v4.3.4';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -434,6 +434,11 @@ function snapshot(app) {
 const bankPath = (quizPath) => quizPath.replace(/([^/]+)\.md$/, '.题库/$1.json');
 const rubricPath = (quizPath) => quizPath.replace(/([^/]+)\.md$/, '.题库/$1.rubrics.json');
 const settlementPath = quizPath => bankPath(quizPath).replace(/\.json$/,'.settlement.json');
+// Obsidian 可能在已结束的末行换行后留下输入缩进。仅忽略这个空白尾行，
+// 题目、回答、批改、代码行末及换行数量照常绑定；不改写试卷本身。
+function settlementText(text) {
+  return String(text).replace(/\r/g,'').replace(/\n[ \t]+$/, '\n');
+}
 function settlementFingerprint(text) {
   const normalized=String(text).replace(/\r/g,'');
   const header=normalized.match(/^---\n([\s\S]*?)\n---\n/)?.[1]||'';
@@ -450,7 +455,7 @@ const legacySettlementHash = text => require('crypto').createHash('sha256').upda
 // 仅容忍换行、脚本的批改清单同步。正文、来源、排期和已结算状态仍受保护。
 function sameSettlementContent(before, latest) {
   if (before===latest) return true;
-  if (settlementFingerprint(before)!==settlementFingerprint(latest)) return false;
+  if (settlementFingerprint(settlementText(before))!==settlementFingerprint(settlementText(latest))) return false;
   const original=parseFrontmatter(before), current=parseFrontmatter(latest);
   if (original.settled || current.settled || original.status!==current.status) return false;
   const metadata = text => String(text).replace(/\r/g,'').match(/^---\n([\s\S]*?)\n---\n/)?.[1] || '';
@@ -462,9 +467,15 @@ function sameSettlementContent(before, latest) {
   return grades(before).every(row=>after.includes(row));
 }
 function matchesPending(record,text) {
-  if(record.afterSummary && record.afterSummary===settlementFingerprint(text))return true;
-  return record.version===2 ? record.hash===settlementFingerprint(text) :
-    record.version===undefined && record.hash===legacySettlementHash(text);
+  const fingerprint=settlementFingerprint(text);
+  if(record.afterSummary===fingerprint)return true;
+  // 无版本的缓存只绑定正文，继续要求原值严格一致。
+  if(record.version!==2)return record.version===undefined && record.hash===legacySettlementHash(text);
+  if(record.hash===fingerprint)return true;
+  const clean=settlementText(text);
+  if(clean===text)return false;
+  const normalized=settlementFingerprint(clean);
+  return record.hash===normalized || record.afterSummary===normalized;
 }
 // Grade placeholders are technical state, never a graded answer.
 function pendingGrade(text) {
@@ -500,7 +511,7 @@ async function queueSettlement(app,ctx,file,body) {
   const p=settlementPath(file.path),dir=p.slice(0,p.lastIndexOf('/'));
   await flushEditors(app,file);
   const text=await readLatest(app,file);
-  const hash=settlementFingerprint(text);
+  const hash=settlementFingerprint(settlementText(text));
   const original=parseFrontmatter(text);
   if(original.settled || original.status==='已完成' || original.status==='待结算')throw Error('试卷已进入结算流程，保留首份反馈');
   if(!(await app.vault.adapter.exists(dir)))await app.vault.createFolder(dir);
@@ -533,7 +544,8 @@ async function resumeSettlement(app,Notice,ctx,file) {
   window.__studyBusy.add(ctx.projectDir);
   try{
     const latest=await readLatest(app,file);
-    if(parseFrontmatter(latest).status!=='待结算'||latest!==text)return;
+    if(parseFrontmatter(latest).status!=='待结算'){new Notice('试卷状态已更新，已保留最新进度。');return;}
+    if(!sameSettlementContent(text,latest))throw Error('试卷在接续时发生变化，请核对原卷，原回答和排期已保留');
     let pending=null;const p=settlementPath(file.path);
     if(await app.vault.adapter.exists(p)){
       pending=JSON.parse(await app.vault.adapter.read(p));
@@ -4282,7 +4294,16 @@ async function study(tp, presetAction) {
   const action = presetAction && projectDir !== null ? presetAction : await tp.system.suggester(visible.map((i) => i[0]), visible.map((i) => i[1]), false, '学习助手（Esc 取消）');
   if (!action) return selection;
   try { await perform(action, null); }
-  catch (e) { await logIssue(app, baseCtx, `菜单「${action}」`, e, '先继续学'); new Notice('⚠️ 出了点工具问题，已记进「待修清单」，可以先继续学', 8000); }
+  catch (e) {
+    const settling=action==='gapSettle'||(action==='continue'&&navDecision?.kind==='settle');
+    if (settling) {
+      new Notice('测验结算暂停。'+e.message,12000);
+      await logIssue(app,baseCtx,'测验结算',e,'保留原卷与已存批改，核对变化后再结算');
+    } else {
+      await logIssue(app,baseCtx,'菜单「'+action+'」',e,'先继续学');
+      new Notice('⚠️ 出了点工具问题，已记进「待修清单」，可以先继续学',8000);
+    }
+  }
   return selection;
 }
 

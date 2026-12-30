@@ -5,6 +5,7 @@ mode: 通俗解释
 source: "[[学习/linux运维/补讲/范围核验-01-路径环境与链接|范围核验-01-路径环境与链接]]"
 created: 2026-12-30 18:45
 reviewed: false
+concepts: []
 ---
 ## 原文
 > 变量赋值 `NAME=value` 只改变当前 Shell；`export NAME` 才把变量交给随后启动的子进程。`env` 用来查看传给程序的环境。关掉终端后是否保留，取决于启动文件，而不是执行过 export

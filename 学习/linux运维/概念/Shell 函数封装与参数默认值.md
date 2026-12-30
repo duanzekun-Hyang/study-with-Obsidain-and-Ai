@@ -20,7 +20,7 @@ question_count: 3
 wrong_count: 2
 high_conf_wrong: 0
 weak_open: 0
-card_count: 1
+card_count: 3
 qa_count: 0
 last_wrong: 2026-12-30
 mastery: "待巩固"
@@ -52,8 +52,10 @@ mastery: "待巩固"
 ## 🩹 薄弱点记录（待巩固 0 / 共 1）
 - 🟢 在 `UsePAM yes` 环境下做 SSH 加固须显式写入 `KbdInteractiveAuthentication no`，既堵住 PAM 键盘交互认证旁路，又保证配置自包含、不依赖发行版默认值（2026-12-12 · 已巩固）
 
-## 🃏 相关卡片（1）
+## 🃏 相关卡片（3）
 - 在 UsePAM yes 的服务器上，为何本机默认已是 no 仍要在 SSH 加固片段里显式写 KbdInteractiveAuthentication no？
+- 在开启 `set -u` 的脚本里，如何安全给可选第 3 个参数设默认值 `80`？
+- Bash 脚本报错后执行 `exit 1`，为什么用法提示仍可能进入 `stdout`？
 
 ## ❓ 相关提问（0）
 - 暂无
