@@ -494,68 +494,65 @@
     ]
   },
   "学习/linux运维/章节/09-软件包与软件源.md": {
-    "hash": "d86c6c652c3cdd9c4dd6fdaad93b2ce456631fb23c66c47a7712ed26fe0863f7",
+    "hash": "948226749cd703bee8525647b4705187c49e661e5d76deb9278467b4023acd1f",
     "targets": [
       {
         "id": "LX-102.3-01",
-        "covered": true,
-        "quote": "材概括成所有机器强制只接受一种格式。\n\n共享库像程序启动所需配件：`ldconfig` 维护系统加载器缓存，相关路径配置影响库查找。仅对可信程序查看依赖；不要把未知来源可执行文件当练习对象运行 `ldd`。实际排错还需区别缺文件、版本和架构，不根据一条 command not found 判断整条依赖链。\n\n自测：文件已安装与文件只存在于软件仓库，应该查哪类索引？为什么教材的包版本示例不能当作你当前机器的版本？\n\n共享库的搜索还涉及运行时加载器的规则、缓存和 /etc/ld.so.conf.d 等配置；LD_LIBRARY_PATH 是按进程传递的查找环境，不是“缺库就全局随便添加目录”。对可信的动态链接程序，ldd 的输出说明其解析到的依赖；静态程序、不同加载器或架构会有不同表现，不把一次输出当作全部故障原因",
-        "reason": "标准项对应的解释、用途和操作边界已在原讲义及绑定补讲中提供；可按引文定位，冷门/高危操作不冒充已完成的生产实操。"
+        "covered": false,
+        "quote": "`ldconfig` 维护系统加载器缓存，相关路径配置影响库查找。",
+        "reason": "补讲提到缓存、配置目录和 ldd 的使用边界，但没有解释共享库加载时如何查找路径，也没有给出 ldd、ldconfig 与 /etc/ld.so.conf.d 的操作示范，尚不足以支撑该目标。"
       },
       {
         "id": "LX-102.4-01",
-        "covered": true,
-        "quote": "**生活类比**：你要组装一台电脑，一个 `.deb` 安装包就像一个零件盒。\n- **`dpkg`（Debian Package，底层拆箱安装工）**：只管把你手头本地的 `.deb` 盒子拆开、把文件放到 `/usr/bin` 或 `/etc` 并记账，**它自己不会上网，也不懂去哪里找缺的螺丝（依赖库）**，缺依赖直接报错罢工。\n- **`apt`（Advanced Package Tool，高级包管理总管）**：先上网拉取软件源目录清单（`apt update`），算出某个软件需要的所有依赖树，一次性把主包和几十个依赖包全部下载下来，验完 GPG 数字签名后，**底层依然交给 `dpkg` 逐个拆箱安装**！",
-        "reason": "标准项对应的解释、用途和操作边界已在原讲义及绑定补讲中提供；可按引文定位，冷门/高危操作不冒充已完成的生产实操。"
+        "covered": false,
+        "quote": "`apt update` **仅刷新本地软件源索引缓存，不改动任何已装软件**",
+        "reason": "正文讲清 apt 与 dpkg 的分工，并示范查询；安装仅简述，卸载与清理缺少机制、命令和安全边界，未覆盖目标的完整范围。"
       },
       {
         "id": "GOAL-0",
-        "covered": true,
-        "quote": "**为什么存在与内部因果机制**：\n- **主角命令一：`dpkg` 与 `apt`**\n  - **它们为什么存在**：Linux 生态由成千上万个共享动态库组成，手工下载编译不仅耗时且极易陷入“依赖地狱”；`apt + dpkg` 实现了依赖自动求解、签名防篡改与干净卸载。\n  - **它们能做什么**：`apt update` **仅刷新本地软件源索引缓存，不改动任何已装软件**；`apt-cache policy <包>` 查看已装版本、候选版本与来源仓库；`dpkg -S <文件绝对路径>`（`-S` = search）反查文件归属包；`dpkg -L <包>`（`-L` = listfiles）列出该包往磁盘放了哪些文件；`dpkg-query -W -f='${Package}=${Version}\\n' <包名1> <包名2>`（`-",
-        "reason": "本课讲解、示范与任务要求提供相应学习支持；此处核验教学供给，不把任务勾选、示例输出或历史成绩当作独立完成证据。"
+        "covered": false,
+        "quote": "`dpkg -S <文件绝对路径>`（`-S` = search）反查文件归属包",
+        "reason": "已示范按已知绝对路径反查已安装文件，并讲解 apt-cache policy；但未教如何从任意命令名确定实际文件路径。补讲也明确未安装命令不在 dpkg 记录中，因此不能据此支持“任意命令”。"
       },
       {
         "id": "GOAL-1",
         "covered": true,
-        "quote": "**核心四字段拆解**：\n- `Types: deb`：二进制预编译包（`deb-src` 则是源码包）；\n- `URIs:`：软件源镜像地址（阿里云 ECS 内网通常自动配好高速内网源 `http://mirrors.cloud.aliyuncs.com/ubuntu`）；\n- `Suites:`：发行版代号与通道（本机 Ubuntu 26.04 代号为 **`resolute`**，对应 `resolute`、`resolute-updates`、`resolute-security` 安全补丁通道）；\n- `Components:`：软件仓库分区（`main` 官方核心、`universe` 社区维护、`restricted` 受限驱动、`multiverse` 非自由软件）；\n- `Signed-By:`：该源专属 GPG 公钥环路径（如 `",
-        "reason": "本课讲解、示范与任务要求提供相应学习支持；此处核验教学供给，不把任务勾选、示例输出或历史成绩当作独立完成证据。"
+        "quote": "`Signed-By:`：该源专属 GPG 公钥环路径（如 `/usr/share/keyrings/ubuntu-archive-keyring.gpg`）。",
+        "reason": "正文逐项解释 URIs、Suites、Components、Signed-By，并给出 deb822 配置示例和只读查看方法，足以支持读懂这四个字段。文中固定版本及“强制”表述另需按补讲校正。"
       },
       {
         "id": "GOAL-2",
         "covered": true,
-        "quote": "2. **任务 2：补全并部署 M2 项目包管理巡检脚本 `pkg-audit.sh`**\n   - 已在本库 `项目/scripts/pkg-audit.sh` 备好骨架，留有 **2 处 `# TODO`**：\n     - `TODO 1`：用 `dpkg -S /usr/bin/ss | awk -F: '{print $1}'` 提取 `/usr/bin/ss` 归属包名赋给 `SS_PKG`；\n     - `TODO 2`：用 `grep -m1 '^URIs:' /etc/apt/sources.list.d/ubuntu.sources | awk '{print $2}'` 提取主软件源 URI 赋给 `PRIMARY_URI`。\n   - 部署到 `~/practice/project/scripts/pkg-audit.sh`",
-        "reason": "本课讲解、示范与任务要求提供相应学习支持；此处核验教学供给，不把任务勾选、示例输出或历史成绩当作独立完成证据。"
+        "quote": "验收标准：脚本存在、可执行、通过 `bash -n`、无 `TODO`；`pkg-audit.out` 包含 `SOURCE_FORMAT=deb822`、`SS_PKG=iproute2`、`PRIMARY_URI=`、`NGINX_VER=` 与 `检查结束` 汇总行。",
+        "reason": "材料提供盘点字段、脚本两处补全示范、部署与语法检查步骤，以及两项任务的自动验收方法，具备完成任务所需的教学和检查依据。模板与折叠答案的 SuiteCodename、RhelEquivalentCmd 值不一致，实际填写仍须以本机和验收要求核对。"
       },
       {
         "id": "GOAL-3",
         "covered": true,
-        "quote": "**生活类比**：你要组装一台电脑，一个 `.deb` 安装包就像一个零件盒。\n- **`dpkg`（Debian Package，底层拆箱安装工）**：只管把你手头本地的 `.deb` 盒子拆开、把文件放到 `/usr/bin` 或 `/etc` 并记账，**它自己不会上网，也不懂去哪里找缺的螺丝（依赖库）**，缺依赖直接报错罢工。\n- **`apt`（Advanced Package Tool，高级包管理总管）**：先上网拉取软件源目录清单（`apt update`），算出某个软件需要的所有依赖树，一次性把主包和几十个依赖包全部下载下来，验完 GPG 数字签名后，**底层依然交给 `dpkg` 逐个拆箱安装**！",
-        "reason": "本课讲解、示范与任务要求提供相应学习支持；此处核验教学供给，不把任务勾选、示例输出或历史成绩当作独立完成证据。"
+        "quote": "先上网拉取软件源目录清单（`apt update`），算出某个软件需要的所有依赖树，一次性把主包和几十个依赖包全部下载下来",
+        "reason": "类比和因果说明已交代 dpkg 处理本地包、不负责取得缺失依赖，而 apt 从仓库取得包并处理依赖，足以解释通常选择 apt install 的原因。"
       },
       {
         "id": "GOAL-4",
-        "covered": true,
-        "quote": "载”。维护脚本不要无计划升级或重启业务。deb822 与 Signed-By 的使用要区分推荐格式、废弃功能和实际仍支持的格式，不能把某版教材概括成所有机器强制只接受一种格式。\n\n共享库像程序启动所需配件：`ldconfig` 维护系统加载器缓存，相关路径配置影响库查找。仅对可信程序查看依赖；不要把未知来源可执行文件当练习对象运行 `ldd`。实际排错还需区别缺文件、版本和架构，不根据一条 command not found 判断整条依赖链。\n\n自测：文件已安装与文件只存在于软件仓库，应该查哪类索引？为什么教材的包版本示例不能当作你当前机器的版本？\n\n共享库的搜索还涉及运行时加载器的规则、缓存和 /etc/ld.so.conf.d 等配置；LD_LIBRARY_PATH 是按进程传递的查找环境，不是“缺库就全局",
-        "reason": "旧问题绑定未经本次实机核实的固定版本与绝对废弃表述"
+        "covered": false,
+        "quote": "deb822 与 Signed-By 的使用要区分推荐格式、废弃功能和实际仍支持的格式，不能把某版教材概括成所有机器强制只接受一种格式。",
+        "reason": "补讲纠正了旧教材的绝对化说法，也说明仓库密钥的信任范围；但未示范如何核对实际 APT 版本、机器采用的配置格式及相关功能的支持状态，尚不能支撑完整目标。"
       },
       {
         "id": "GOAL-5",
         "covered": true,
-        "quote": "x` 是教学笔误，不是你的作答错误。\n\n尚未安装的命令不在本机 dpkg 记录里。可查询仓库 Contents 索引，例如 `apt-file search /usr/bin/ss`，但依赖 apt-file 工具、有效索引与仓库提供相关元数据；本次不自动安装或刷新索引。`apt-cache policy 包名` 只显示本地索引所知版本来源，不能证明镜像当前实时状态。\n\n`apt update` 更新索引，`apt upgrade` 处理可升级包，二者不能混同；“不下载软件包”不等于“完全没有网络下载”。维护脚本不要无计划升级或重启业务。deb822 与 Signed-By 的使用要区分推荐格式、废弃功能和实际仍支持的格式，不能把某版教材概括成所有机器强制只接受一种格式。\n\n共享库像程序启动所需配件：`ldco",
-        "reason": "本课讲解、示范与任务要求提供相应学习支持；此处核验教学供给，不把任务勾选、示例输出或历史成绩当作独立完成证据。"
+        "quote": "尚未安装的命令不在本机 dpkg 记录里。可查询仓库 Contents 索引，例如 `apt-file search /usr/bin/ss`",
+        "reason": "正文示范 dpkg -S 反查已有文件，补讲解释未安装文件为何查不到，并给出查询仓库 Contents 索引的办法及其前提，覆盖题目的两种情形。"
       },
       {
         "id": "GOAL-6",
-        "covered": true,
-        "quote": "`apt update` 更新索引，`apt upgrade` 处理可升级包，二者不能混同；“不下载软件包”不等于“完全没有网络下载”。维护脚本不要无计划升级或重启业务。deb822 与 Signed-By 的使用要区分推荐格式、废弃功能和实际仍支持的格式，不能把某版教材概括成所有机器强制只接受一种格式。",
-        "reason": "本课讲解、示范与任务要求提供相应学习支持；此处核验教学供给，不把任务勾选、示例输出或历史成绩当作独立完成证据。"
+        "covered": false,
+        "quote": "`apt update` 更新索引，`apt upgrade` 处理可升级包，二者不能混同；“不下载软件包”不等于“完全没有网络下载”。",
+        "reason": "材料说明了两条命令的基本区别，但只笼统提醒不要无计划升级或重启业务；没有讲清每天自动执行 apt upgrade -y 的具体风险及 -y 对确认环节的影响，不足以支撑题目要求的原因分析。"
       }
     ],
-    "reviewed": "2026-12-27",
-    "reviewer": "Codex",
-    "reviewMethod": "目标与具体原文核对；重点缺口补讲；非独立第三方教育效果验证",
-    "notMastery": true,
-    "pendingLearnerConfirmation": true,
+    "reviewPolicy": "teaching-material-v2",
+    "reviewed": "2026-12-30",
     "history": [
       {
         "hash": "afdc01f9edcbc11868ab4fe777b24ce7627e9d058f138956e8ca43f514fdba87",
@@ -610,6 +607,70 @@
           }
         ],
         "reviewed": "2026-12-27"
+      },
+      {
+        "hash": "d86c6c652c3cdd9c4dd6fdaad93b2ce456631fb23c66c47a7712ed26fe0863f7",
+        "targets": [
+          {
+            "id": "LX-102.3-01",
+            "covered": true,
+            "quote": "材概括成所有机器强制只接受一种格式。\n\n共享库像程序启动所需配件：`ldconfig` 维护系统加载器缓存，相关路径配置影响库查找。仅对可信程序查看依赖；不要把未知来源可执行文件当练习对象运行 `ldd`。实际排错还需区别缺文件、版本和架构，不根据一条 command not found 判断整条依赖链。\n\n自测：文件已安装与文件只存在于软件仓库，应该查哪类索引？为什么教材的包版本示例不能当作你当前机器的版本？\n\n共享库的搜索还涉及运行时加载器的规则、缓存和 /etc/ld.so.conf.d 等配置；LD_LIBRARY_PATH 是按进程传递的查找环境，不是“缺库就全局随便添加目录”。对可信的动态链接程序，ldd 的输出说明其解析到的依赖；静态程序、不同加载器或架构会有不同表现，不把一次输出当作全部故障原因",
+            "reason": "标准项对应的解释、用途和操作边界已在原讲义及绑定补讲中提供；可按引文定位，冷门/高危操作不冒充已完成的生产实操。"
+          },
+          {
+            "id": "LX-102.4-01",
+            "covered": true,
+            "quote": "**生活类比**：你要组装一台电脑，一个 `.deb` 安装包就像一个零件盒。\n- **`dpkg`（Debian Package，底层拆箱安装工）**：只管把你手头本地的 `.deb` 盒子拆开、把文件放到 `/usr/bin` 或 `/etc` 并记账，**它自己不会上网，也不懂去哪里找缺的螺丝（依赖库）**，缺依赖直接报错罢工。\n- **`apt`（Advanced Package Tool，高级包管理总管）**：先上网拉取软件源目录清单（`apt update`），算出某个软件需要的所有依赖树，一次性把主包和几十个依赖包全部下载下来，验完 GPG 数字签名后，**底层依然交给 `dpkg` 逐个拆箱安装**！",
+            "reason": "标准项对应的解释、用途和操作边界已在原讲义及绑定补讲中提供；可按引文定位，冷门/高危操作不冒充已完成的生产实操。"
+          },
+          {
+            "id": "GOAL-0",
+            "covered": true,
+            "quote": "**为什么存在与内部因果机制**：\n- **主角命令一：`dpkg` 与 `apt`**\n  - **它们为什么存在**：Linux 生态由成千上万个共享动态库组成，手工下载编译不仅耗时且极易陷入“依赖地狱”；`apt + dpkg` 实现了依赖自动求解、签名防篡改与干净卸载。\n  - **它们能做什么**：`apt update` **仅刷新本地软件源索引缓存，不改动任何已装软件**；`apt-cache policy <包>` 查看已装版本、候选版本与来源仓库；`dpkg -S <文件绝对路径>`（`-S` = search）反查文件归属包；`dpkg -L <包>`（`-L` = listfiles）列出该包往磁盘放了哪些文件；`dpkg-query -W -f='${Package}=${Version}\\n' <包名1> <包名2>`（`-",
+            "reason": "本课讲解、示范与任务要求提供相应学习支持；此处核验教学供给，不把任务勾选、示例输出或历史成绩当作独立完成证据。"
+          },
+          {
+            "id": "GOAL-1",
+            "covered": true,
+            "quote": "**核心四字段拆解**：\n- `Types: deb`：二进制预编译包（`deb-src` 则是源码包）；\n- `URIs:`：软件源镜像地址（阿里云 ECS 内网通常自动配好高速内网源 `http://mirrors.cloud.aliyuncs.com/ubuntu`）；\n- `Suites:`：发行版代号与通道（本机 Ubuntu 26.04 代号为 **`resolute`**，对应 `resolute`、`resolute-updates`、`resolute-security` 安全补丁通道）；\n- `Components:`：软件仓库分区（`main` 官方核心、`universe` 社区维护、`restricted` 受限驱动、`multiverse` 非自由软件）；\n- `Signed-By:`：该源专属 GPG 公钥环路径（如 `",
+            "reason": "本课讲解、示范与任务要求提供相应学习支持；此处核验教学供给，不把任务勾选、示例输出或历史成绩当作独立完成证据。"
+          },
+          {
+            "id": "GOAL-2",
+            "covered": true,
+            "quote": "2. **任务 2：补全并部署 M2 项目包管理巡检脚本 `pkg-audit.sh`**\n   - 已在本库 `项目/scripts/pkg-audit.sh` 备好骨架，留有 **2 处 `# TODO`**：\n     - `TODO 1`：用 `dpkg -S /usr/bin/ss | awk -F: '{print $1}'` 提取 `/usr/bin/ss` 归属包名赋给 `SS_PKG`；\n     - `TODO 2`：用 `grep -m1 '^URIs:' /etc/apt/sources.list.d/ubuntu.sources | awk '{print $2}'` 提取主软件源 URI 赋给 `PRIMARY_URI`。\n   - 部署到 `~/practice/project/scripts/pkg-audit.sh`",
+            "reason": "本课讲解、示范与任务要求提供相应学习支持；此处核验教学供给，不把任务勾选、示例输出或历史成绩当作独立完成证据。"
+          },
+          {
+            "id": "GOAL-3",
+            "covered": true,
+            "quote": "**生活类比**：你要组装一台电脑，一个 `.deb` 安装包就像一个零件盒。\n- **`dpkg`（Debian Package，底层拆箱安装工）**：只管把你手头本地的 `.deb` 盒子拆开、把文件放到 `/usr/bin` 或 `/etc` 并记账，**它自己不会上网，也不懂去哪里找缺的螺丝（依赖库）**，缺依赖直接报错罢工。\n- **`apt`（Advanced Package Tool，高级包管理总管）**：先上网拉取软件源目录清单（`apt update`），算出某个软件需要的所有依赖树，一次性把主包和几十个依赖包全部下载下来，验完 GPG 数字签名后，**底层依然交给 `dpkg` 逐个拆箱安装**！",
+            "reason": "本课讲解、示范与任务要求提供相应学习支持；此处核验教学供给，不把任务勾选、示例输出或历史成绩当作独立完成证据。"
+          },
+          {
+            "id": "GOAL-4",
+            "covered": true,
+            "quote": "载”。维护脚本不要无计划升级或重启业务。deb822 与 Signed-By 的使用要区分推荐格式、废弃功能和实际仍支持的格式，不能把某版教材概括成所有机器强制只接受一种格式。\n\n共享库像程序启动所需配件：`ldconfig` 维护系统加载器缓存，相关路径配置影响库查找。仅对可信程序查看依赖；不要把未知来源可执行文件当练习对象运行 `ldd`。实际排错还需区别缺文件、版本和架构，不根据一条 command not found 判断整条依赖链。\n\n自测：文件已安装与文件只存在于软件仓库，应该查哪类索引？为什么教材的包版本示例不能当作你当前机器的版本？\n\n共享库的搜索还涉及运行时加载器的规则、缓存和 /etc/ld.so.conf.d 等配置；LD_LIBRARY_PATH 是按进程传递的查找环境，不是“缺库就全局",
+            "reason": "旧问题绑定未经本次实机核实的固定版本与绝对废弃表述"
+          },
+          {
+            "id": "GOAL-5",
+            "covered": true,
+            "quote": "x` 是教学笔误，不是你的作答错误。\n\n尚未安装的命令不在本机 dpkg 记录里。可查询仓库 Contents 索引，例如 `apt-file search /usr/bin/ss`，但依赖 apt-file 工具、有效索引与仓库提供相关元数据；本次不自动安装或刷新索引。`apt-cache policy 包名` 只显示本地索引所知版本来源，不能证明镜像当前实时状态。\n\n`apt update` 更新索引，`apt upgrade` 处理可升级包，二者不能混同；“不下载软件包”不等于“完全没有网络下载”。维护脚本不要无计划升级或重启业务。deb822 与 Signed-By 的使用要区分推荐格式、废弃功能和实际仍支持的格式，不能把某版教材概括成所有机器强制只接受一种格式。\n\n共享库像程序启动所需配件：`ldco",
+            "reason": "本课讲解、示范与任务要求提供相应学习支持；此处核验教学供给，不把任务勾选、示例输出或历史成绩当作独立完成证据。"
+          },
+          {
+            "id": "GOAL-6",
+            "covered": true,
+            "quote": "`apt update` 更新索引，`apt upgrade` 处理可升级包，二者不能混同；“不下载软件包”不等于“完全没有网络下载”。维护脚本不要无计划升级或重启业务。deb822 与 Signed-By 的使用要区分推荐格式、废弃功能和实际仍支持的格式，不能把某版教材概括成所有机器强制只接受一种格式。",
+            "reason": "本课讲解、示范与任务要求提供相应学习支持；此处核验教学供给，不把任务勾选、示例输出或历史成绩当作独立完成证据。"
+          }
+        ],
+        "reviewed": "2026-12-27",
+        "reviewer": "Codex",
+        "reviewMethod": "目标与具体原文核对；重点缺口补讲；非独立第三方教育效果验证",
+        "notMastery": true,
+        "pendingLearnerConfirmation": true
       }
     ]
   },
