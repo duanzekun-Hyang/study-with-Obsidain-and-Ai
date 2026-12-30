@@ -233,7 +233,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.2.23';
+const VERSION = 'v4.2.25';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -361,8 +361,9 @@ function parseOutput(out) {
 
 // 在文件里替换/追加文字：文件正在编辑器里打开时走编辑器（不会吞掉你正在打的字）
 function editorsOf(app, file) {
+  if (!file?.path) return [];
   return app.workspace.getLeavesOfType ? app.workspace.getLeavesOfType('markdown')
-    .filter((l) => l.view && l.view.file && l.view.file.path === file.path && l.view.editor) : [];
+    .filter((l) => l?.view?.file?.path === file.path && l.view.editor) : [];
 }
 async function replaceInFile(app, file, oldStr, newStr) {
   for (const l of editorsOf(app, file)) {
@@ -445,6 +446,21 @@ function settlementFingerprint(text) {
   return require('crypto').createHash('sha256').update(clean).digest('hex');
 }
 const legacySettlementHash = text => require('crypto').createHash('sha256').update(String(text).replace(/\r/g,'').replace(/^---\n[\s\S]*?\n---\n/,'')).digest('hex');
+// Obsidian 写回最后一题的 results 和待结算状态时，编辑器与磁盘可短暂不同步。
+// 仅容忍换行、脚本的批改清单同步。正文、来源、排期和已结算状态仍受保护。
+function sameSettlementContent(before, latest) {
+  if (before===latest) return true;
+  if (settlementFingerprint(before)!==settlementFingerprint(latest)) return false;
+  const original=parseFrontmatter(before), current=parseFrontmatter(latest);
+  if (original.settled || current.settled || original.status!==current.status) return false;
+  const metadata = text => String(text).replace(/\r/g,'').match(/^---\n([\s\S]*?)\n---\n/)?.[1] || '';
+  const withoutGrades = text => metadata(text).replace(/^results:[^\n]*(?:\n[ \t]+-[^\n]*)*\n?/m,'').trim();
+  if (withoutGrades(before)!==withoutGrades(latest)) return false;
+  // 已有逐题记录只允许补齐，既有判定不能消失或被替换。
+  const grades = text => [...metadata(text).matchAll(/^[ \t]+- ["']?(\d+\|[^|\n]+\|\d*\|[^"'\n]*)["']?$/gm)].map(m=>m[1]);
+  const after=grades(latest);
+  return grades(before).every(row=>after.includes(row));
+}
 function matchesPending(record,text) {
   if(record.afterSummary && record.afterSummary===settlementFingerprint(text))return true;
   return record.version===2 ? record.hash===settlementFingerprint(text) :
@@ -495,7 +511,8 @@ async function queueSettlement(app,ctx,file,body) {
 }
 async function resumeSettlement(app,Notice,ctx,file) {
   if(window.__studyBusy.has(ctx.projectDir)){new Notice('请等待当前操作结束后再结算');return;}
-  const text=file&&await readLatest(app,file),fm=parseFrontmatter(text||'');
+  if(!file?.path){new Notice('未找到待结算试卷，保留原有批改和排期');return;}
+  const text=await readLatest(app,file),fm=parseFrontmatter(text||'');
   if(pendingGrade(text||'')){new Notice('还有中断的批改，按「继续学习」即可接续。');return;}
   if(fm.status!=='待结算'){new Notice('这份试卷无需重复结算，原有结果和排期保留');return;}
   // 恢复只用本地来源指纹与已存批改；材料问题保留原答，交给显式核验。
@@ -1142,7 +1159,12 @@ async function settleQuiz(app, ctx, file, aiBody) {
   }
   if (fm.study_sources && kind==='读后' && !chapter)throw Error('读后测验缺少章节关联');
 
-  if ((await readLatest(app,file))!==content)throw Error('结算前回答已变化，保留用户修改');
+  const pendingPath=settlementPath(file.path);
+  if (await app.vault.adapter.exists?.(pendingPath)) {
+    const record=JSON.parse(await app.vault.adapter.read(pendingPath));
+    if (record.quiz!==file.path || !matchesPending(record,content)) throw Error('试卷与缓存批改不一致，保留原作答和排期');
+  }
+  if (!sameSettlementContent(content,await readLatest(app,file)))throw Error('结算前回答已变化，保留用户修改');
   // 1. 进度表（数字由脚本算，支持学习设置里的自定义「复习周期」）
   const reviewDays = parseReviewDays(S.reviewIntervals) || [3, 14, 30];
   const prog = app.vault.getAbstractFileByPath(rel('进度.md'));
@@ -1214,18 +1236,18 @@ async function settleQuiz(app, ctx, file, aiBody) {
     kind === '读后' && changed.length ? `- **复习日期**：${reviewDays.map((d) => `${addDays(today, d)}(D+${d})`).join('、')}（已写进进度表）` : null,
   ].filter((x) => x !== null).join('\n');
   if (!/^## 测验总结\s*\r?$/m.test(content)) {
-    const updated=content.trimEnd()+'\n\n'+summary+'\n';
     const cachePath=settlementPath(file.path);
     if(await app.vault.adapter.exists?.(cachePath)){
       const record=JSON.parse(await app.vault.adapter.read(cachePath));
       if(!matchesPending(record,content))throw Error('试卷在结算前已变化，保留原记录');
-      record.afterSummary=settlementFingerprint(updated);
+      record.afterSummary=settlementFingerprint(content.trimEnd()+'\n\n'+summary+'\n');
       await app.vault.adapter.write(cachePath,JSON.stringify(record));
     }
     await flushEditors(app,file);
     await app.vault.process(file,latest=>{
-      if(latest!==content)throw Error('总结写入前试卷已变化，保留最新作答');
-      return updated;
+      if(!sameSettlementContent(content,latest))throw Error('总结写入前试卷已变化，保留最新作答');
+      // 从最新版本追加，保留最后一题刚同步的批改时间与把握记录。
+      return latest.trimEnd()+'\n\n'+summary+'\n';
     });
   }
   await flushEditors(app, file);
@@ -4436,7 +4458,11 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action, options={})
   if (window.__studyBusy.has(ctx.projectDir)) { new Notice('请等待当前批改完成后再操作'); return; }
   window.__studyBusy.add(ctx.projectDir);
   try {
-    await flushEditors(app, file);
+    // 队列从项目记录定位补讲或复测，可能没有笔记，也可能正打开无关笔记。
+    if (action !== 'gapQueue') {
+      if (!file?.path) { new Notice('请先打开需要暂停评分的测验或要确认的补讲笔记。'); return; }
+      await flushEditors(app, file);
+    }
     const gap = teachingGap(app);
     let item;
     if (action === 'notTaught') {
@@ -4498,16 +4524,17 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action, options={})
     }
     const lessonPath = `${ctx.projectDir}/补讲/${require('crypto').createHash('sha256').update(item.id).digest('hex').slice(0, 24)}.md`;
     const existing = variant ? item.variant : item.lesson;
-    if (existing && app.vault.getAbstractFileByPath(existing)) {
+    const existingNote = existing && app.vault.getAbstractFileByPath(existing);
+    if (existingNote) {
       if(variant){
-        const currentText=await readLatest(app,app.vault.getAbstractFileByPath(existing));
+        const currentText=await readLatest(app,existingNote);
         const state=parseFrontmatter(currentText);
         if((state.teaching_gap && state.teaching_gap!==item.id) || (state.teaching_gap_target||'')!==(gap.nextTarget(item)?.id||'') || state.settled || state.status==='已完成')
           throw Error('这份复测已有结果或对应目标发生变化，保留原记录');
         await checkQuizSources(app,ctx,currentText);
       }
-      if(!variant && action!=='gapComplete')await fixSelfTestsInNote(app,app.vault.getAbstractFileByPath(existing));
-      if(file?.path!==existing)await app.workspace.getLeaf(true).openFile(app.vault.getAbstractFileByPath(existing));
+      if(!variant && action!=='gapComplete')await fixSelfTestsInNote(app,existingNote);
+      if(file?.path!==existing)await app.workspace.getLeaf(true).openFile(existingNote);
       if (!variant) {
         const done = action === 'gapComplete';
         if (done) {
