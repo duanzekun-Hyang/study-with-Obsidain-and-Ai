@@ -236,22 +236,97 @@ function shortText(t, max = 44) {
   return s.length > max ? s.slice(0, max - 1) + '…' : s;
 }
 
-function describeAgyTool(name, params) {
-  const n = String(name || '');
-  const p = params && typeof params === 'object' ? params : {};
-  const fp = shortPath(p.Path || p.AbsolutePath || p.TargetFile || p.File || p.DirectoryPath || p.SearchDirectory || '');
-  if (/^(read_file|view_file|view_file_outline|view_code_item)$/i.test(n)) return `📖 读取 ${fp || '文件'}`;
-  if (/^(write_file|write_to_file)$/i.test(n)) return `✏️ 写入 ${fp || '文件'}`;
-  if (/^(edit_file|replace_file_content|multi_replace_file_content|sed_file)$/i.test(n)) return `📝 修改 ${fp || '文件'}`;
-  if (/^(list_dir|find_by_name)$/i.test(n)) return `📂 查看目录 ${fp || '.'}`;
-  if (/^grep_search$/i.test(n)) return `🔎 检索笔记：${shortText(p.Query || p.Pattern || '') || '关键词'}`;
-  if (/^search_web$/i.test(n)) return `🌐 联网搜索：${shortText(p.query || p.Query || '') || '资料'}`;
-  if (/^read_url_content$/i.test(n)) return `🌐 读取网页：${shortText(p.Url || p.url || '') || '页面'}`;
-  if (/^run_command$/i.test(n)) return `💻 执行命令：${shortText(p.toolSummary || p.CommandLine || '') || '终端命令'}`;
-  if (/^update_focus$/i.test(n)) return `🎯 ${shortText(p.focus || '') || '切换阶段'}`;
-  if (/^update_steps$/i.test(n)) return '📋 更新执行步骤';
-  return `🔧 调用工具：${n || '未知'}`;
+// 只提取工具公开的操作和目标。正文、工具输出和推理不进入浮窗。
+function publicText(value, limit = 156) {
+  if (typeof value !== 'string') return '';
+  const text = value.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '').replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, ' ').trim();
+  if (/(?:api[_-]?key|authorization|cookie|password|passwd\s*=|secret|token|bearer\s|private[_ -]?key|credential|密码|密钥|令牌|sk-[\w-]{8}|gh[pousr]_|github_pat_|AKIA[A-Z0-9]{12}|eyJ[\w-]+\.[\w-]+|:\/\/[^/\s]+@|(?:^|\s)(?:-H|-u|-p|--header|--user|--data\S*|--env)(?:\s|=)|(?:^|\s)[\w.-]+=.{6}|[A-Za-z0-9_-]{36,})/i.test(text)) return '（敏感参数已隐藏）';
+  return shortText(text.replace(/([a-z]+:\/\/[^\s?#'"]+)[?#][^\s'"]*/gi, '$1…')
+    .replace(/([\\/](?:Users|home)[\\/])[^\\/\s]+/gi,'$1…'), limit);
 }
+
+function commandPreview(value) {
+  const raw = Array.isArray(value) ? value.join(' ') : typeof value === 'string' ? value : '';
+  const shell = raw.trim().replace(/^["']?(?:[^\r\n]*?[\\/])?(?:powershell|pwsh|bash|zsh|sh|cmd)(?:\.exe)?["']?\s+(?:(?:-NoProfile|-NonInteractive|-NoLogo)\s+)*(?:-Command|-c|-lc|\/[cC])\s+/i,'');
+  const cmd = shell!==raw.trim() ? shell.replace(/^(['"])([\s\S]*)\1$/, '$2') : shell;
+  if (!cmd) return '';
+  const program = cmd.match(/^[\w.-]+/)?.[0] || '';
+  const label = /^[\w.-]{1,25}$/.test(program) && !/^(?:sk-|gh[pousr]_|AKIA|eyJ)/i.test(program) ? program : '命令';
+  if (/[\r\n]|<<|(?:^|\s)(?:-enc(?:odedcommand)?|--eval|-e|-c|--input|--body|--prompt)(?:\s|=)|(?:^|[;&|]\s*)(?:echo|printf|write-output|set|export|set-content|add-content|out-file|setx|set-variable)\s|(?:^|\s)(?:[\w.-]+)=|(?:\$env:|\$\{|--%)/i.test(cmd)) {
+    return label + ' …（脚本或参数已隐藏）';
+  }
+  const shown = publicText(cmd);
+  if (shown.startsWith('（敏感')) return label + ' ' + shown;
+  return shown;
+}
+
+function describeTool(name, input) {
+  const p = input && typeof input === 'object' ? input : {};
+  const n = String(name || '').split('__').pop().toLowerCase();
+  const file = publicText(p.file_path || p.filePath || p.path || p.AbsolutePath || p.TargetFile || p.Path || p.DirectoryPath || p.SearchPath || p.directory || p.target || '');
+  const target = shortPath(file);
+  if (/^(bash|powershell|shell|command|run_command|exec_command|execute_command|terminal|command_execution)$/.test(n)) {
+    const command = commandPreview(p.command || p.CommandLine || p.cmd || p.command_line || p.script);
+    return '💻 执行命令：' + (command || publicText(p.toolSummary || p.description) || '未提供命令详情');
+  }
+  if (/^(read|read_file|view_file|view_file_outline|view_code_item|readfile)$/.test(n)) return '📖 读取 ' + (target || '文件');
+  if (/^(write|write_file|write_to_file|writefile)$/.test(n)) return '✏️ 写入 ' + (target || '文件');
+  if (/^(edit|edit_file|multiedit|replace_file_content|multi_replace_file_content|sed_file|apply_patch|notebookedit)$/.test(n)) return '📝 修改 ' + (target || '文件');
+  if (/^(glob|list_dir|list_directory|ls|find_by_name)$/.test(n)) return '📂 查找 ' + (publicText(p.pattern || p.Pattern) || target || '.');
+  if (/^(grep|grep_search|search|search_files|search_text)$/.test(n)) return '🔎 检索：' + (publicText(p.pattern || p.query || p.Query || p.Pattern) || '文件内容') + (target ? ' · '+target : '');
+  if (/^(websearch|web_search|search_web)$/.test(n)) return '🌐 搜索：' + (publicText(p.query || p.Query) || '网页');
+  if (/^(webfetch|read_url_content|fetch_url)$/.test(n)) return '🌐 读取网页：' + (publicText(p.url || p.Url) || '页面');
+  if (/^(todowrite|update_plan|update_steps)$/.test(n)) return '📋 更新执行步骤';
+  if (n==='update_focus') return '🎯 更新当前任务';
+  return '🔧 调用工具：' + (publicText(name,72) || '未提供名称');
+}
+
+// 用每次调用的 ID 关联开始与结束。部分 CLI 的结束帧只提供 ID 和结果。
+function toolActivity(state, id, description, phase, code) {
+  if (!state.actions) state.actions = new Map();
+  const key = id == null ? '' : String(id);
+  const old = key && state.actions.get(key);
+  if (old?.done || (!description && !old)) return null;
+  const text = description || old.text;
+  const done = phase !== 'running';
+  const exit = Number.isInteger(code) && code !== 0 ? '，退出码 '+code : '';
+  const status = text + (phase==='failed' ? '（失败'+exit+'）' : done ? '（完成）' : '（执行中）');
+  if (key) {
+    if (state.actions.size>=256 && !old) state.actions.delete(state.actions.keys().next().value);
+    state.actions.set(key, { text, done });
+  }
+  return { status, log: old?.text === text && !done ? null : status, actionId: key };
+}
+
+function parseToolEvent(obj, state) {
+  const failed = obj.status === 'error' || obj.is_error === true;
+  if (obj.type==='tool_call') return toolActivity(state,obj.callId,describeTool(obj.tool,obj.input),'running');
+  if (obj.type==='tool_result' || obj.type==='web_search_tool_result' || obj.type==='web_fetch_tool_result') return toolActivity(state,obj.callId??obj.tool_use_id,null,failed?'failed':'done');
+  if (obj.type==='tool_use' || obj.type==='server_tool_use') return toolActivity(state,obj.id,describeTool(obj.name,obj.input),'running');
+  if (obj.type==='session' || (obj.type==='system' && obj.subtype==='init')) return {status:'已启动，正在处理任务…',log:'🚀 已启动'};
+  if (obj.type==='text' || (obj.type==='assistant' && obj.text)) {
+    const first = !state.writing;
+    state.writing=true;
+    return {status:'✍️ 正在生成回复…',log:first?'✍️ 开始生成回复':null};
+  }
+  return null;
+}
+
+function parseModelLine(line,state) {
+  let obj;
+  try { obj=JSON.parse(line); } catch (_) { return []; }
+  if (!obj || typeof obj!=='object') return [];
+  if (obj.type==='result' || obj.type==='final') {
+    const fail = obj.is_error || (obj.type==='result' && obj.subtype && obj.subtype!=='success') || ['error','aborted','cancelled'].includes(obj.reason);
+    const text = obj.type==='final' ? obj.text : obj.result;
+    state.final = typeof text==='string' ? text.trim() : '';
+    state.error = fail ? (state.final || '模型执行未成功') : '';
+    return [{status:fail?'❌ 执行出错':'✅ 已完成，正在整理结果…',log:fail?'❌ 执行出错':'✅ 生成完成'}];
+  }
+  const parts = ['assistant','user'].includes(obj.type) && Array.isArray(obj.message?.content) ? obj.message.content : [obj];
+  return parts.filter(p=>p && (obj.type!=='user'||p.type==='tool_result')).map(p=>parseToolEvent(p,state)).filter(Boolean);
+}
+
 
 function parseAgyEventLine(line, state) {
   const t = String(line || '').trim();
@@ -266,22 +341,13 @@ function parseAgyEventLine(line, state) {
     const u = obj.step_update;
     if (u.step_type === 'tool') {
       const name = u.tool_name || (u.tool_info && u.tool_info.name) || '';
-      const params = (u.tool_info && u.tool_info.parameters) || {};
-      const desc = describeAgyTool(name, params);
-      const key = `${u.step_index}:${name}`;
-      if (u.state === 'ERROR') {
-        return { status: `⚠️ ${desc}（失败，尝试继续）`, log: `⚠️ ${desc}（失败）` };
-      }
-      if (u.state === 'DONE') {
-        const first = !state.seenTools.has(key);
-        if (first) state.seenTools.add(key);
-        return { status: '🧠 正在思考下一步…', log: first ? desc : null };
-      }
-      if (!state.seenTools.has(key)) {
-        state.seenTools.add(key);
-        return { status: desc, log: desc };
-      }
-      return { status: desc, log: null };
+      const meta = u.tool_info || {};
+      const params = meta.parameters || meta.arguments || u.parameters || u.tool_input;
+      const id = u.step_index ?? u.step_id ?? meta.id;
+      const key = id == null ? null : 'agy:'+id;
+      const phase = u.state==='ERROR' ? 'failed' : u.state==='DONE' ? 'done' : 'running';
+      const details = params || !key || !state.actions?.has(key) ? describeTool(name,params) : null;
+      return toolActivity(state,key,details,phase);
     }
     if (u.step_type === 'agent_response') {
       if (u.text_delta) {
@@ -312,7 +378,6 @@ function formatElapsed(ms) {
   return `${m}:${s}`;
 }
 
-// Display only public activity categories; never render reasoning, command output or arguments.
 function parseCodexEventLine(line, state) {
   let obj;
   try { obj = JSON.parse(String(line || '').trim()); } catch (_) { return null; }
@@ -326,22 +391,39 @@ function parseCodexEventLine(line, state) {
   if (obj.type === 'turn.completed') return { status: '✅ 已完成，正在整理结果…', log: '✅ 生成完成' };
   if (!/^item\.(started|updated|completed)$/.test(obj.type || '') || !obj.item) return null;
   const item = obj.item;
-  const descriptions = {
-    command_execution: '💻 执行终端命令',
-    file_change: '📝 修改文件',
-    mcp_tool_call: '🔧 调用连接工具',
-    web_search: '🌐 搜索资料',
-    todo_list: '📋 更新执行步骤',
-    agent_message: '✍️ 正在生成回复…',
-  };
-  const desc = descriptions[item.type];
-  if (!desc) return null;
-  const failed = item.status === 'failed' || (item.type === 'command_execution' && item.exit_code != null && item.exit_code !== 0);
-  const status = failed ? `⚠️ ${desc}（失败）` : obj.type === 'item.completed' && item.type !== 'agent_message' ? `${desc}（完成）` : desc;
-  const key = `${item.id || item.type}:${failed ? 'failed' : obj.type === 'item.completed' ? 'completed' : 'started'}`;
-  const first = !state.seenTools.has(key);
-  state.seenTools.add(key);
-  return { status, log: first ? status : null };
+  let desc;
+  switch (item.type) {
+    case 'command_execution':
+      if (item.command) desc = describeTool(item.type,item);
+      break;
+    case 'file_change': {
+      const changes = Array.isArray(item.changes) ? item.changes : [];
+      const targets = changes.slice(0,3).filter(c=>c?.path).map(c=>{
+        const action = ({add:'新建',delete:'删除',update:'修改'})[c.kind] || '修改';
+        return action+' '+shortPath(publicText(c.path));
+      });
+      if (targets.length) desc = '📝 '+targets.join('、')+(changes.length>3?' 等 '+changes.length+' 个文件':'');
+      break;
+    }
+    case 'mcp_tool_call':
+      if (item.tool) desc = describeTool(item.tool,item.arguments);
+      break;
+    case 'web_search':
+      if (item.query || item.action?.query) desc=describeTool('web_search',{query:item.query||item.action.query});
+      break;
+    case 'todo_list': {
+      const list = Array.isArray(item.items) ? item.items : [];
+      desc = list.length ? '📋 计划已完成 '+list.filter(x=>x?.completed).length+'/'+list.length+' 项' : '📋 更新执行步骤';
+      break;
+    }
+    case 'agent_message':
+      return parseToolEvent({type:'text'},state);
+    default: return null;
+  }
+  const key = item.id;
+  if (!desc && !(key!=null && state.actions?.has(String(key)))) desc = describeTool(item.type,item);
+  const failed = item.status === 'failed' || item.is_error || (Number.isInteger(item.exit_code) && item.exit_code !== 0);
+  return toolActivity(state,key,desc,failed?'failed':obj.type==='item.completed'?'done':'running',item.exit_code);
 }
 
 /** 在 Obsidian 右下角显示实时进度浮窗（非阻塞，可折叠/关闭；无 DOM 环境自动退化为空实现）。 */
@@ -353,7 +435,7 @@ function createProgressBox(title, { minutes = 25, backendLabel = 'Antigravity' }
     if (!stack) {
       stack = document.createElement('div');
       stack.id = 'study-ai-progress-stack';
-      stack.style.cssText = 'position:fixed;right:18px;bottom:36px;z-index:9999;display:flex;flex-direction:column;gap:8px;width:348px;max-width:calc(100vw - 36px);pointer-events:none;font-family:var(--font-interface);';
+      stack.style.cssText = 'position:fixed;right:18px;bottom:36px;z-index:9999;display:flex;flex-direction:column;gap:8px;width:440px;max-width:calc(100vw - 36px);pointer-events:none;font-family:var(--font-interface);';
       document.body.appendChild(stack);
     }
     const card = document.createElement('div');
@@ -385,7 +467,7 @@ function createProgressBox(title, { minutes = 25, backendLabel = 'Antigravity' }
     statusEl.textContent = `🚀 正在启动 ${backendLabel}…`;
     statusEl.style.cssText = 'padding:5px 8px;border-radius:5px;background:var(--background-primary);border-left:3px solid var(--interactive-accent);color:var(--text-normal);word-break:break-word;user-select:text;';
     const logEl = document.createElement('div');
-    logEl.style.cssText = 'max-height:112px;overflow-y:auto;padding:5px 7px;border-radius:5px;background:var(--background-primary-alt,var(--background-primary));color:var(--text-muted);font-family:var(--font-monospace);font-size:11px;line-height:1.45;white-space:pre-wrap;word-break:break-word;user-select:text;';
+    logEl.style.cssText = 'max-height:164px;overflow-y:auto;padding:5px 7px;border-radius:5px;background:var(--background-primary-alt,var(--background-primary));color:var(--text-muted);font-family:var(--font-monospace);font-size:11px;line-height:1.45;white-space:pre-wrap;word-break:break-word;user-select:text;';
     body.append(statusEl, logEl);
     card.append(head, body);
     stack.appendChild(card);
@@ -425,21 +507,29 @@ function createProgressBox(title, { minutes = 25, backendLabel = 'Antigravity' }
     };
     closeBtn.addEventListener('click', close);
 
-    const update = (status, logLine) => {
+    const update = (status, logLine, actionId) => {
       if (closed) return;
       lastActivityAt = Date.now();
       if (status) baseStatus = status;
       renderStatus();
       if (logLine) {
         const line = `[${formatElapsed(lastActivityAt - startedAt)}] ${logLine}`;
-        logs.push(line);
+        const pos = actionId ? logs.findIndex(l=>l.id===actionId) : -1;
+        if (pos>=0) logs.splice(pos,1);
+        const follow = logEl.scrollTop+logEl.clientHeight >= logEl.scrollHeight-8;
+        logs.push({id:actionId,line});
         if (logs.length > 30) logs.shift();
-        logEl.textContent = logs.join('\n');
-        logEl.scrollTop = logEl.scrollHeight;
+        logEl.textContent = logs.map(l=>l.line).join('\n');
+        if (follow) logEl.scrollTop = logEl.scrollHeight;
       }
     };
 
-    return { update, close };
+    const finish = () => {
+      if (closed) return;
+      clearInterval(tick);
+      setTimeout(close, 12000);
+    };
+    return { update, close, finish };
   } catch (_) {
     return noop;
   }
@@ -568,7 +658,7 @@ function buildCall(s, { edit = true, model = '' } = {}) {
     if (!process.env.DEEPSEEK_API_KEY) {
       throw new Error('dsh 后端需要环境变量 DEEPSEEK_API_KEY（DeepSeek API Key）。在 PowerShell 运行 setx DEEPSEEK_API_KEY "你的Key"，然后完全退出并重新打开 Obsidian');
     }
-    const args = ['headless', '--approval-policy', 'never', '--permission-mode', edit ? 'workspace-write' : 'read-only', '-'];
+    const args = ['headless', '--json', '--approval-policy', 'never', '--permission-mode', edit ? 'workspace-write' : 'read-only', '-'];
     return { cmd: s.dshPath || 'dsh', args, env: {} };
   }
   if (s.backend === 'codex') {
@@ -579,7 +669,7 @@ function buildCall(s, { edit = true, model = '' } = {}) {
     args.push('-');
     return { cmd: s.codexPath || 'codex', args, env: {} };
   }
-  const args = ['-p'];
+  const args = ['-p', '--verbose', '--output-format', 'stream-json'];
   // 后台调用固定用默认输出风格：你在终端里设置的「讲解型」风格会在输出里加 Insight 块，写进笔记会打乱格式
   const st = quietSettingsFile();
   if (st) args.push('--settings', st);
@@ -669,52 +759,45 @@ function run(s, prompt, cwd, opts = {}) {
     } catch (e) { removeFinal(); return reject(e); }
     let out = '', err = '', done = false,receivedBytes=0;
     const rawErr = [];
-    const streaming = s.backend === 'agy' || s.backend === 'codex';
+    const streaming = Boolean(progressTitle || onProgress);
     const progressBox = streaming && progressTitle ? createProgressBox(progressTitle, { minutes, backendLabel: label(s) }) : null;
-    const emitProgress = (status, logLine) => {
-      if (progressBox) progressBox.update(status, logLine);
-      if (typeof onProgress === 'function') { try { onProgress({ status, log: logLine }); } catch (_) {} }
+    const emitProgress = (status, logLine, actionId) => {
+      if (progressBox) progressBox.update(status, logLine, actionId);
+      if (typeof onProgress === 'function') { try { onProgress({ status, log: logLine, actionId }); } catch (_) {} }
     };
-    const agyState = { buf: '', seenTools: new Set(), textLen: 0, genLogged: false, lastRetryLogAt: 0 };
-    const codexState = { buf: '', seenTools: new Set(), failure: '', started: false };
+    const state = { textLen: 0, failure: '', started: false, lastRetryLogAt: 0 };
     const decoder = new (require('string_decoder').StringDecoder)('utf8');
-    const feedCodex = (chunk) => {
-      codexState.buf += chunk;
-      let idx;
-      while ((idx = codexState.buf.indexOf('\n')) !== -1) {
-        const line = codexState.buf.slice(0, idx);
-        codexState.buf = codexState.buf.slice(idx + 1);
-        const ev = parseCodexEventLine(line, codexState);
-        if (ev) emitProgress(ev.status, ev.log);
+    let pending = '';
+    const feed = (chunk) => {
+      const lines = (pending+chunk).split('\n');
+      pending = lines.pop();
+      for (const line of lines) {
+        const events = s.backend==='codex' ? [parseCodexEventLine(line,state)] :
+          s.backend==='agy' ? [parseAgyEventLine(line,state)] : parseModelLine(line,state);
+        for (const ev of events) if (ev) emitProgress(ev.status,ev.log,ev.actionId);
       }
     };
-    const cleanup = () => { clearTimeout(timer); if (progressBox) progressBox.close(); removeFinal(); };
+    const cleanup = () => {
+      clearTimeout(timer);
+      if (progressBox) {
+        if (state.actions?.size && progressBox.finish) progressBox.finish();
+        else progressBox.close();
+      }
+      removeFinal();
+    };
     const stop=reason=>{
       if(done)return;done=true;
       const fail=message=>{cleanup();const error=Error(message);error.code='STUDY_ABORTED';reject(error);};
       stopProcessTree(child).then(()=>fail(reason+'；本次后台进程已停止'),error=>fail(reason+'；'+error.message));
     };
     const timer = setTimeout(() => stop(`超过 ${minutes} 分钟没有完成`), minutes * 60 * 1000);
-    if (s.backend !== 'codex') child.stdout.setEncoding('utf8');
     child.stdout.on('data', (d) => {
       if (done) return;
       receivedBytes+=Buffer.byteLength(d);
       if(receivedBytes>16*1024*1024){stop('模型输出超过安全上限，本次返回内容未采用');return;}
-      if (s.backend === 'codex') {
-        feedCodex(decoder.write(Buffer.isBuffer(d) ? d : Buffer.from(d)));
-        return;
-      }
-      out += d;
-      if (s.backend === 'agy' && (progressBox || onProgress)) {
-        agyState.buf += d;
-        let idx;
-        while ((idx = agyState.buf.indexOf('\n')) !== -1) {
-          const line = agyState.buf.slice(0, idx);
-          agyState.buf = agyState.buf.slice(idx + 1);
-          const ev = parseAgyEventLine(line, agyState);
-          if (ev) emitProgress(ev.status, ev.log);
-        }
-      }
+      const decoded = decoder.write(Buffer.isBuffer(d) ? d : Buffer.from(d));
+      if (s.backend==='agy') out+=decoded;
+      feed(decoded);
     });
     child.stderr.on('data', (d) => {
       rawErr.push(Buffer.isBuffer(d) ? d : Buffer.from(d));
@@ -722,8 +805,8 @@ function run(s, prompt, cwd, opts = {}) {
       err = decodeCliOutput(Buffer.concat(rawErr));
       if (streaming && (progressBox || onProgress) && /retry|timeout|deadline exceeded|EOF|reset by peer/i.test(d)) {
         const now = Date.now();
-        if (now - agyState.lastRetryLogAt > 15000) {
-          agyState.lastRetryLogAt = now;
+        if (now - state.lastRetryLogAt > 15000) {
+          state.lastRetryLogAt = now;
           emitProgress(`⚠️ 网络波动，${label(s)} 正在重试…`, '⚠️ 网络波动，等待重试…');
         }
       }
@@ -735,28 +818,30 @@ function run(s, prompt, cwd, opts = {}) {
     });
     child.on('close', (code) => {
       let finalText = '';
-      if (!done && s.backend === 'codex') {
-        feedCodex(decoder.end());
-        if (codexState.buf.trim()) feedCodex('\n');
+      if (done) return;
+      const tailBytes=decoder.end();
+      if (s.backend==='agy') out+=tailBytes;
+      feed(tailBytes+'\n');
+      if (s.backend === 'codex') {
         try {
           if(fs.statSync(finalFile).size>2*1024*1024)throw Error('最终内容超过安全上限');
           const bytes=fs.readFileSync(finalFile);
           finalText=new (require('util').TextDecoder)('utf-8',{fatal:true}).decode(bytes).trim();
           if(finalText.includes('�'))throw Error('invalid replacement character');
         } catch (e) {
-          if(e.code!=='ENOENT')codexState.failure=/安全上限/.test(e.message)?e.message:'Codex 返回文字编码异常，本次内容未写入笔记';
+          if(e.code!=='ENOENT')state.failure=/安全上限/.test(e.message)?e.message:'Codex 返回文字编码异常，本次内容未写入笔记';
         }
       }
       if (done) return; done = true; cleanup();
       // Only a shell launch failure is a startup error. Tool output and the model's
       // final answer may quote the same words after Codex has already started.
       const shellLaunchError = code === 9009 || (code !== 0 && /不是内部或外部命令|is not recognized as an internal or external command/i.test(err) && !out.trim());
-      if (shellLaunchError && !(s.backend === 'codex' && (codexState.started || finalText))) {
+      if (shellLaunchError && !(s.backend === 'codex' && (state.started || finalText))) {
         return reject(programError(`本机无法启动 ${label(s)}，尚未调用模型。请检查程序路径。${(err || out).trim().slice(0, 200)}`));
       }
       if (s.backend === 'codex') {
-        if (code !== 0 || codexState.failure) {
-          const detail = codexState.failure || err.trim().split('\n').slice(-15).join('\n') || `Codex 退出码 ${code}`;
+        if (code !== 0 || state.failure) {
+          const detail = state.failure || err.trim().split('\n').slice(-15).join('\n') || `Codex 退出码 ${code}`;
           return reject(quotaError(s, detail) || new Error(detail));
         }
         if (!finalText) return reject(new Error('Codex 没有返回最终内容；未将运行事件写入笔记'));
@@ -787,7 +872,12 @@ function run(s, prompt, cwd, opts = {}) {
         }
         return resolve(cleanOutput(text));
       }
-      const text = out.trim();
+      // 工具回包、思考片段和正文草稿都不能作为最终笔记写回。
+      const text = state.final || '';
+      if (state.error) return reject(quotaError(s,state.error) || new Error(state.error));
+      if (code!==0 && !text && !err.trim()) return reject(new Error(label(s)+' 退出码 '+code+'，未收到最终回答，部分回答未写入笔记'));
+      if (!text && code===0) return reject(new Error(label(s)+' 未返回最终回答，活动记录和草稿未写入笔记'));
+
       if (code !== 0 && !text) {
         const tail = err.trim().split('\n').slice(-15).join('\n');
         if (s.backend === 'dsh' && /MISSING_CREDENTIAL|no API key for provider/i.test(tail)) {
@@ -943,5 +1033,5 @@ function listAgyModels(s) {
 
 // Templater 要求 Scripts 文件夹里每个文件都导出函数，所以导出一个函数并把工具挂在上面
 function lib_ai() { return 'lib_ai 是学习工作流的内部模块，不用直接调用'; }
-Object.assign(lib_ai, { teachingContext, AI_KEYS, AI_HELP, BACKENDS, MODEL_PRESETS, modelPresets, listCodexModels, currentModelLabel, listAgyModels, readAISettings, buildCall, run, terminalLauncher, label, terminalName, findCodex, decodeCliOutput, resolveProgram, hasNativeSearch, resolveScoutSettings, cleanOutput, quotaError, fixTablePipes, parseAgyEventLine, parseCodexEventLine, createProgressBox, stopProcessTree });
+Object.assign(lib_ai, { teachingContext, AI_KEYS, AI_HELP, BACKENDS, MODEL_PRESETS, modelPresets, listCodexModels, currentModelLabel, listAgyModels, readAISettings, buildCall, run, terminalLauncher, label, terminalName, findCodex, decodeCliOutput, resolveProgram, hasNativeSearch, resolveScoutSettings, cleanOutput, quotaError, fixTablePipes, parseAgyEventLine, parseCodexEventLine, parseModelLine, createProgressBox, stopProcessTree });
 module.exports = lib_ai;
