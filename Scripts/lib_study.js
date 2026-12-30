@@ -392,6 +392,33 @@ async function flushEditors(app, file) {
   }
 }
 
+// Obsidian may move an open quiz back to its first heading when a background
+// edit rewrites frontmatter. Keep the reader on the question they were viewing.
+function captureQuizViewport(app, file) {
+  if (!file?.path?.includes('/测验/')) return null;
+  const leaf = app.workspace.activeLeaf;
+  const view = leaf?.view;
+  if (view?.file?.path !== file.path) return null;
+  const line = view.currentMode?.getScroll?.();
+  return Number.isFinite(line) && line > 3 ? { leaf, line } : null;
+}
+function restoreQuizViewport(app, file, saved) {
+  if (!saved) return;
+  const restore = () => {
+    if (app.workspace.activeLeaf !== saved.leaf) return;
+    const view = saved.leaf.view;
+    if (view?.file?.path !== file.path) return;
+    const mode = view.currentMode;
+    const current = mode?.getScroll?.();
+    // Only repair a large jump toward the start; leave small/user scrolls alone.
+    if (Number.isFinite(current) && current < saved.line - 12)
+      mode?.applyScroll?.(saved.line);
+  };
+  restore();
+  setTimeout(restore, 80);
+  setTimeout(restore, 240);
+}
+
 async function writeFile(app, p, content) {
   const f = app.vault.getAbstractFileByPath(p);
   if (f) await app.vault.modify(f, content); else await app.vault.create(p, content);
@@ -4634,6 +4661,7 @@ async function prepareSubmit(tp, app, Notice, file) {
 }
 
 async function runSubmit(app, Notice, ctx, file) {
+  const viewport = captureQuizViewport(app, file);
   if(ctx.kind !== '费曼') {
     // 先原子保存首答/求助，再发起 AI；失败、重试、额度中断也不会丢掉证据。
     const current=await readLatest(app,file);
@@ -4655,6 +4683,7 @@ async function runSubmit(app, Notice, ctx, file) {
     new Notice('➡️ 下一题已出现，这一题的反馈稍后自动补上', 4000);
   } else new Notice(`⏳ ${S.ai} 正在批改…`, 4000);
   ctx.hasNext = hasNext;
+  restoreQuizViewport(app, file, viewport);
   return gradeQuestion(app, Notice, ctx, file, ph);
 }
 
@@ -4727,6 +4756,8 @@ async function gradeQuestionInner(app, Notice, ctx, file, ph) {
     : '';
   // 结束时 AI 输出的「测验总结 / 薄弱点 / 卡片」不直接放进文件，由脚本整理后写入
   const mainFeedback = (feynman || !finished ? body : end.feedback || (ctx.answerKind === 'end' ? '> [!info] 测验提前结束' : '（这一题没有单独的反馈）')) + hiWrongNote;
+  const viewport = captureQuizViewport(app, file);
+  try {
   await replaceOrAppend(app, file, ph, withTemplate(mainFeedback, ctx.stuckParts));
   await flushEditors(app, file);
   if (!feynman && ctx.answerKind === 'normal') {
@@ -4761,6 +4792,7 @@ async function gradeQuestionInner(app, Notice, ctx, file, ph) {
     new Notice(sc ? `🎉 测验完成！得分 ${sc.text}。${nCards ? `有 ${nCards} 张新卡片，按「▶ 继续学习」审一下` : ''}` : '批改结果已保留，结算尚未完成；按「继续学习」即可接续，不用到体检菜单排查。', 10000);
     if(sc) await log(app, ctx, '测验完成', `[[${file.path.replace(/\.md$/, '')}]]${sc ? ` 得分 ${sc.text}` : ''}`);
   } else new Notice(`✅ 第 ${ctx.qno} 题已批改`, 4000);
+  } finally { restoreQuizViewport(app, file, viewport); }
 }
 
 // ---------- 其他动作 ----------
