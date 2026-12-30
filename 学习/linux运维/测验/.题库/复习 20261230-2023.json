@@ -1,0 +1,3 @@
+[
+ "## 第 3 题\n> [!question] 题型：排障场景\n> 目标：LX-104.2-01、GOAL-0\n> 你在补全 `~/practice/project/scripts/disk-audit.sh`（脚本顶部有 `set -u`）时写了这两行：\n> ```\n> ROOT_DISK_USE=\"df -P / | awk 'NR==2 {gsub(/%/, \"\", $5); print $5}'\"\n> ROOT_INODE_USE=\"$(df -Pi / | awk 'NR==2 {gsub(/%/, \"\", $5); print $5}')\"\n> ```\n> 运行脚本时，第一条赋值语句报 `$5: unbound variable`，导致脚本中止。\n> 1. 第一条为什么报这个错？（提示：外层双引号里的单引号能不能阻止 bash 展开 `$5`？）\n> 2. 写出第一条正确的赋值语句（最终变量里是去掉 `%` 的纯数字使用率），并说明 `df -P` 的 `-P` 在这条命令中的作用。\n\n**我的回答：**"
+]
