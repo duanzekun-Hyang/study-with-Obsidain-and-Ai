@@ -28,7 +28,7 @@ concepts:
 
 ## 完成标准
 - [x] 指定目录和文件的权限、属主符合要求
-- [ ] 能解释 umask 022 下新建文件和目录的权限
+- [x] 能解释 umask 022 下新建文件和目录的权限
 - [x] 本课项目产出：`项目/scripts/perm-audit.sh` 已部署到 `~/practice/project/scripts/`，能运行并把输出保存到 `~/practice/03/perm-audit.out`
 
 ## 读前问题

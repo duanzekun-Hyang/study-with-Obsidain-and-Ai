@@ -90,7 +90,7 @@
     "qno": 1,
     "question": "核验第03课补讲目标：权限排查的额外层次。延迟时更换场景，检验机制与适用边界，不复用补讲自测原题。",
     "mode": "skill",
-    "status": "待补讲",
+    "status": "待延迟验证",
     "created": "2026-12-27",
     "lesson": "学习/linux运维/补讲/范围核验-03-权限排查的额外层次.md",
     "required": true,
@@ -105,7 +105,9 @@
         "id": "LX-104.5-01",
         "name": "文件权限、属主与默认权限掩码（`ls -l`、`chmod`、`chown`、`chgrp`、`umask`）"
       }
-    ]
+    ],
+    "completed": "2026-12-30",
+    "due": "2027-01-02"
   },
   {
     "id": "audit-20261227-04",
@@ -467,5 +469,32 @@
     ],
     "completed": "2026-12-28",
     "due": "2026-12-31"
+  },
+  {
+    "id": "coverage-51d71824b058cd6e669f",
+    "origin": "curriculum-audit",
+    "sourceLesson": "学习/linux运维/章节/01-目录结构与基础命令.md",
+    "quiz": "学习/linux运维/章节/01-目录结构与基础命令.md",
+    "qno": 1,
+    "question": "只检验补讲目标并换新场景",
+    "mode": "skill",
+    "created": "2026-12-30",
+    "status": "待延迟验证",
+    "lesson": "学习/linux运维/补讲/自动补讲-coverage-51d71824b058cd6e669f.md",
+    "required": true,
+    "afterDays": 3,
+    "priority": 1,
+    "verificationTargets": [
+      {
+        "id": "LX-103.3-01",
+        "name": "基础文件与目录管理（`cp`、`mv`、`rm`、`mkdir`、`ls`、通配符 globbing）"
+      },
+      {
+        "id": "GOAL-0",
+        "name": "`~/practice/01/` 下按要求的目录和文件存在，内容和名称正确（check 脚本核对）"
+      }
+    ],
+    "completed": "2026-12-30",
+    "due": "2027-01-02"
   }
 ]

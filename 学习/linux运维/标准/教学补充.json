@@ -3,7 +3,8 @@
   "lessons": {
     "学习/linux运维/章节/01-目录结构与基础命令.md": {
       "notes": [
-        "学习/linux运维/补讲/范围核验-01-路径环境与链接.md"
+        "学习/linux运维/补讲/范围核验-01-路径环境与链接.md",
+        "学习/linux运维/补讲/自动补讲-coverage-51d71824b058cd6e669f.md"
       ],
       "prerequisites": []
     },
