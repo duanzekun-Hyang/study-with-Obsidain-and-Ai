@@ -427,7 +427,7 @@ function parseCodexEventLine(line, state) {
 }
 
 /** 在 Obsidian 右下角显示实时进度浮窗（非阻塞，可折叠/关闭；无 DOM 环境自动退化为空实现）。 */
-function createProgressBox(title, { minutes = 25, backendLabel = 'Antigravity' } = {}) {
+function createProgressBox(title, { minutes = 25, backendLabel = 'Antigravity', onStop = null } = {}) {
   const noop = { update() {}, close() {} };
   if (typeof document === 'undefined' || !document.body) return noop;
   try {
@@ -458,7 +458,20 @@ function createProgressBox(title, { minutes = 25, backendLabel = 'Antigravity' }
     closeBtn.textContent = '×';
     closeBtn.title = '隐藏进度框（后台任务继续运行）';
     closeBtn.style.cssText = 'border:none;background:transparent;color:var(--text-muted);cursor:pointer;padding:0 3px;font-size:14px;line-height:1;box-shadow:none;';
-    right.append(timerEl, toggleBtn, closeBtn);
+    let stopBtn = null;
+    if (typeof onStop === 'function') {
+      stopBtn = document.createElement('button');
+      stopBtn.textContent = '停止';
+      stopBtn.title = '停止本次模型调用；已保存的学习记录和任务状态保留';
+      stopBtn.style.cssText = 'border:1px solid var(--background-modifier-border);background:var(--background-primary);color:var(--text-muted);cursor:pointer;padding:1px 6px;font-size:11px;line-height:1.4;border-radius:4px;box-shadow:none;';
+      stopBtn.addEventListener('click', () => {
+        if (stopBtn.disabled) return;
+        stopBtn.disabled = true;
+        stopBtn.textContent = '停止中…';
+        try { onStop(); } catch (_) {}
+      });
+    }
+    right.append(timerEl, ...(stopBtn ? [stopBtn] : []), toggleBtn, closeBtn);
     head.append(titleEl, right);
 
     const body = document.createElement('div');
@@ -760,7 +773,7 @@ function run(s, prompt, cwd, opts = {}) {
     let out = '', err = '', done = false,receivedBytes=0;
     const rawErr = [];
     const streaming = Boolean(progressTitle || onProgress);
-    const progressBox = streaming && progressTitle ? createProgressBox(progressTitle, { minutes, backendLabel: label(s) }) : null;
+    const progressBox = streaming && progressTitle ? createProgressBox(progressTitle, { minutes, backendLabel: label(s), onStop: () => stop('用户停止本次模型调用') }) : null;
     const emitProgress = (status, logLine, actionId) => {
       if (progressBox) progressBox.update(status, logLine, actionId);
       if (typeof onProgress === 'function') { try { onProgress({ status, log: logLine, actionId }); } catch (_) {} }

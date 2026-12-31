@@ -103,16 +103,50 @@ async function save(app,ctx,file,record){
     d.lessons[file.path]=record;return JSON.stringify(d,null,2);
   });
 }
-async function choose(tp,app,Notice,ctx,file,options){
+async function choose(tp,app,Notice,ctx,file,options={}){
   const text=await app.vault.read(file),progress=await optional(app,rel(ctx,'进度.md'));
-  let saved;
-  try{saved=await state(app,ctx);}catch(_){new Notice('开课选择记录暂不可用，原记录已保留；本次沿用旧课程打开，未启动更新。',10000);return true;}
-  const prior=saved.lessons[file.path];
-  if(started(text,progress,file)||prior?.choice==='existing'||(prior?.choice==='updated'&&prior.status==='done')||(prior?.status==='prepared'&&prior.outputHash===hash(text)))return true;
-  const choice=await tp.system.suggester(['使用之前生成的课程（直接开课）','按最新教学标准更新本课（保留旧稿和学习记录）'],['existing','update'],false,'本课已提前生成，选择本次学习版本');
-  if(!choice)return false;
+  const refresh=options.forceRefresh===true;
+  let saved,stateError=null;
+  try{saved=await state(app,ctx);}catch(e){stateError=e;}
+  const prior=saved?.lessons?.[file.path];
+  if(prior?.status==='prepared'&&prior.outputHash===hash(text))return true;
+  if(!refresh&&started(text,progress,file))return true;
+  if(!refresh&&(prior?.choice==='existing'||(prior?.choice==='updated'&&prior.status==='done')))return true;
+  if(refresh&&stateError){
+    new Notice('开课选择记录暂不可用，原记录已保留；本次未启动课程更新。',10000);
+    return false;
+  }
+  if(refresh&&prior?.choice==='updated'&&prior.status==='done'&&prior.standardHash){
+    try{
+      const nowHash=hash(await context(app,ctx,file,await options.targets()));
+      if(nowHash===prior.standardHash){new Notice('本课已按当前标准更新，无需再次生成；旧稿、备份和个人记录保留。',9000);return true;}
+    }catch(_){}
+  }
+  let choice,openOnly=false;
+  if(refresh){
+    choice=await tp.system.suggester(
+      ['按最新教学标准更新本课（保留旧稿和学习记录）','暂不更新（保留旧稿和个人记录）'],
+      ['update','cancel'],false,'按最新教学标准更新当前课');
+    if(choice!=='update')return false;
+  }else if(stateError){
+    new Notice('开课选择记录暂不可用，原记录已保留。请先决定本次是否使用旧课程；本次不会自动沿用，也不会更新或覆盖记录。',11000);
+    choice=await tp.system.suggester(
+      ['使用之前生成的课程（本次不改选择记录）','暂不开始（保留原记录）'],
+      ['existing','later'],false,'选择本次如何进入本课');
+    if(choice==='existing'){
+      openOnly=true;
+      new Notice('本次使用之前生成的课程；选择记录保持原样，自动更新仍暂停。',9000);
+    }else{
+      if(choice==='later')new Notice('已暂不开始本课；原课程、进度和选择记录保留。',7000);
+      return false;
+    }
+  }else{
+    choice=await tp.system.suggester(['使用之前生成的课程（直接开课）','按最新教学标准更新本课（保留旧稿和学习记录）'],['existing','update'],false,'本课已提前生成，选择本次学习版本');
+    if(!choice)return false;
+  }
   if(await app.vault.read(file)!==text||await optional(app,rel(ctx,'进度.md'))!==progress)throw Error('选择期间课程或进度已变化，未覆盖，请继续当前内容');
   if(choice==='existing'){
+    if(openOnly)return true;
     try{await save(app,ctx,file,{choice:'existing',status:'done',sourceHash:hash(text),decided:ctx.today});}
     catch(_){new Notice('选择记录暂未保存，原课程仍可学习；未启动更新。',8000);}return true;
   }

@@ -10,6 +10,23 @@ const { execFile, spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const { Buffer } = require('buffer');
+let MODEL_TASKS = null;
+function modelTasks(app) {
+  if (MODEL_TASKS) return MODEL_TASKS;
+  const base = app?.vault?.adapter?.getBasePath?.();
+  const folder = app?.plugins?.plugins?.['templater-obsidian']?.settings?.user_scripts_folder || 'Scripts';
+  const beside = base ? path.join(base, folder, 'lib_model_task.js') : '';
+  const file = beside && fs.existsSync(beside) ? beside : path.join(__dirname, 'lib_model_task.js');
+  MODEL_TASKS = require(file);
+  return MODEL_TASKS;
+}
+function modelTaskModel(settings, explicitId = '') {
+  return {
+    backend: settings?.backend || S.backend || '',
+    label: AI && typeof AI.label === 'function' ? AI.label(settings) : (S.ai || settings?.backend || ''),
+    id: explicitId || (AI && typeof AI.currentModelLabel === 'function' ? AI.currentModelLabel(settings) : ''),
+  };
+}
 
 // 个人设置在库根目录的「学习设置.md」（第一次运行时自动生成，升级套件不会覆盖它）
 const SETTINGS_FILE = '学习设置.md';
@@ -233,7 +250,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.3.4';
+const VERSION = 'v4.5.2';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -434,6 +451,10 @@ function snapshot(app) {
 const bankPath = (quizPath) => quizPath.replace(/([^/]+)\.md$/, '.题库/$1.json');
 const rubricPath = (quizPath) => quizPath.replace(/([^/]+)\.md$/, '.题库/$1.rubrics.json');
 const settlementPath = quizPath => bankPath(quizPath).replace(/\.json$/,'.settlement.json');
+// Stable identity for one settlement intent. The same cached intent always gets
+// the same id across restarts and model switches; it is not a timestamp.
+const settlementTaskId = (quiz,date,hash,body='') =>
+  'st-'+require('crypto').createHash('sha256').update(JSON.stringify([quiz,date,hash,body])).digest('hex').slice(0,24);
 // Obsidian 可能在已结束的末行换行后留下输入缩进。仅忽略这个空白尾行，
 // 题目、回答、批改、代码行末及换行数量照常绑定；不改写试卷本身。
 function settlementText(text) {
@@ -512,10 +533,11 @@ async function queueSettlement(app,ctx,file,body) {
   await flushEditors(app,file);
   const text=await readLatest(app,file);
   const hash=settlementFingerprint(settlementText(text));
+  const id=settlementTaskId(file.path,ctx.today,hash,body);
   const original=parseFrontmatter(text);
   if(original.settled || original.status==='已完成' || original.status==='待结算')throw Error('试卷已进入结算流程，保留首份反馈');
   if(!(await app.vault.adapter.exists(dir)))await app.vault.createFolder(dir);
-  await writeFile(app,p,JSON.stringify({version:2,quiz:file.path,date:ctx.today,body,hash}));
+  await writeFile(app,p,JSON.stringify({version:2,id,quiz:file.path,date:ctx.today,body,hash,stages:{}}));
   await app.fileManager.processFrontMatter(file,f=>{
     if(f.settled||f.status==='已完成')throw Error('试卷已结算，保留已有成绩');
     f.status='待结算';
@@ -1173,67 +1195,93 @@ async function settleQuiz(app, ctx, file, aiBody) {
   if (fm.study_sources && kind==='读后' && !chapter)throw Error('读后测验缺少章节关联');
 
   const pendingPath=settlementPath(file.path);
+  let journal=null;
   if (await app.vault.adapter.exists?.(pendingPath)) {
-    const record=JSON.parse(await app.vault.adapter.read(pendingPath));
-    if (record.quiz!==file.path || !matchesPending(record,content)) throw Error('试卷与缓存批改不一致，保留原作答和排期');
+    journal=JSON.parse(await app.vault.adapter.read(pendingPath));
+    if (journal.quiz!==file.path || !matchesPending(journal,content)) throw Error('试卷与缓存批改不一致，保留原作答和排期');
+    if(!journal.id)journal.id=settlementTaskId(journal.quiz,journal.date,journal.hash,journal.body);
+    if(!journal.stages||typeof journal.stages!=='object'||Array.isArray(journal.stages))journal.stages={};
   }
+  const taskId=journal?.id||settlementTaskId(file.path,ctx.today,settlementFingerprint(settlementText(content)),aiBody);
+  const writeJournal=async()=>{if(journal)await app.vault.adapter.write(pendingPath,JSON.stringify(journal));};
+  const stageDone=name=>!!journal?.stages?.[name]?.done;
+  const markStage=async(name,extra={})=>{
+    if(!journal)return;
+    journal.stages[name]={...(journal.stages[name]||{}),...extra,done:true,at:new Date().toISOString()};
+    await writeJournal();
+  };
   if (!sameSettlementContent(content,await readLatest(app,file)))throw Error('结算前回答已变化，保留用户修改');
   // 1. 进度表（数字由脚本算，支持学习设置里的自定义「复习周期」）
   const reviewDays = parseReviewDays(S.reviewIntervals) || [3, 14, 30];
   const prog = app.vault.getAbstractFileByPath(rel('进度.md'));
   let changed = [];
   let completedReviews = [];
-  if (prog && sc.total && !fm.teaching_gap && !(kind === '读后' && content.includes('<!-- STUDY_TEACHING_GAP -->'))) {
-    await app.vault.process(prog, (c) => {
-      const hdr = kind === '复习' ? c : syncProgressReviewHeaders(c, reviewDays).text;
-      const rowLinks = new Set(parseProgressRows(hdr).map(row=>row.link.replace(/\.md$/,'')));
-      const progressLink = (link) => {
-        if(ctx.skill || rowLinks.has(link))return link;
-        const note=app.vault.getAbstractFileByPath(link+'.md');
-        const source=note && app.metadataCache.getFileCache(note)?.frontmatter?.source;
-        const raw=String(source||'').replace(/^\[\[|\]\]$/g,'').split('|')[0].replace(/\.md$/,'');
-        return rowLinks.has(raw)?raw:link;
-      };
-      const course=progressLink(chapter);
-      if(fm.study_sources && kind==='读后' && !rowLinks.has(course))throw Error('课程进度行缺失，保留旧记录');
-      const r = settleProgressText(hdr, { kind, chapter:course, review, requireQuestion:true, today, score: sc.text, weak: end.weak, solid: end.solid, quiz: quizLink, reviewDays, evidenceVerified });
-      changed = r.changed;
-      completedReviews = r.completedReviews;
-      return r.text;
-    });
+  if (!stageDone('progress')) {
+    if (prog && sc.total && !fm.teaching_gap && !(kind === '读后' && content.includes('<!-- STUDY_TEACHING_GAP -->'))) {
+      await app.vault.process(prog, (c) => {
+        const hdr = kind === '复习' ? c : syncProgressReviewHeaders(c, reviewDays).text;
+        const rowLinks = new Set(parseProgressRows(hdr).map(row=>row.link.replace(/\.md$/,'')));
+        const progressLink = (link) => {
+          if(ctx.skill || rowLinks.has(link))return link;
+          const note=app.vault.getAbstractFileByPath(link+'.md');
+          const source=note && app.metadataCache.getFileCache(note)?.frontmatter?.source;
+          const raw=String(source||'').replace(/^\[\[|\]\]$/g,'').split('|')[0].replace(/\.md$/,'');
+          return rowLinks.has(raw)?raw:link;
+        };
+        const course=progressLink(chapter);
+        if(fm.study_sources && kind==='读后' && !rowLinks.has(course))throw Error('课程进度行缺失，保留旧记录');
+        const r = settleProgressText(hdr, { kind, chapter:course, review, requireQuestion:true, today, score: sc.text, weak: end.weak, solid: end.solid, quiz: quizLink, reviewDays, evidenceVerified });
+        changed = r.changed;
+        completedReviews = r.completedReviews;
+        return r.text;
+      });
+    }
+    await markStage('progress',{changed,completedReviews});
+  } else if (journal?.stages?.progress) {
+    changed=Array.isArray(journal.stages.progress.changed)?journal.stages.progress.changed:[];
+    completedReviews=Array.isArray(journal.stages.progress.completedReviews)?journal.stages.progress.completedReviews:[];
   }
   // 2. 章节笔记的「测验记录」
-  if (fm.teaching_gap && sc.total) {
-    await teachingGap(app).update(app, ctx, (items) => {
-      const item = items.find((x) => x.id === fm.teaching_gap);
-      if (!item)throw Error('复测记录已变化');
-      const saved=item.verifications?.find(e=>e.quiz===file.path);
-      if(saved && (saved.date!==today||saved.score!==sc.text||saved.targetId!==(fm.teaching_gap_target||'')))throw Error('复测记录并发变化，停止覆盖');
-      if (!saved) {
-        if(item.status!=='待延迟验证'||item.variant!==file.path||item.completed!==fm.verification_after||
-          (fm.teaching_gap_due&&fm.teaching_gap_due!==item.due))
-          throw Error('复测已改期或题目已切换，保留原记录');
-        teachingGap(app).recordVerification(item,{quiz:file.path,date:today,score:sc.text,evidenceVerified:sc.got===sc.total&&evidenceVerified,targetId:fm.teaching_gap_target||''});
-      }
-    });
-  }
-  if (kind === '读后' && sc.total && chapter && !content.includes('<!-- STUDY_TEACHING_GAP -->')) {
-    const note = app.vault.getAbstractFileByPath(chapter + '.md');
-    if (note) await app.vault.process(note, (c) => c.split('\n').map((l) => (l.includes(quizLink) ? l.replace(/（进行中）|\(进行中\)|（[\d.]+\/\d+[^）]*）\s*$/, `（${sc.text}）`) : l)).join('\n'));
-  } else {
-    for (const r of completedReviews) {
-      const sourceIndex = r.question - 1;
-      const fileLink=sourceIndex>=0&&fm.study_sources?JSON.parse(fm.study_sources)[sourceIndex]?.path:null;
-      const note = app.vault.getAbstractFileByPath(fileLink || r.link + '.md');
-      if (note) await app.vault.process(note, (c) => (c.includes(quizLink+"#第 "+r.question+" 题|") ? c : c.replace(/\s*$/, '') + `\n- ${today} 复习（${r.which}）：[[${quizLink}#第 ${r.question} 题|${quizLink.split('/').pop()} · 第 ${r.question} 题]] ${r.itemScore}\n`));
+  if (!stageDone('teachingGap')) {
+    if (fm.teaching_gap && sc.total) {
+      await teachingGap(app).update(app, ctx, (items) => {
+        const item = items.find((x) => x.id === fm.teaching_gap);
+        if (!item)throw Error('复测记录已变化');
+        const saved=item.verifications?.find(e=>e.quiz===file.path);
+        if(saved && (saved.date!==today||saved.score!==sc.text||saved.targetId!==(fm.teaching_gap_target||'')))throw Error('复测记录并发变化，停止覆盖');
+        if (!saved) {
+          if(item.status!=='待延迟验证'||item.variant!==file.path||item.completed!==fm.verification_after||
+            (fm.teaching_gap_due&&fm.teaching_gap_due!==item.due))
+            throw Error('复测已改期或题目已切换，保留原记录');
+          teachingGap(app).recordVerification(item,{quiz:file.path,date:today,score:sc.text,evidenceVerified:sc.got===sc.total&&evidenceVerified,targetId:fm.teaching_gap_target||''});
+        }
+      });
     }
+    await markStage('teachingGap');
+  }
+  if (!stageDone('chapterRecords')) {
+    if (kind === '读后' && sc.total && chapter && !content.includes('<!-- STUDY_TEACHING_GAP -->')) {
+      const note = app.vault.getAbstractFileByPath(chapter + '.md');
+      if (note) await app.vault.process(note, (c) => c.split('\n').map((l) => (l.includes(quizLink) ? l.replace(/（进行中）|\(进行中\)|（[\d.]+\/\d+[^）]*）\s*$/, `（${sc.text}）`) : l)).join('\n'));
+    } else {
+      for (const r of completedReviews) {
+        const sourceIndex = r.question - 1;
+        const fileLink=sourceIndex>=0&&fm.study_sources?JSON.parse(fm.study_sources)[sourceIndex]?.path:null;
+        const note = app.vault.getAbstractFileByPath(fileLink || r.link + '.md');
+        if (note) await app.vault.process(note, (c) => (c.includes(quizLink+"#第 "+r.question+" 题|") ? c : c.replace(/\s*$/, '') + `\n- ${today} 复习（${r.which}）：[[${quizLink}#第 ${r.question} 题|${quizLink.split('/').pop()} · 第 ${r.question} 题]] ${r.itemScore}\n`));
+      }
+    }
+    await markStage('chapterRecords');
   }
   // 3. 卡片草稿
-  if (end.cards.length) {
-    await ensureCardFiles(app, ctx.projectDir, ctx.name || '');
-    const P = cardPaths(ctx.projectDir, ctx.name || '');
-    const df = app.vault.getAbstractFileByPath(P.draft);
-    if (df) await app.vault.process(df, (c) => c.includes('### '+today+' 来自 [['+quizLink+']]') ? c : c.replace(/\s*$/, '') + `\n\n### ${today} 来自 [[${quizLink}]]\n${end.cards.join('\n')}\n`);
+  if (!stageDone('cards')) {
+    if (end.cards.length) {
+      await ensureCardFiles(app, ctx.projectDir, ctx.name || '');
+      const P = cardPaths(ctx.projectDir, ctx.name || '');
+      const df = app.vault.getAbstractFileByPath(P.draft);
+      if (df) await app.vault.process(df, (c) => c.includes('### '+today+' 来自 [['+quizLink+']]') ? c : c.replace(/\s*$/, '') + `\n\n### ${today} 来自 [[${quizLink}]]\n${end.cards.join('\n')}\n`);
+    }
+    await markStage('cards');
   }
   // 4. 测验总结（写在测验文件里，表格由脚本生成）
   const hiWrong = results.filter((r) => r.judge === '❌' && r.conf >= 4).map((r) => `第 ${r.q} 题`);
@@ -1248,50 +1296,69 @@ async function settleQuiz(app, ctx, file, aiBody) {
     end.cards.length ? `- **新增待审卡片**：${end.cards.length} 张。按 Ctrl+Shift+S →「▶ 继续学习」审卡片，改成自己的话再收下` : '- **新增待审卡片**：无',
     kind === '读后' && changed.length ? `- **复习日期**：${reviewDays.map((d) => `${addDays(today, d)}(D+${d})`).join('、')}（已写进进度表）` : null,
   ].filter((x) => x !== null).join('\n');
-  if (!/^## 测验总结\s*\r?$/m.test(content)) {
-    const cachePath=settlementPath(file.path);
-    if(await app.vault.adapter.exists?.(cachePath)){
-      const record=JSON.parse(await app.vault.adapter.read(cachePath));
-      if(!matchesPending(record,content))throw Error('试卷在结算前已变化，保留原记录');
-      record.afterSummary=settlementFingerprint(content.trimEnd()+'\n\n'+summary+'\n');
-      await app.vault.adapter.write(cachePath,JSON.stringify(record));
+  if (!stageDone('summary')) {
+    if (!/^## 测验总结\s*\r?$/m.test(content)) {
+      if(journal){
+        if(!matchesPending(journal,content))throw Error('试卷在结算前已变化，保留原记录');
+        journal.afterSummary=settlementFingerprint(content.trimEnd()+'\n\n'+summary+'\n');
+        await writeJournal();
+      }
+      await flushEditors(app,file);
+      await app.vault.process(file,latest=>{
+        if(!sameSettlementContent(content,latest))throw Error('总结写入前试卷已变化，保留最新作答');
+        // 从最新版本追加，保留最后一题刚同步的批改时间与把握记录。
+        return latest.trimEnd()+'\n\n'+summary+'\n';
+      });
     }
-    await flushEditors(app,file);
-    await app.vault.process(file,latest=>{
-      if(!sameSettlementContent(content,latest))throw Error('总结写入前试卷已变化，保留最新作答');
-      // 从最新版本追加，保留最后一题刚同步的批改时间与把握记录。
-      return latest.trimEnd()+'\n\n'+summary+'\n';
+    await markStage('summary');
+  }
+  if(!stageDone('chapterFrontmatter')){
+    if (kind === '读后' && sc.total && chapter && !content.includes('<!-- STUDY_TEACHING_GAP -->')) {
+      const note = app.vault.getAbstractFileByPath(chapter + '.md');
+      if (note) {
+        await app.fileManager.processFrontMatter(note, (f) => {
+          f.project = f.project || ctx.name || (ctx.projectDir || '').split('/').pop();
+          f.mode = f.mode || (ctx.skill ? 'skill' : 'book');
+          f.status = '已测验';
+          f.quiz_score = sc.text;
+          f.weak_count = end.weak.length;
+          if (reviewDays.length) f.next_review = addDays(today, reviewDays[0]);
+        });
+      }
+    }
+    await markStage('chapterFrontmatter');
+  }
+  if(!stageDone('cleanup')){
+    const bank = bankPath(file.path);
+    const rubric = rubricPath(file.path);
+    await removeIfPresent(app, bank);
+    await removeIfPresent(app, rubric);
+    await markStage('cleanup');
+  }
+  if(!stageDone('learningLog')){
+    await appendLearningLog(app, ctx.projectDir, `${today} · ${kind}测验完成：[[${quizLink}]] 得分 ${sc.text}${end.weak.length ? `，新薄弱点 ${end.weak.length} 个` : ''}${end.cards.length ? `，待审卡片 ${end.cards.length} 张` : ''}（脚本结算）`, true);
+    await markStage('learningLog');
+  }
+  if(!stageDone('quizFrontmatter')){
+    await flushEditors(app, file);
+    await app.fileManager.processFrontMatter(file, (f) => {
+      f.status = content.includes('<!-- STUDY_TEACHING_GAP -->') ? '已结束（含教学疑点）' : '已完成';
+      if(fm.teaching_gap)f.gap_evidence=sc.total && sc.got===sc.total && evidenceVerified?'独立通过':'待补讲';
+      f.score = sc.text;
+      f.settled = today;
+      f.settlement_id = taskId;
+      f.project = ctx.name || (ctx.projectDir || '').split('/').pop();
+      f.high_conf_wrong = hiWrong.length;
     });
+    await markStage('quizFrontmatter',{score:sc.text,settled:today});
   }
-  await flushEditors(app, file);
-  await app.fileManager.processFrontMatter(file, (f) => {
-    f.status = content.includes('<!-- STUDY_TEACHING_GAP -->') ? '已结束（含教学疑点）' : '已完成';
-    if(fm.teaching_gap)f.gap_evidence=sc.total && sc.got===sc.total && evidenceVerified?'独立通过':'待补讲';
-    f.score = sc.text;
-    f.settled = today;
-    f.project = ctx.name || (ctx.projectDir || '').split('/').pop();
-    f.high_conf_wrong = hiWrong.length;
-  });
-  if (kind === '读后' && sc.total && chapter && !content.includes('<!-- STUDY_TEACHING_GAP -->')) {
-    const note = app.vault.getAbstractFileByPath(chapter + '.md');
-    if (note) {
-      await app.fileManager.processFrontMatter(note, (f) => {
-        f.project = f.project || ctx.name || (ctx.projectDir || '').split('/').pop();
-        f.mode = f.mode || (ctx.skill ? 'skill' : 'book');
-        f.status = '已测验';
-        f.quiz_score = sc.text;
-        f.weak_count = end.weak.length;
-        if (reviewDays.length) f.next_review = addDays(today, reviewDays[0]);
-      }).catch(() => {});
+  for(const name of Object.keys(derivedRefreshLabels)){
+    try{await runDerivedRefresh(app,ctx,name);}
+    catch(e){
+      await recordDerivedPending(app,ctx,name,taskId).catch(err=>logIssue(app,ctx,'记录派生视图待刷新',err,'原始测验、成绩和排期已保存').catch(()=>{}));
+      await logIssue(app,ctx,'刷新'+derivedRefreshLabels[name],e,'原始测验、成绩和排期保留，可稍后重建').catch(()=>{});
     }
   }
-  await app.vault.adapter.remove(bankPath(file.path)).catch(() => {});
-  await app.vault.adapter.remove(rubricPath(file.path)).catch(() => {});
-  await appendLearningLog(app, ctx.projectDir, `${today} · ${kind}测验完成：[[${quizLink}]] 得分 ${sc.text}${end.weak.length ? `，新薄弱点 ${end.weak.length} 个` : ''}${end.cards.length ? `，待审卡片 ${end.cards.length} 张` : ''}（脚本结算）`);
-  await updateCalibration(app, ctx.projectDir).catch(() => {});
-  await reindexProject(app, null, ctx, true).catch(() => {});
-  await rebuildLedger(app, null, ctx, true).catch(e=>logIssue(app,ctx,'刷新掌握账本',e,'原始测验保留，可离线重建'));
-  await syncProgressView(app,ctx).catch(e=>logIssue(app,ctx,'刷新课程进度视图',e,'原始进度和排期未改变，可稍后重建视图'));
   return { ...sc, newCards: end.cards.length };
 }
 
@@ -1706,11 +1773,21 @@ async function gate(tp, app, Notice, ctx, stage, opts = {}) {
   return true;
 }
 
-async function appendLearningLog(app, projectDir, line) {
+async function appendLearningLog(app, projectDir, line, once=false) {
   const f = app.vault.getAbstractFileByPath(projectDir ? `${projectDir}/进度.md` : '进度.md');
   if (!f) return;
-  await app.vault.process(f, (c) => c.replace(/\s*$/, '') + `\n- ${line}\n`);
-  if(projectDir) await syncProgressView(app,{projectDir,name:projectDir.split('/').pop(),today:cardEngine().day(new Date())}).catch(()=>{});
+  let added=true;
+  await app.vault.process(f, (c) => {
+    if(once&&c.split('\n').some(l=>l.trim()==='- '+String(line).trim())){added=false;return c;}
+    return c.replace(/\s*$/, '') + `\n- ${line}\n`;
+  });
+  if(projectDir&&(added||!once)) await syncProgressView(app,{projectDir,name:projectDir.split('/').pop(),today:cardEngine().day(new Date())}).catch(()=>{});
+}
+
+async function removeIfPresent(app, path) {
+  const adapter = app.vault.adapter;
+  if (typeof adapter.exists === 'function' && !(await adapter.exists(path))) return;
+  await adapter.remove(path);
 }
 
 async function openPrep(app, projectDir, skill, name) {
@@ -2323,38 +2400,102 @@ async function submitAppeal(tp, app, Notice, ctx, file) {
   const rubric = rubrics[String(qno)] || '';
   const cwd = path.join(app.vault.adapter.getBasePath(), ctx.projectDir || '');
   new Notice(`⚖️ 正在依据讲义与得分点复核第 ${qno} 题申诉…`, 5000);
-  const raw = await AI.run(S, ACTIONS.appeal({
+  const appealCtx = {
     ...ctx, filePath: file.path, qno, appealReason: last[1].trim(), questionSlice, rubric,
-  }), cwd, { edit: false, minutes: 5, model: S.gradeModel, progressTitle: `${S.ai} · 第 ${qno} 题申诉复核` });
-  const upheld = /APPEAL_RESULT:\s*UPHELD/i.test(raw);
-  const body = raw.replace(/^APPEAL_RESULT:\s*(?:UPHELD|REJECTED)\s*$/gim, '').trim();
-  await appendToFile(app, file, `\n\n${body}\n`);
-  if (upheld) {
-    const quizLink = file.path.replace(/\.md$/, '');
-    const prog = app.vault.getAbstractFileByPath(rel('进度.md'));
-    if (prog) {
-      await app.vault.process(prog, (c) => c.split('\n').map((l) => (
-        /^\|/.test(l) && l.includes(quizLink) && /待巩固/.test(l)
-          ? l.replace(/\|\s*待巩固\s*\|\s*$/, '| 已撤销（题目/批改问题） |')
-          : l
-      )).join('\n'));
-    }
-    const qLogPath = rel('标准/题目质量记录.md');
-    const qLine = `| ${ctx.today} | [[${quizLink}#第 ${qno} 题\\|第 ${qno} 题]] | ${last[1].trim().replace(/\|/g, '/')} | 申诉成立（题目/批改问题） |\n`;
-    if (await app.vault.adapter.exists(qLogPath)) {
-      const f = app.vault.getAbstractFileByPath(qLogPath);
-      if (f) await app.vault.process(f, (c) => c.replace(/\s*$/, '\n') + qLine);
+  };
+  const appealPrompt = ACTIONS.appeal(appealCtx);
+  try {
+    const raw = await runTrackedModelTask(app, ctx, {
+      action: 'appeal',
+      key: `appeal|${ctx.projectDir || ''}|${file.path}#${qno}|${modelTasks(app).hash(appealCtx.appealReason)}`,
+      label: `第 ${qno} 题申诉复核`,
+      input: appealPrompt,
+      model: modelTaskModel(S, S.gradeModel || ''),
+      tokenSlot: 'appealModelTask',
+      nested: true,
+    }, () => AI.run(S, appealPrompt, cwd, { edit: false, minutes: 5, model: S.gradeModel, progressTitle: `${S.ai} · 第 ${qno} 题申诉复核` }));
+    const upheld = /APPEAL_RESULT:\s*UPHELD/i.test(raw);
+    const body = raw.replace(/^APPEAL_RESULT:\s*(?:UPHELD|REJECTED)\s*$/gim, '').trim();
+    await appendToFile(app, file, `\n\n${body}\n`);
+    if (upheld) {
+      const quizLink = file.path.replace(/\.md$/, '');
+      const prog = app.vault.getAbstractFileByPath(rel('进度.md'));
+      if (prog) {
+        await app.vault.process(prog, (c) => c.split('\n').map((l) => (
+          /^\|/.test(l) && l.includes(quizLink) && /待巩固/.test(l)
+            ? l.replace(/\|\s*待巩固\s*\|\s*$/, '| 已撤销（题目/批改问题） |')
+            : l
+        )).join('\n'));
+      }
+      const qLogPath = rel('标准/题目质量记录.md');
+      const qLine = `| ${ctx.today} | [[${quizLink}#第 ${qno} 题\\|第 ${qno} 题]] | ${last[1].trim().replace(/\|/g, '/')} | 申诉成立（题目/批改问题） |\n`;
+      if (await app.vault.adapter.exists(qLogPath)) {
+        const f = app.vault.getAbstractFileByPath(qLogPath);
+        if (f) await app.vault.process(f, (c) => c.replace(/\s*$/, '\n') + qLine);
+      } else {
+        await writeFile(app, qLogPath, `# 题目质量记录\n\n| 日期 | 题目 | 申诉理由 | 复核结论 |\n|---|---|---|---|\n${qLine}`);
+      }
+      await rebuildLedger(app, null, ctx, true).catch(() => {});
+      new Notice(`⚖️ 第 ${qno} 题申诉成立：已撤销对应薄弱点并记入「标准/题目质量记录.md」`, 9000);
     } else {
-      await writeFile(app, qLogPath, `# 题目质量记录\n\n| 日期 | 题目 | 申诉理由 | 复核结论 |\n|---|---|---|---|\n${qLine}`);
+      new Notice(`⚖️ 第 ${qno} 题复核完成：维持原判（详情已写入测验文件）`, 7000);
     }
-    await rebuildLedger(app, null, ctx, true).catch(() => {});
-    new Notice(`⚖️ 第 ${qno} 题申诉成立：已撤销对应薄弱点并记入「标准/题目质量记录.md」`, 9000);
-  } else {
-    new Notice(`⚖️ 第 ${qno} 题复核完成：维持原判（详情已写入测验文件）`, 7000);
+    await settleModelTask(app, ctx, 'completed', 'appealModelTask');
+  } catch (e) {
+    if (e?.code !== 'MODEL_TASK_STALE') {
+      await settleModelTask(app, ctx, modelTaskFailureStatus(e), 'appealModelTask').catch(() => {});
+    }
+    throw e;
   }
 }
 
 // 学习面板：一页看当前项目、里程碑、下一步、到期复习、薄弱点、最近问答
+const STUDY_TASK_LABELS={executing:'执行中',waiting_user:'等待你',paused:'暂停',completed:'已完成'};
+async function resolveStudyTaskState(app,ctx,info,gaps,deps={}){
+  const route=Object.prototype.hasOwnProperty.call(deps,'route')?deps.route:await routeState(app,ctx).catch(()=>null);
+  const ledger=deps.ledger!==undefined?deps.ledger:await modelTasks(app).read(app,ctx).catch(()=>null);
+  const current=ledger?.tasks?.find(task=>task.id===ledger.current);
+  if(current?.status==='running')return {
+    version:1,state:'executing',source:'model-task',taskId:current.id,waitingFor:'',
+    reason:`${current.label||current.action||'模型任务'}正在执行`,
+  };
+  if(route?.grade)return {
+    version:1,state:'paused',source:'route',taskId:String(route.grade),waitingFor:'重试批改',
+    reason:'批改尚未完成，原回答和把握已保留，可重试',
+  };
+  const pending=(gaps||[]).find(gap=>gap.status==='待补讲');
+  if(pending)return {
+    version:1,state:'waiting_user',source:'teaching-gap',taskId:pending.id||'',waitingFor:'补讲确认',
+    lesson:pending.lesson||'',reason:'补讲已生成，读完并自测后等待你确认完成',
+  };
+  const due=(gaps||[]).find(gap=>gap.status==='待延迟验证'&&/^\d{4}-\d{2}-\d{2}$/.test(gap.due||'')&&gap.due<=ctx.today);
+  if(due)return {
+    version:1,state:'waiting_user',source:'teaching-gap',taskId:due.id||'',waitingFor:'延迟独立检验',
+    due:due.due,reason:`延迟独立检验已到期（${due.due}），等待你独立作答`,
+  };
+  if(route?.interrupted)return {
+    version:1,state:'paused',source:'route',taskId:'',waitingFor:'继续学习',
+    reason:'上次模型请求中断，原记录、进度和排期保留',
+  };
+  if(Array.isArray(route?.held)&&route.held.length)return {
+    version:1,state:'paused',source:'route',taskId:'',waitingFor:'到期复测',
+    count:route.held.length,reason:`${route.held.length} 项到期复测按原日期暂缓`,
+  };
+  if(info?.quizzes?.length)return {
+    version:1,state:'waiting_user',source:'quiz',taskId:info.quizzes[0].path||'',waitingFor:'独立作答',
+    reason:`测验「${info.quizzes[0].basename||info.quizzes[0].path.split('/').pop()}」进行中，等待你继续作答`,
+  };
+  if(current&&['failed','timed_out','cancelled','interrupted'].includes(current.status))return {
+    version:1,state:'paused',source:'model-task',taskId:current.id,waitingFor:'重试',
+    reason:'上次模型任务未完成，可按同一目标准备重试',
+  };
+  return {
+    version:1,state:'completed',source:'none',taskId:current?.id||'',waitingFor:'',
+    reason:'当前没有待接续的模型任务、批改或补讲确认',
+  };
+}
+function studyTaskStateLabel(state){return STUDY_TASK_LABELS[state]||state||'未知';}
+
 async function buildPanelMd(app, ctx) {
   const { projectDir, skill, name, today } = ctx;
   const rel = (p) => (projectDir ? `${projectDir}/${p}` : p);
@@ -2373,7 +2514,9 @@ async function buildPanelMd(app, ctx) {
   const todayMd = await app.vault.adapter.read(rel('今日.md')).catch(() => '');
   const plan=(PROGRESS_VIEW||loadProgressView(app)).planSnapshot(todayMd,today);
   const tasks=plan.isCurrent?plan.tasks:[];
-  await syncProgressView(app,ctx);
+  await syncProgressView(app,ctx).catch(async()=>{await recordDerivedPending(app,ctx,'view','panel').catch(()=>{});});
+  const routeSnapshot=await routeState(app,ctx).catch(()=>null);
+  const pendingRefresh=Array.isArray(routeSnapshot?.refreshPending)?routeSnapshot.refreshPending:[];
   const qa = app.vault.getMarkdownFiles().filter((f) => f.path.startsWith(rel('问答/')))
     .sort((a, b) => ((b.stat && b.stat.mtime) || 0) - ((a.stat && a.stat.mtime) || 0)).slice(0, 3);
   const msg = (await app.vault.adapter.read(rel('助手消息.md')).catch(() => '')).split('\n').filter((l) => /^## /.test(l)).slice(0, 4);
@@ -2393,6 +2536,7 @@ async function buildPanelMd(app, ctx) {
     : quality.find((r) => r.unit === Number(focusNo));
   const prerequisites = focus ? await Q.dependencies(app, ctx, focus.file, COV) : {declared:false,issues:[]};
   const gaps = teachingGap(app).actionable(await teachingGap(app).read(app, ctx));
+  const taskState = await resolveStudyTaskState(app,ctx,info,gaps,{route:routeSnapshot});
   const pendingGaps = gaps.filter((g) => g.status === '待补讲').length;
   const dueGaps = gaps.filter((g) => g.status === '待延迟验证' && g.due <= today).length;
   const action = d.label;
@@ -2405,9 +2549,11 @@ async function buildPanelMd(app, ctx) {
   const details = [
     '', '## 项目概况', '',
     `- 项目：**${name}**（${skill ? '技能 · 项目驱动' : '读书'}）`,
+    `- 任务状态：${studyTaskStateLabel(taskState.state)} · ${taskState.reason}`,
     ms ? `- 里程碑：${ms}` : '',
     `- 进度：${doneN}/${rows.length} ${skill ? '课' : '章'}已学`,
     `- 分模块短标题：[[${rel('课程进度视图')}]]（按进度表显示阶段与日期）`,
+    ...(pendingRefresh.length?[`- 派生视图待刷新：${pendingRefresh.length} 项（成绩和排期已保存，继续学习会自动重试）`]:[]),
     refsSummary ? `- 离线参考：${refsSummary}` : '',
     quiz ? `- 进行中的测验：[[${quiz.path.replace(/\.md$/, '')}]]` : '',
     '', `## 到期复习（${due.length} 项）`, '',
@@ -3262,6 +3408,34 @@ async function saveRoute(app,ctx,patch) {
   else await writeFile(app,key,JSON.stringify(data));
   return data;
 }
+const derivedRefreshLabels={calibration:'把握校准',reindex:'学习索引',ledger:'掌握账本',view:'课程进度视图'};
+async function recordDerivedPending(app,ctx,name,taskId){
+  if(!derivedRefreshLabels[name])return;
+  const prior=await routeState(app,ctx).catch(()=>null);
+  const pending=(Array.isArray(prior?.refreshPending)?prior.refreshPending:[]).filter(x=>x&&x.name!==name);
+  pending.push({name,task:taskId||'',day:ctx.today||''});
+  await saveRoute(app,ctx,{refreshPending:pending});
+}
+async function runDerivedRefresh(app,ctx,name){
+  if(name==='calibration')await updateCalibration(app,ctx.projectDir);
+  else if(name==='reindex')await reindexProject(app,null,ctx,true);
+  else if(name==='ledger')await rebuildLedger(app,null,ctx,true);
+  else if(name==='view')await syncProgressView(app,ctx);
+  else throw Error('未知的派生刷新类型');
+}
+async function retryPendingDerived(app,Notice,ctx){
+  const prior=await routeState(app,ctx).catch(()=>null);
+  const pending=Array.isArray(prior?.refreshPending)?prior.refreshPending:[];
+  if(!pending.length)return {remaining:0};
+  const remaining=[];
+  for(const item of pending){
+    try{await runDerivedRefresh(app,ctx,item?.name);}
+    catch(e){remaining.push({name:item?.name||'',task:item?.task||'',day:item?.day||''});}
+  }
+  await saveRoute(app,ctx,{refreshPending:remaining}).catch(()=>{});
+  if(remaining.length&&Notice)new Notice(`派生视图还有 ${remaining.length} 项待刷新；成绩和排期已保存，继续学习时会重试。`,10000);
+  return {remaining:remaining.length};
+}
 function localRoute(app,ctx,info,reason) {
   const prefix=ctx.projectDir?ctx.projectDir+'/':'';
   const no=info.current?.no ?? info.nextNo;
@@ -3284,9 +3458,14 @@ async function openSavedQuiz(app,Notice,file,message) {
   else if(ws.getActiveFile?.()?.path!==file.path)await ws.getLeaf(true).openFile(file);
   new Notice(message,8000);
 }
-async function openLocalStep(app,Notice,ctx,step) {
+async function openLocalStep(app,Notice,ctx,step,tp) {
   const note=step.file;
   if(!note?.path){new Notice('原进度已保留，暂未定位到本地学习材料。',7000);return;}
+  // A local route to an existing but not-started lesson is still a course entry.
+  // It must use the same explicit version choice as the normal "next" action.
+  if(step.preview){
+    if(!tp||!await chooseExistingLesson(tp,app,Notice,ctx,note))return;
+  }
   const ws=app.workspace;
   const open=ws.getLeavesOfType?.('markdown')?.find(l=>l.view?.file?.path===note.path);
   if(open&&ws.setActiveLeaf)ws.setActiveLeaf(open,{focus:true});
@@ -3298,17 +3477,17 @@ async function openLocalStep(app,Notice,ctx,step) {
 }
 async function continueDue(tp,app,Notice,ctx,info,d) {
   const again=await routeState(app,ctx).catch(()=>null);
-  if(!again)return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,'接续记录读取中断，原排期保留'));
-  if(!d.existing && (again.day===ctx.today||again.held?.includes(d.itemId)))return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,'复测仍按原日期保留'));
+  if(!again)return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,'接续记录读取中断，原排期保留'),tp);
+  if(!d.existing && (again.day===ctx.today||again.held?.includes(d.itemId)))return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,'复测仍按原日期保留'),tp);
   // 先存本次尝试，进程被关掉时也不能因断点重入再次付费。
   try {if(!d.existing) await saveRoute(app,ctx,{day:ctx.today,held:[...(again.held||[]),d.itemId]});}
-  catch (_) {return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,'接续记录暂时无法写入，未发起出题'));}
+  catch (_) {return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,'接续记录暂时无法写入，未发起出题'),tp);}
   try {
     await handleTeachingGap(tp,app,Notice,ctx,null,'gapQueue',{itemId:d.itemId});
   }catch(e){
     if(d.existing)await saveRoute(app,ctx,{day:ctx.today,held:[...(again.held||[]),d.itemId]}).catch(()=>{});
     await logIssue(app,ctx,'独立检验未就绪',e,'原排期已保留，可在补讲与延迟检验中主动重试').catch(()=>{});
-    return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,'复测暂未生成，原日期保留'));
+    return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,'复测暂未生成，原日期保留'),tp);
   }
 }
 
@@ -3438,7 +3617,7 @@ async function learningDecision(app, ctx, info) {
     const logPath=(ctx.projectDir?ctx.projectDir+'/':'')+'跳过记录.md';
     const text=await app.vault.adapter.read(logPath).catch(()=>'');
     if(text.split('\n').some(line=>line.startsWith('| '+ctx.today+' |') && line.includes('第 '+info.nextNo+' 课 |')))
-      d={kind:'next',label:'继续已选择的新课',no:info.nextNo,skipPreLesson:true};
+      d={kind:'next',label:'继续已选择的新课',no:info.nextNo,skipPreLesson:true,chosenLesson:true};
   }
 
   if(d.kind==='quiz' && d.file){
@@ -3482,9 +3661,9 @@ async function learningDecision(app, ctx, info) {
   }
   if (!checkpoint && !d.file && !['prepCreate','prepEnv','prepAccess','probe','prepItem','import','addBook'].includes(d.kind))
     return localRoute(app,ctx,info,'接续记录暂不可读，先保留本地练习');
-  if (checkpoint?.interrupted && ['resume','next','cards','cardAudit','recall','review','skimReview','preLessonWarn','done','milestoneRound2','feynmanMilestone'].includes(d.kind))
+  if (checkpoint?.interrupted && !d.chosenLesson && ['resume','next','cards','cardAudit','recall','review','skimReview','preLessonWarn','done','milestoneRound2','feynmanMilestone'].includes(d.kind))
     return localRoute(app,ctx,info,'上次请求中断，已保留复习与检验');
-  if(['review','skimReview','next','done','recall','cards','cardAudit','feynmanMilestone','milestoneRound2','preLessonWarn'].includes(d.kind)){
+  if(!d.chosenLesson&&['review','skimReview','next','done','recall','cards','cardAudit','feynmanMilestone','milestoneRound2','preLessonWarn'].includes(d.kind)){
     const gaps=teachingGap(app).actionable(await teachingGap(app).read(app,ctx)).filter(x=>x.status==='待延迟验证'&&/^\d{4}-\d{2}-\d{2}$/.test(x.due||'')&&x.due<=ctx.today);
     gaps.sort((a,b)=>a.due.localeCompare(b.due)||(a.priority||2)-(b.priority||2)||String(a.id).localeCompare(String(b.id)));
     if(gaps.length){
@@ -3567,8 +3746,11 @@ async function followLearning(tp, app, Notice, ctx, perform) {
     const cached=await gatherInfo(app,ctx,ctx.filePath).catch(()=>null);
     if(!cached){new Notice('本次操作仍在进行，原学习内容保留');return;}
     if(cached.quizzes.length)return openSavedQuiz(app,Notice,cached.quizzes[0],'在原题继续，已有请求仍在处理。');
-    return openLocalStep(app,Notice,ctx,localRoute(app,ctx,cached,'请求仍在处理，先做本地练习'));
+    return openLocalStep(app,Notice,ctx,localRoute(app,ctx,cached,'请求仍在处理，先做本地练习'),tp);
   }
+  // A derived view failure must not turn a saved settlement into a re-grade task.
+  // Local replay is best-effort; navigation continues even if it still fails.
+  await retryPendingDerived(app,Notice,ctx).catch(()=>{});
 
   const seen=new Set();
   for (let guard = 0; guard < 256; guard++) {
@@ -3651,22 +3833,22 @@ async function followLearning(tp, app, Notice, ctx, perform) {
           return openSavedQuiz(app,Notice,d.file,'找到原卷，关联证据不完整；保留原作答，未重复出题或计分。');
         }
       }
-      case 'localStudy': return openLocalStep(app,Notice,ctx,d);
+      case 'localStudy': return openLocalStep(app,Notice,ctx,d,tp);
       case 'dueGap': return continueDue(tp,app,Notice,ctx,info,d);
       case 'settle': return perform('gapSettle', d.file);
       case 'quality': {
         try {
-          const qopt={};
-          if(await qualityGate(app, Notice, ctx, d.file, true, qopt))continue;
-          if(qopt.held){
+          const gate=await qualityGateDecision(app, Notice, ctx, d.file, true, {});
+          if(gate.ok)continue;
+          if(gate.held){
             // 不再把“同一道门已确认无法自动推进”当作下一步返回；
             // 保留原课、记录和延迟检验日期，直接进入可阅读的本地材料。
-            return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,qopt.heldReason||'相关评分仍暂停，先继续阅读现有材料'));
+            return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,gate.reason||'相关评分仍暂停，先继续阅读现有材料'),tp);
           }
           return;
         }catch(e){
           await saveRoute(app,ctx,{interrupted:true}).catch(()=>{});
-          return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,'核验暂停，已保留原课和待检目标'));
+          return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,'核验暂停，已保留原课和待检目标'),tp);
         }
       }
       case 'skimReview': return perform('skimReview', d.file, { fromContinue: true });
@@ -3683,7 +3865,7 @@ async function followLearning(tp, app, Notice, ctx, perform) {
       case 'cards': return perform('cards', null, { fromContinue: true });
       case 'recall': {
         const cp=await routeState(app,ctx).catch(()=>null);
-        if (!cp || cp.recallDay===ctx.today) return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,'本次保留其余到期项，原日期不变'));
+        if (!cp || cp.recallDay===ctx.today) return openLocalStep(app,Notice,ctx,localRoute(app,ctx,info,'本次保留其余到期项，原日期不变'),tp);
         const skipped=Array.isArray(d.skipped)?d.skipped:[];
         if(skipped.length)new Notice(`本轮先做其余可复习的到期项；暂缓 ${skipped.length} 项并保留原日期：${skipped[0].reason}${skipped.length>1?'；其余同理':''}`,14000);
         return perform('recall', null, { fromContinue: true, ...(Array.isArray(d.skipDue)&&d.skipDue.length?{skipDue:d.skipDue}:{}) });
@@ -3848,9 +4030,16 @@ async function study(tp, presetAction) {
       else if (!chapters.length) new Notice('请先在章节笔记的 source 属性关联这份原文');
       return;
     }
-    if (action === 'qualityReview') { const lesson=await resolveQualityTarget(app,ctx,file); if(!lesson){new Notice('尚未定位当前课程，请先打开正在学习的那课再继续');return;} const ready=await qualityGate(app,Notice,ctx,lesson);if(ready){await app.workspace.getLeaf(true).openFile(lesson);new Notice('当前课与必要先修已检查，不需要重复核验；可以继续学习。',7000);}return; }
+    if (action === 'qualityReview') { const lesson=await resolveQualityTarget(app,ctx,file); if(!lesson){new Notice('尚未定位当前课程，请先打开正在学习的那课再继续');return;} const gate=await qualityGateDecision(app,Notice,ctx,lesson);if(gate.ok){await app.workspace.getLeaf(true).openFile(lesson);new Notice('当前课与必要先修已检查，不需要重复核验；可以继续学习。',7000);}return; }
     if (action === 'qualityReport') { const r = await qualityReport(app, ctx); return app.workspace.getLeaf(true).openFile(r.file); }
     if (action === 'notTaught' || action === 'gapQueue' || action === 'gapComplete') return handleTeachingGap(tp, app, Notice, ctx, file, action);
+    if (action === 'lessonRefresh') {
+      if (!isChapter) { new Notice('请先打开要按最新标准更新的章节笔记'); return; }
+      if (!await chooseExistingLesson(tp,app,Notice,ctx,file,{forceRefresh:true})) return;
+      await app.workspace.getLeaf(true).openFile(file);
+      new Notice('当前课已按最新标准检查并打开；旧稿、版本备份和个人记录保留。',9000);
+      return;
+    }
     if (action === 'gapSettle') {
       return resumeSettlement(app,Notice,ctx,file);
     }
@@ -3906,6 +4095,7 @@ async function study(tp, presetAction) {
       ];
       if (isChapter && skill && S.checkMode !== 'none') { more.push([CHECK_LABEL[S.checkMode](S), 'check']); more.push(['📥 手动粘贴验收结果（自动写回没成功时用）', 'checkPaste']); }
       if (isChapter) more.push(await summaryMenuItem(app, ctx, file), ['🎓 费曼讲解（可选：讲给新手听，AI 追问 3 次）', 'feynman']);
+      if (isChapter) more.push(['🔄 按最新教学标准更新当前课（保留旧稿和个人记录）', 'lessonRefresh']);
       const cc = await cardCounts(app, projectDir, name, today);
       const skippedRevs = parseSkippedReviews(progress);
       if (isChapter) {
@@ -4096,9 +4286,9 @@ async function study(tp, presetAction) {
     if (action === 'review' || action === 'skimReview') {
       if (!isChapter) { new Notice('请先打开要检查的章节笔记'); return; }
       const no = (file.basename.match(/^(\d+)/) || [])[1];
-      const qopt={};
-      if (!(await qualityGate(app, Notice, ctx, file, true, qopt))) {
-        if(qopt.held)return openLocalStep(app,Notice,ctx,localRoute(app,ctx,await gatherInfo(app,ctx,ctx.filePath),qopt.heldReason||'相关评分仍暂停，先继续阅读现有材料'));
+      const gate=await qualityGateDecision(app,Notice,ctx,file,true,{});
+      if (!gate.ok) {
+        if(gate.held)return openLocalStep(app,Notice,ctx,localRoute(app,ctx,await gatherInfo(app,ctx,ctx.filePath),gate.reason||'相关评分仍暂停，先继续阅读现有材料'),tp);
         return;
       }
       if (!(await gate(tp, app, Notice, ctx, 'review', { unitNo: no ? Number(no) : null }))) return;
@@ -4307,7 +4497,7 @@ async function study(tp, presetAction) {
   return selection;
 }
 
-const PANEL_MUTATIONS = new Set(['roundComplete','continue','prep','submit','gapSettle','notTaught','gapComplete','qualityReview','review','skimReview','recall','recallSkipped','next','roundBoost','sync','reindex','ledger','supplementKp','syncReceipt','check','checkPaste','cardAudit','cards','cardUndo','today','resume','message','upgrade','roadmap','blueprint','gapQueue']);
+const PANEL_MUTATIONS = new Set(['roundComplete','continue','prep','submit','gapSettle','notTaught','gapComplete','qualityReview','review','skimReview','recall','recallSkipped','next','roundBoost','sync','reindex','ledger','supplementKp','syncReceipt','check','checkPaste','cardAudit','cards','cardUndo','today','resume','message','upgrade','roadmap','blueprint','gapQueue','lessonRefresh']);
 function uniqueMenu(items) {
   const seen = new Set();
   return items.filter(([, action]) => !seen.has(action) && seen.add(action));
@@ -4478,7 +4668,7 @@ async function openBlockingLesson(app,Notice,ctx,target,pending) {
     rememberQualityTarget(ctx,target);
     await app.workspace.getLeaf(true).openFile(note);
     new Notice(`当前先学「${note.basename||note.path.split('/').pop().replace(/\.md$/,'')}」。已直接打开补讲；读完按 Ctrl+Shift+S →「确认补讲完成」。其余由助手接续，无需逐章核验。`,14000);
-    return true;
+    return item;
   }
   return false;
 }
@@ -4528,15 +4718,30 @@ async function reviewTeaching(tp, app, Notice, ctx, target, options={}) {
 ${snapshot.teachingText??snapshot.sourceText}
 </material>`;
     new Notice('正在按目标核验正文，结果会写入教学覆盖核验报告', 7000);
-    const out = await runClaude(prompt, path.join(app.vault.adapter.getBasePath(), ctx.projectDir), { edit: false, minutes: 5, progressTitle: '教学核验 · ' + file.basename });
+    const out = await runTrackedModelTask(app, ctx, {
+      action: 'qualityReview',
+      key: `quality|${ctx.projectDir || ''}|${file.path}`,
+      label: '教学核验 · ' + file.basename,
+      input: prompt,
+      model: modelTaskModel(S),
+      tokenSlot: 'qualityModelTask',
+      nested: true,
+    }, () => runClaude(prompt, path.join(app.vault.adapter.getBasePath(), ctx.projectDir), { edit: false, minutes: 5, progressTitle: '教学核验 · ' + file.basename }));
     const record = Q.parseReview(out, snapshot);
     if ((await Q.inspect(app, ctx, file, COV)).hash !== snapshot.hash) throw Error('审阅期间正文或标准已修改，请重新核验');
     await Q.save(app, ctx, file, { ...record, reviewed: ctx.today });
     if(options.openReport!==false){const report=await qualityReport(app,ctx,file);await app.workspace.getLeaf(true).openFile(report.file);}
     const current=await Q.inspect(app,ctx,file,COV);
     if(options.openReport!==false)new Notice(current.valid ? '教学核验已通过，证据已保存' : current.pending?.length ? '正文依据已保存；仍需你确认补讲完成，原成绩和进度保留' : '已定位本课的教学缺口，助手将准备相关补讲', 9000);
+    await settleModelTask(app, ctx, 'completed', 'qualityModelTask');
     return current;
   } catch (e) {
+    if (e?.code === 'MODEL_TASK_STALE') throw e;
+    if (e?.code === 'MODEL_TASK_BUSY') {
+      new Notice('⏳ 本项目已有模型任务在执行，本次未启动教学核验；原记录保留。', 9000);
+      return false;
+    }
+    await settleModelTask(app, ctx, modelTaskFailureStatus(e), 'qualityModelTask').catch(() => {});
     await logIssue(app, ctx, '教学核验', e, '未保存本次结果；打开对应章节，从主菜单重新核验');
     new Notice(`当前课的自动核验未完成：${e.message}。原记录保留；稍后按「继续学习」重试即可，无需逐章核验。`, 14000);
     return false;
@@ -4596,7 +4801,15 @@ async function prepareCoverageRepair(app,Notice,ctx,file,snapshot,resume=file,op
 ${snapshot.teachingText??snapshot.sourceText}
 </material>`;
     new Notice(`助手正在补齐「${file.basename}」中缺少的解释，完成后直接打开；无需逐章操作。`,7000);
-    const out=await runClaude(prompt,path.join(app.vault.adapter.getBasePath(),ctx.projectDir),{edit:false,minutes:5,progressTitle:'准备必要补讲 · '+file.basename});
+    const out=await runTrackedModelTask(app,ctx,{
+      action:'qualityRepair',
+      key:`quality-repair|${ctx.projectDir||''}|${file.path}`,
+      label:'准备必要补讲 · '+file.basename,
+      input:prompt,
+      model:modelTaskModel(S),
+      tokenSlot:'coverageRepairModelTask',
+      nested:true,
+    },()=>runClaude(prompt,path.join(app.vault.adapter.getBasePath(),ctx.projectDir),{edit:false,minutes:5,progressTitle:'准备必要补讲 · '+file.basename}));
     if(/^\s*(?:STOP|NONE):/m.test(out)||!/^## (?:讲义|导读)\s*$/m.test(out)||Q.material(out).trim().length<120)throw Error('补讲材料不足或格式无效，本次未保存');
     if((await Q.inspect(app,ctx,file,COV)).hash!==snapshot.hash)throw Error('准备补讲期间材料已变化，本次未保存，请按继续学习重试');
     const checkedBody=await prepareGeneratedLesson(app,ctx,out);
@@ -4618,7 +4831,13 @@ ${snapshot.teachingText??snapshot.sourceText}
       if(!current.notes.includes(notePath))current.notes.push(notePath);data.lessons[file.path]=current;return JSON.stringify(data,null,2);
     });
     await openBlockingLesson(app,Notice,ctx,resume,(await gap.read(app,ctx)).filter(g=>g.id===id));
-  } catch(e){await logIssue(app,ctx,'准备当前补讲',e,'原记录保留；稍后按继续学习重试，无需逐章检查');new Notice(`当前补讲尚未准备完成：${e.message}。原记录保留，稍后按「继续学习」重试。`,12000);}
+    await settleModelTask(app,ctx,'completed','coverageRepairModelTask');
+  } catch(e){
+    if(e?.code==='MODEL_TASK_STALE')throw e;
+    if(e?.code==='MODEL_TASK_BUSY'){new Notice('⏳ 本项目已有模型任务在执行，本次未启动补讲准备；原记录保留。',9000);return false;}
+    await settleModelTask(app,ctx,modelTaskFailureStatus(e),'coverageRepairModelTask').catch(()=>{});
+    await logIssue(app,ctx,'准备当前补讲',e,'原记录保留；稍后按继续学习重试，无需逐章检查');new Notice(`当前补讲尚未准备完成：${e.message}。原记录保留，稍后按「继续学习」重试。`,12000);
+  }
   finally{if(!options.lockHeld)window.__studyBusy.delete(ctx.projectDir);}
   return false;
 }
@@ -4630,10 +4849,25 @@ async function prepareGeneratedLesson(app,ctx,text){
     if(e.code==='MARKDOWN_STRUCTURE'||/编码异常/.test(e.message))throw e;
     // One bounded retry for an ambiguous split. Only the returned lesson is sent.
     const prompt='仅整理自测排版，返回完整 Markdown。除自测引用块外其它内容须逐字保留。将完整问题移到 > [!question]- ⏸ 停一下自测： 后面，只保留原答案在下一行 > 核对： 后。不得修改事实、补写答案或代填学习者内容。材料不足只输出 STOP: 原因。以下为资料：\n'+text;
-    const out=await runClaude(prompt,path.join(app.vault.adapter.getBasePath(),ctx.projectDir),{edit:false,minutes:3,progressTitle:'自测显示检查'});
-    const outside=md=>md.replace(/\r/g,'').replace(/^> *\[!(?:question|quiz|faq|tip|example|note)\].*?(?:\n>[^\n]*)*/gm,'').trim();
-    if(!out||/^STOP:/m.test(out)||outside(text)!==outside(out))throw e;
-    return prepareSelfTests(app,out,true);
+    try{
+      const out=await runTrackedModelTask(app,ctx,{
+        action:'selfTestRepair',
+        key:`self-test-repair|${ctx.projectDir||''}|${modelTasks(app).hash(text)}`,
+        label:'自测显示检查',
+        input:prompt,
+        model:modelTaskModel(S),
+        tokenSlot:'selfTestRepairModelTask',
+        nested:true,
+      },()=>runClaude(prompt,path.join(app.vault.adapter.getBasePath(),ctx.projectDir),{edit:false,minutes:3,progressTitle:'自测显示检查'}));
+      const outside=md=>md.replace(/\r/g,'').replace(/^> *\[!(?:question|quiz|faq|tip|example|note)\].*?(?:\n>[^\n]*)*/gm,'').trim();
+      if(!out||/^STOP:/m.test(out)||outside(text)!==outside(out))throw e;
+      const result=prepareSelfTests(app,out,true);
+      await settleModelTask(app,ctx,'completed','selfTestRepairModelTask');
+      return result;
+    }catch(err){
+      if(err?.code!=='MODEL_TASK_STALE')await settleModelTask(app,ctx,modelTaskFailureStatus(err),'selfTestRepairModelTask').catch(()=>{});
+      throw err;
+    }
   }
 }
 
@@ -4646,7 +4880,7 @@ function prepareSelfTests(app,text,required=false){
   if(result.errors.length)throw Error(result.errors.join('；'));
   return result.text;
 }
-async function chooseExistingLesson(tp,app,Notice,ctx,file){
+async function chooseExistingLesson(tp,app,Notice,ctx,file,options={}){
   window.__studyBusy=window.__studyBusy||new Set();
   if(window.__studyBusy.has(ctx.projectDir)){new Notice('当前项目正在处理，请稍候；不会重复打开选项或生成课程。');return false;}
   window.__studyBusy.add(ctx.projectDir);
@@ -4661,9 +4895,18 @@ async function chooseExistingLesson(tp,app,Notice,ctx,file){
       const standard=await app.vault.adapter.read(ctx.projectDir+'/标准/知识点清单.md').catch(()=>'');
       return COV&&standard?COV.kpsForUnit(COV.parseStandardChecklist(standard),Number(file.basename.match(/^\d+/)?.[0])):[];
     };
-    return await refresh.choose(tp,app,Notice,ctx,file,{
+    const result=await refresh.choose(tp,app,Notice,ctx,file,{
       targets,
-      generate:prompt=>runClaude(prompt,path.join(app.vault.adapter.getBasePath(),ctx.projectDir),{edit:false,minutes:8,progressTitle:'按最新标准更新当前课'}),
+      generate:prompt=>runTrackedModelTask(app,ctx,{
+        action:'lessonRefresh',
+        key:`lesson-refresh|${ctx.projectDir||''}|${file.path}`,
+        label:'按最新标准更新当前课',
+        input:prompt,
+        model:modelTaskModel(S),
+        tokenSlot:'lessonRefreshModelTask',
+        nested:true,
+      },()=>runClaude(prompt,path.join(app.vault.adapter.getBasePath(),ctx.projectDir),{edit:false,minutes:8,progressTitle:'按最新标准更新当前课'})),
+      ...options,
       validate:async(text,original)=>{
         const checker=LINT||loadLint(app);const updated=prepareSelfTests(app,text,true);
         const allFiles=app.vault.getFiles?app.vault.getFiles():app.vault.getMarkdownFiles();
@@ -4678,7 +4921,14 @@ async function chooseExistingLesson(tp,app,Notice,ctx,file){
         return updated;
       },
     });
-  }catch(e){new Notice('本次开课更新未完成：'+e.message+'。旧稿和记录保留；再次开课可选择使用旧稿或手动重试，不会自动重复生成。',15000);return false;}
+    await settleModelTask(app,ctx,result?'completed':'failed','lessonRefreshModelTask');
+    return result;
+  }catch(e){
+    if(e?.code==='MODEL_TASK_STALE')return false;
+    if(e?.code==='MODEL_TASK_BUSY'){new Notice('⏳ 本项目已有模型任务在执行，本次未启动课程更新；旧稿和记录保留。',10000);return false;}
+    await settleModelTask(app,ctx,modelTaskFailureStatus(e),'lessonRefreshModelTask').catch(()=>{});
+    new Notice('本次开课更新未完成：'+e.message+'。旧稿和记录保留；再次开课可选择使用旧稿或手动重试，不会自动重复生成。',15000);return false;
+  }
   finally{window.__studyBusy.delete(ctx.projectDir);}
 }
 
@@ -4695,56 +4945,149 @@ async function fixSelfTestsInNote(app,note){
   });
 }
 
-async function qualityGate(app, Notice, ctx, file, includeOwn = true, options={}) {
+function makeQualityGateResult(plan, file, fields={}) {
+  const nodes=plan?.deps?.nodes||[],own=plan?.own||null;
+  const scope=[];
+  for(const node of nodes){
+    const snapshot=node.snapshot||{};
+    scope.push({
+      path:node.file?.path||node.file||'', role:'prerequisite', status:snapshot.status||'',
+      awaitingVerification:!!snapshot.awaitingVerification, awaitingDue:snapshot.awaitingDue||'',
+      targets:(snapshot.targets||[]).map(t=>t.id),
+    });
+  }
+  if(own){
+    scope.push({
+      path:file?.path||'', role:'current', status:own.status||'',
+      awaitingVerification:!!own.awaitingVerification, awaitingDue:own.awaitingDue||'',
+      targets:(own.targets||[]).map(t=>t.id),
+    });
+  }
+  const targets=[];
+  const addTargets=(snapshot,source)=>{
+    if(!snapshot)return;
+    const evidence=new Map((snapshot.record?.targets||[]).map(t=>[t.id,t]));
+    for(const target of snapshot.targets||[]){
+      const recorded=evidence.get(target.id);
+      let state='unverified';
+      if(snapshot.valid)state='covered';
+      else if((snapshot.pending||[]).some(g=>(g.verificationTargets||[]).some(v=>v.id===target.id)))state='needs_remediation';
+      else if((snapshot.pending||[]).length)state='pending_confirmation';
+      else if(snapshot.awaitingVerification && (snapshot.awaitingTargets||[]).includes(target.id))state='awaiting_verification';
+      else if(snapshot.remediationPassed)state='passed_by_remediation';
+      else if(recorded?.covered)state='covered';
+      else if(snapshot.recordCurrent)state='missing_coverage';
+      targets.push({id:target.id,name:target.name,source,state,...(recorded?.reason?{reason:recorded.reason}:{})});
+    }
+  };
+  for(const node of nodes)addTargets(node.snapshot,node.file?.path||node.file||'');
+  if(own)addTargets(own,file?.path||'');
+  const prerequisites=nodes.map(node=>node.file?.path||node.file||'').filter(Boolean);
+  return {
+    version:1, ok:!!fields.ok, held:!!fields.held, state:fields.state||'',
+    action:fields.action||'', reason:fields.reason||'', target:file?.path||'',
+    lesson:fields.lesson||'', cause:fields.cause||'', pendingId:fields.pendingId||'',
+    scope, targets,
+    impact:{ current:!!own, prerequisites, scores:fields.ok?'available':'paused', schedules:'preserved' },
+  };
+}
+
+async function qualityGateDecision(app, Notice, ctx, file, includeOwn = true, options={}) {
   window.__studyBusy=window.__studyBusy||new Set();
   const ownsLock=!options.lockHeld;
-  if(ownsLock && window.__studyBusy.has(ctx.projectDir)){new Notice('本项目正在处理当前任务，请稍候；不会重复启动核验或补讲。');return false;}
+  if(ownsLock && window.__studyBusy.has(ctx.projectDir)){
+    const reason='本项目正在处理当前任务，请稍候；不会重复启动核验或补讲';
+    new Notice(reason+'。');
+    return makeQualityGateResult({own:{status:'当前任务仍在处理，尚未检查',targets:[],pending:[]},deps:{nodes:[]}},file,{
+      ok:false,held:false,state:'busy',action:'none',reason,
+    });
+  }
   if(ownsLock)window.__studyBusy.add(ctx.projectDir);
-  // Keep the caller's object so an unresolved gate can report “转本地阅读” back to navigation.
+  // Keep the caller's object so old callers still receive held/heldReason.
   const runOptions=Object.assign(options,{lockHeld:true});
-  try{return await qualityGateLocked(app,Notice,ctx,file,includeOwn,runOptions);}
+  try{return await qualityGateDecisionLocked(app,Notice,ctx,file,includeOwn,runOptions);}
   finally{if(ownsLock)window.__studyBusy.delete(ctx.projectDir);}
 }
-async function qualityGateLocked(app, Notice, ctx, file, includeOwn = true, options={}) {
+
+async function qualityGate(app, Notice, ctx, file, includeOwn = true, options={}) {
+  const result=await qualityGateDecision(app,Notice,ctx,file,includeOwn,options);
+  if(options && typeof options==='object'){
+    options.gate=result;
+    if(result.held){options.held=true;options.heldReason=result.reason;}
+  }
+  return result.ok;
+}
+
+async function qualityGateDecisionLocked(app, Notice, ctx, file, includeOwn = true, options={}) {
   const Q=learningQuality(app);
   rememberQualityTarget(ctx,file);
   let plan=await Q.blockingPlan(app,ctx,file,COV,includeOwn);
-  if(plan.ready)return true;
-  if(await openBlockingLesson(app,Notice,ctx,file,plan.pending))return false;
+  const ready=()=>makeQualityGateResult(plan,file,{
+    ok:true,state:'ready',action:'allow',
+    reason:'当前目标已满足评分条件'+(plan.own?.status?'：'+plan.own.status:''),
+  });
+  if(plan.ready)return ready();
+  let opened=await openBlockingLesson(app,Notice,ctx,file,plan.pending);
+  if(opened)return makeQualityGateResult(plan,file,{
+    ok:false,state:'needs_pending_lesson',action:'open_lesson',lesson:opened.lesson||'',pendingId:opened.id||'',
+    cause:opened.lesson||file?.path||'',
+    reason:'当前步骤有待确认补讲，已直接打开相关补讲；原成绩和排期保留',
+  });
   // Only stale/missing checks in this dependency chain. Fresh valid checks are reused.
   for(const node of plan.technical){
     const current=await Q.inspect(app,ctx,node.file,COV);
     if(current.valid)continue;
     if(current.recordCurrent && current.record?.targets?.some(t=>!t.covered)) {
       await prepareCoverageRepair(app,Notice,ctx,node.file,current,file,options);
-      return false;
+      const held=!!options.held;
+      return makeQualityGateResult(plan,file,{
+        ok:false,held,state:held?'held':'needs_repair',action:held?'open_local':'prepare_repair',cause:node.file.path,
+        reason:options.heldReason||'当前步骤的教学覆盖有缺口，助手将准备补讲；原成绩与排期保留',
+      });
     }
     new Notice(`正在自动检查「${node.file.basename}」的教学材料，你无需选择章节或逐项操作。`,6000);
     const checked=await reviewTeaching(null,app,Notice,ctx,node.file,{openReport:false,lockHeld:options.lockHeld});
     if(!checked){
-      if(options && typeof options==='object'){
-        options.held=true;
-        options.heldReason='本次自动核验未完成；先继续阅读现有材料，稍后重试，原记录与排期保留';
-      }
-      return false;
+      const reason='本次自动核验未完成；先继续阅读现有材料，稍后重试，原记录与排期保留';
+      if(options && typeof options==='object'){options.held=true;options.heldReason=reason;}
+      return makeQualityGateResult(plan,file,{
+        ok:false,held:true,state:'held',action:'retry_later',cause:node.file.path,reason,
+      });
     }
     if(!checked.valid){
-      if(await openBlockingLesson(app,Notice,ctx,file,checked.pending||[]))return false;
+      opened=await openBlockingLesson(app,Notice,ctx,file,checked.pending||[]);
+      if(opened)return makeQualityGateResult(plan,file,{
+        ok:false,state:'needs_pending_lesson',action:'open_lesson',lesson:opened.lesson||'',pendingId:opened.id||'',
+        cause:opened.lesson||node.file.path,
+        reason:'核验发现教学缺口，已直接打开相关补讲；原成绩和排期保留',
+      });
       await prepareCoverageRepair(app,Notice,ctx,node.file,checked,file,options);
-      return false;
+      const held=!!options.held;
+      return makeQualityGateResult(plan,file,{
+        ok:false,held,state:held?'held':'needs_repair',action:held?'open_local':'prepare_repair',cause:node.file.path,
+        reason:options.heldReason||'核验发现当前步骤的教学缺口，助手将准备补讲；原成绩与排期保留',
+      });
     }
   }
   plan=await Q.blockingPlan(app,ctx,file,COV,includeOwn);
-  if(plan.ready)return true;
-  if(await openBlockingLesson(app,Notice,ctx,file,plan.pending))return false;
+  if(plan.ready)return ready();
+  opened=await openBlockingLesson(app,Notice,ctx,file,plan.pending);
+  if(opened)return makeQualityGateResult(plan,file,{
+    ok:false,state:'needs_pending_lesson',action:'open_lesson',lesson:opened.lesson||'',pendingId:opened.id||'',
+    cause:opened.lesson||file?.path||'',
+    reason:'当前步骤有待确认补讲，已直接打开相关补讲；原成绩和排期保留',
+  });
   const report=await qualityReport(app,ctx,file);
   await app.workspace.getLeaf(true).openFile(report.file);
+  const reason='当前步骤还有材料或先修未就绪；先继续阅读，原进度与排期保留';
   if (options && typeof options === 'object') {
     options.held = true;
-    options.heldReason = '当前步骤还有材料或先修未就绪；先继续阅读，原进度与排期保留';
+    options.heldReason = reason;
   }
   new Notice('当前步骤还有材料缺失、先修未学习或依赖冲突，已只列出相关问题；原进度保留，不需要检查其他章节。',12000);
-  return false;
+  return makeQualityGateResult(plan,file,{
+    ok:false,held:true,state:'blocked',action:'open_report',reason,
+  });
 }
 
 function teachingGap(app) {
@@ -4885,7 +5228,16 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action, options={})
       return;
     }
     new Notice(variant ? '正在生成独立变式题，请稍候；原记录和排期保留。' : '正在生成补讲，请稍候；本题已暂停评分，首答已保留。', 10000);
-    const out = await runClaude(gap.prompt(item, ctx, variant), path.join(app.vault.adapter.getBasePath(), ctx.projectDir), { edit: false, minutes: 5, progressTitle: variant ? '延迟独立检验出题' : '教学疑点补讲' });
+    const gapPrompt = gap.prompt(item, ctx, variant);
+    const out = await runTrackedModelTask(app,ctx,{
+      action:variant?'gapVariant':'gapLesson',
+      key:`teaching-gap|${ctx.projectDir||''}|${item.id}|${variant?'variant':'lesson'}`,
+      label:variant?'延迟独立检验出题':'教学疑点补讲',
+      input:gapPrompt,
+      model:modelTaskModel(S),
+      tokenSlot:'teachingGapModelTask',
+      nested:true,
+    },()=>runClaude(gapPrompt,path.join(app.vault.adapter.getBasePath(),ctx.projectDir),{edit:false,minutes:5,progressTitle:variant?'延迟独立检验出题':'教学疑点补讲'}));
     if (!out.trim() || /^STOP:/m.test(out)) throw Error(out || '补讲未返回内容');
     let body = variant ? out : await prepareGeneratedLesson(app,ctx,out);
     if (!(await app.vault.adapter.exists(`${ctx.projectDir}/补讲`))) await app.vault.createFolder(`${ctx.projectDir}/补讲`);
@@ -4925,6 +5277,12 @@ async function handleTeachingGap(tp, app, Notice, ctx, file, action, options={})
     }
     await app.workspace.getLeaf(true).openFile(note);
     new Notice(variant ? '请独立作答，再提交回答' : '读完补讲后按 Ctrl+Shift+S →「确认补讲完成」，即可安排 3 天后验证');
+    await settleModelTask(app,ctx,'completed','teachingGapModelTask');
+  } catch(e){
+    if(e?.code==='MODEL_TASK_STALE')return;
+    if(e?.code==='MODEL_TASK_BUSY'){new Notice('⏳ 本项目已有模型任务在执行，本次未启动补讲或复测；原记录与排期保留。',10000);return;}
+    await settleModelTask(app,ctx,modelTaskFailureStatus(e),'teachingGapModelTask').catch(()=>{});
+    throw e;
   } finally { window.__studyBusy.delete(ctx.projectDir); }
 }
 
@@ -5043,7 +5401,15 @@ async function gradeQuestion(app, Notice, ctx, file, ph) {
   const key = `${file.path}#${ctx.qno}`;
   if(grading().has(key))return;
   grading().add(key);
-  try { return await gradeQuestionInner(app, Notice, ctx, file, ph); } finally { grading().delete(key); }
+  try {
+    return await gradeQuestionInner(app, Notice, ctx, file, ph);
+  } catch (e) {
+    await settleModelTask(app, ctx, modelTaskFailureStatus(e));
+    throw e;
+  } finally {
+    await settleModelTask(app, ctx, 'completed');
+    grading().delete(key);
+  }
 }
 async function gradeQuestionInner(app, Notice, ctx, file, ph) {
   ctx.content = await readLatest(app, file);
@@ -5070,8 +5436,21 @@ async function gradeQuestionInner(app, Notice, ctx, file, ph) {
   try {
     if (feynman) snapshot(app);
     // 普通测验的批改只读：结算（得分、日期、进度表、卡片）由脚本做，AI 不再改文件
-    out = await runClaude(ACTIONS.grade(ctx), cwd, { edit: feynman, minutes: 5, model: S.gradeModel, progressTitle: `${S.ai} · 批改第 ${ctx.qno} 题` });
+    const prompt = ACTIONS.grade(ctx);
+    out = await runTrackedModelTask(app, ctx, {
+      action: 'grade',
+      key: `grade|${ctx.projectDir || ''}|${file.path}#${ctx.qno}`,
+      label: `批改第 ${ctx.qno} 题`,
+      input: prompt,
+      model: modelTaskModel(S, S.gradeModel || ''),
+    }, () => runClaude(prompt, cwd, { edit: feynman, minutes: 5, model: S.gradeModel, progressTitle: `${S.ai} · 批改第 ${ctx.qno} 题` }));
   } catch (e) {
+    if (e?.code === 'MODEL_TASK_STALE') return;
+    if (e?.code === 'MODEL_TASK_BUSY') {
+      await replaceOrAppend(app, file, ph, `> [!warning] 第 ${ctx.qno} 题本次未开始批改（本项目已有模型任务在执行）\n> ${recoveryHint}`);
+      new Notice('⏳ 本项目已有模型任务在执行，本次未开始批改；原回答已保留，稍后按「继续学习」重试。', 10000);
+      return;
+    }
     const quota = e && e.code === 'QUOTA';
     await replaceOrAppend(app, file, ph, `> [!warning] 第 ${ctx.qno} 题这次没批改上（${quota ? 'AI 额度用完了' : '工具问题，已记进待修清单'}）\n> 不影响继续答题：${ctx.hasNext ? '直接答下一题' : '先做别的'}。${recoveryHint}`);
     new Notice(quota ? `⏸ ${e.message}` : `⚠️ 第 ${ctx.qno} 题批改失败，原回答已保留。按「继续学习」接回原题，若仍失败可选「重试中断批改」。`, 15000);
@@ -5175,13 +5554,60 @@ async function runAction(app, Notice, tp, action, ctx, file) {
   const close=track ? startChangeLog(app,Notice,ctx,message?ctx.message:LABELS[action],message?'给 AI 留言':'学习操作') : null;
   try {
     const result=await executeAction(app,Notice,tp,action,ctx,file);
+    await settleModelTask(app,ctx,'completed');
     close?.(ctx.historyStatus||'已返回',ctx.historyResult||'核对文件差异；任务返回不代表掌握或已验收');
     return result;
   } catch(e) {
+    await settleModelTask(app,ctx,modelTaskFailureStatus(e));
     close?.('异常中断','原记录保留，请核对本次差异；'+(e.code||e.phase||'执行未完成'));
     throw e;
   }
 }
+
+function modelTaskKey(app, action, ctx, file) {
+  const project = ctx.projectDir || '';
+  let goal = file?.path || ctx.targetPath || '';
+  if (action === 'message') goal = 'message:' + modelTasks(app).hash(ctx.message || '');
+  else if (action === 'recall') {
+    goal = [
+      ctx.recallMode || '',
+      ...(ctx.recallKnowledge || []).map((k) => k?.id || ''),
+      ...(ctx.dueToday || []).map((d) => d?.link || ''),
+    ].join('|');
+  } else if (action === 'next' || action === 'resume') {
+    goal = `${action}:${ctx.fromContinue ? 'continue' : 'direct'}:${ctx.nextNo ?? ''}`;
+  }
+  return `${action}|${project}|${goal}`;
+}
+
+function modelTaskFailureStatus(error) {
+  if (error?.code === 'STUDY_ABORTED') return /超过 .* 分钟|超时/.test(String(error.message || '')) ? 'timed_out' : 'cancelled';
+  return 'failed';
+}
+
+async function runTrackedModelTask(app, ctx, spec, invoke) {
+  const tasks = modelTasks(app);
+  const token = await tasks.begin(app, ctx, spec);
+  const slot = spec.tokenSlot || 'modelTaskToken';
+  ctx[slot] = token;
+  try {
+    const out = await invoke();
+    await tasks.recordResult(app, ctx, token, out, { files: spec.files });
+    return out;
+  } catch (error) {
+    if (error?.code !== 'MODEL_TASK_STALE') {
+      await tasks.finish(app, ctx, token, modelTaskFailureStatus(error)).catch(() => {});
+    }
+    throw error;
+  }
+}
+
+async function settleModelTask(app, ctx, status = 'completed', slot = 'modelTaskToken') {
+  const token = ctx?.[slot];
+  if (!token) return;
+  await modelTasks(app).finish(app, ctx, token, status).catch(() => {});
+}
+
 async function executeAction(app, Notice, tp, action, ctx, file) {
   const rel = (p) => (ctx.projectDir ? `${ctx.projectDir}/${p}` : p);
   const cwd = path.join(app.vault.adapter.getBasePath(), ctx.projectDir);
@@ -5217,10 +5643,10 @@ async function executeAction(app, Notice, tp, action, ctx, file) {
         const profile=await Q.inspect(app,ctx,wanted[i],COV);
         const deps=await Q.dependencies(app,ctx,wanted[i],COV);
         if(!profile.assessmentReady || deps.issues.length) {
-          const qopt={lockHeld:true};
-          if(!await qualityGate(app,Notice,ctx,wanted[i],true,qopt)) {
+          const gate=await qualityGateDecision(app,Notice,ctx,wanted[i],true,{lockHeld:true});
+          if(!gate.ok) {
             if(waitNotice)waitNotice.hide();
-            if(qopt.held)return openLocalStep(app,Notice,ctx,localRoute(app,ctx,await gatherInfo(app,ctx,ctx.filePath),qopt.heldReason||'相关评分仍暂停，先继续阅读现有材料'));
+            if(gate.held)return openLocalStep(app,Notice,ctx,localRoute(app,ctx,await gatherInfo(app,ctx,ctx.filePath),gate.reason||'相关评分仍暂停，先继续阅读现有材料'),tp);
             return;
           }
           Object.assign(profile,await Q.inspect(app,ctx,wanted[i],COV));
@@ -5232,14 +5658,32 @@ async function executeAction(app, Notice, tp, action, ctx, file) {
       }
       ctx.assessmentInstructions='\n本次已核验目标（题目必须显式写“目标：编号”；只考这些目标）：'+JSON.stringify(ctx.assessmentProfiles.map((p,i)=>({question:action==='recall'?i+1:'本课各题',source:p.file.path,targets:p.targets})))+'\n'+(ctx.skill?'技能题检验机制、操作或排障；可以明确允许查文档，不把背命令当成全部能力。':'读书题检验原文论证、概念边界及新案例应用；允许有依据的不同解释，不把背诵原句作为理解标准。');
     }
-    out = await AI.run(runSettings, ACTIONS[action](ctx)+(ctx.assessmentInstructions||''), cwd, {
+    const prompt = ACTIONS[action](ctx) + (ctx.assessmentInstructions || '');
+    out = await runTrackedModelTask(app, ctx, {
+      action,
+      key: modelTaskKey(app, action, ctx, file),
+      label: LABELS[action],
+      input: prompt,
+      model: modelTaskModel(runSettings, scout ? scout.model : ''),
+    }, () => AI.run(runSettings, prompt, cwd, {
       edit: !readOnly,
       minutes: action === 'scoutRefs' ? 15 : 25,
       model: scout ? scout.model : '',
       progressTitle: `${runLabel} · ${LABELS[action]}`,
-    });
+    }));
   } catch (e) {
     if (waitNotice) waitNotice.hide();
+    if (e?.code === 'MODEL_TASK_STALE') {
+      ctx.historyStatus = '旧调用已被新任务取代';
+      ctx.historyResult = '旧模型结果未写入学习记录；保留较新的选择';
+      return;
+    }
+    if (e?.code === 'MODEL_TASK_BUSY') {
+      ctx.historyStatus = '未启动';
+      ctx.historyResult = e.message;
+      new Notice('⏳ 本项目已有模型任务在执行，本次未启动新调用；原有内容不变。', 8000);
+      return;
+    }
     ctx.historyStatus='请求失败';
     ctx.historyResult=e?.phase==='startup'?'本机程序启动失败':e?.code==='QUOTA'?'模型额度不足':'模型调用未完成';
     const fb = FALLBACK[action] ? FALLBACK[action](ctx) : '稍后再试一次';
@@ -5251,7 +5695,7 @@ async function executeAction(app, Notice, tp, action, ctx, file) {
     await log(app, ctx, LABELS[action], `> [!warning] ${e?.phase==='startup'?'本机程序启动失败，尚未调用模型；本次未生成新题或触发结算。':`调用 ${S.ai} 失败，`}已记进 [[${FIX_FILE.replace(/\.md$/, '')}]]\n> 先这样继续：${fb}`);
     if (ctx.fromContinue && ['next','resume','review','recall','skimReview'].includes(action)) {
       await saveRoute(app,ctx,{interrupted:true}).catch(()=>{});
-      return openLocalStep(app,Notice,ctx,localRoute(app,ctx,await gatherInfo(app,ctx,ctx.filePath),'出题或整理暂不可用，原记录已保留'));
+      return openLocalStep(app,Notice,ctx,localRoute(app,ctx,await gatherInfo(app,ctx,ctx.filePath),'出题或整理暂不可用，原记录已保留'),tp);
     }
     if (action === 'next' || action === 'resume' || action === 'today') { const f = app.vault.getAbstractFileByPath(rel(ctx.skill ? '路线图.md' : '进度.md')); if (f) await app.workspace.getLeaf(true).openFile(f); }
     return;
@@ -5273,7 +5717,7 @@ async function executeAction(app, Notice, tp, action, ctx, file) {
     await log(app, ctx, LABELS[action], ctl.STOP || ctl.NONE);
     if(ctx.fromContinue && ['review','recall','resume','next'].includes(action)){
       await saveRoute(app,ctx,{interrupted:true}).catch(()=>{});
-      return openLocalStep(app,Notice,ctx,localRoute(app,ctx,await gatherInfo(app,ctx,ctx.filePath),'本次没有生成新内容，先接续原材料'));
+      return openLocalStep(app,Notice,ctx,localRoute(app,ctx,await gatherInfo(app,ctx,ctx.filePath),'本次没有生成新内容，先接续原材料'),tp);
     }
     return;
   }
@@ -5491,12 +5935,24 @@ async function executeAction(app, Notice, tp, action, ctx, file) {
     if (lr && !lr.ok) {
       new Notice(`🔍 发现 ${lr.errors.length} 项质检违规，正在自动定向修补（最多 1 次）…`, 6000);
       try {
-        await AI.run(runSettings, ACTIONS.lintFix({
+        const lintPrompt = ACTIONS.lintFix({
           ...ctx, targetPath: targetRel, lintErrors: lr.errors.map((e, i) => `${i + 1}. ${e}`).join('\n'),
-        }), cwd, { edit: true, minutes: 8, model: '', progressTitle: `${runLabel} · 质检定向修补` });
+        });
+        await runTrackedModelTask(app,ctx,{
+          action:'lintFix',
+          key:`lint-fix|${ctx.projectDir||''}|${targetRel}`,
+          label:'质检定向修补',
+          input:lintPrompt,
+          model:modelTaskModel(runSettings),
+          tokenSlot:'lintFixModelTask',
+          nested:true,
+        },()=>AI.run(runSettings,lintPrompt,cwd,{edit:true,minutes:8,model:'',progressTitle:`${runLabel} · 质检定向修补`}));
         await fixChangedTables(app, ctx, Date.now() - 60000);
         lr = await lintOnce();
+        await settleModelTask(app,ctx,'completed','lintFixModelTask');
       } catch (e) {
+        if(e?.code==='MODEL_TASK_STALE')throw e;
+        await settleModelTask(app,ctx,modelTaskFailureStatus(e),'lintFixModelTask').catch(()=>{});
         await logIssue(app, ctx, '质检定向修补', e, '已保留原生成文件，可手动补齐');
       }
     }
@@ -5564,10 +6020,20 @@ async function startFeynman(tp, app, Notice, projectDir, file, projectName) {
   let opening = `> [!question] 🙋 新手朋友开场提问\n> 我刚听说你在学「${file.basename}」，但我完全是外行——你能用大白话先告诉我，这一${initCtx.unit}到底在解决什么真实痛点、核心机制是怎么串起来的吗？`;
   let concepts = [];
   let scenarios = [];
+  const taskCtx = { projectDir: projectDir || '', today: initCtx.today };
   try {
-    const out = await runClaude(ACTIONS.feynmanInit(initCtx), cwd, {
+    const feynmanPrompt = ACTIONS.feynmanInit(initCtx);
+    const out = await runTrackedModelTask(app, taskCtx, {
+      action: 'feynmanInit',
+      key: `feynman-init|${projectDir || ''}|${file.path}`,
+      label: '构思费曼开场提问与白板',
+      input: feynmanPrompt,
+      model: modelTaskModel(S, S.gradeModel || ''),
+      tokenSlot: 'feynmanInitModelTask',
+      nested: true,
+    }, () => runClaude(feynmanPrompt, cwd, {
       edit: false, minutes: 3, model: S.gradeModel, progressTitle: `${S.ai} · 构思费曼开场提问与白板`,
-    });
+    }));
     const raw = parseOutput(out).body || '';
     const jm = raw.match(/===CONCEPTS_JSON===([\s\S]*?)===END_CONCEPTS_JSON===/);
     if (jm) {
@@ -5578,27 +6044,41 @@ async function startFeynman(tp, app, Notice, projectDir, file, projectName) {
     }
     const cleanOpening = raw.replace(/===CONCEPTS_JSON===[\s\S]*?===END_CONCEPTS_JSON===/g, '').trim();
     if (cleanOpening) opening = cleanOpening;
-  } catch (_) {}
-
-  if (!concepts.length && CANVAS && CANVAS.extractFallbackConcepts) {
-    const fb = CANVAS.extractFallbackConcepts(srcText);
-    concepts = fb.concepts;
-    if (!scenarios.length) scenarios = fb.scenarios;
-  }
-  if (CANVAS && CANVAS.buildFeynmanCanvas) {
-    const fc = CANVAS.buildFeynmanCanvas({
-      name: projectName || (projectDir || '').split('/').pop() || '学习',
-      unitTitle: file.basename,
-      concepts,
-      scenarios,
-      seed: `${file.basename}-${stamp}`,
-    });
-    if (!CANVAS.validateCanvas || CANVAS.validateCanvas(fc).ok) {
-      await writeFile(app, cp, JSON.stringify(fc, null, 2));
+  } catch (e) {
+    if (e?.code === 'MODEL_TASK_STALE') return;
+    if (e?.code === 'MODEL_TASK_BUSY') {
+      new Notice('⏳ 本项目已有模型任务在执行，本次未启动费曼开场；可稍后重试。', 10000);
+      return;
     }
+    await settleModelTask(app, taskCtx, modelTaskFailureStatus(e), 'feynmanInitModelTask').catch(() => {});
   }
-  await replaceOrAppend(app, f, ph, opening);
-  new Notice('🙋 新手朋友已经发问，原子概念拓扑白板也已就绪', 6000);
+
+  try {
+    if (!concepts.length && CANVAS && CANVAS.extractFallbackConcepts) {
+      const fb = CANVAS.extractFallbackConcepts(srcText);
+      concepts = fb.concepts;
+      if (!scenarios.length) scenarios = fb.scenarios;
+    }
+    if (CANVAS && CANVAS.buildFeynmanCanvas) {
+      const fc = CANVAS.buildFeynmanCanvas({
+        name: projectName || (projectDir || '').split('/').pop() || '学习',
+        unitTitle: file.basename,
+        concepts,
+        scenarios,
+        seed: `${file.basename}-${stamp}`,
+      });
+      if (!CANVAS.validateCanvas || CANVAS.validateCanvas(fc).ok) {
+        await writeFile(app, cp, JSON.stringify(fc, null, 2));
+      }
+    }
+    await replaceOrAppend(app, f, ph, opening);
+    await settleModelTask(app, taskCtx, 'completed', 'feynmanInitModelTask');
+    new Notice('🙋 新手朋友已经发问，原子概念拓扑白板也已就绪', 6000);
+  } catch (e) {
+    if (e?.code === 'MODEL_TASK_STALE') return;
+    await settleModelTask(app, taskCtx, modelTaskFailureStatus(e), 'feynmanInitModelTask').catch(() => {});
+    throw e;
+  }
 }
 
 // ---------- 实操验收 ----------

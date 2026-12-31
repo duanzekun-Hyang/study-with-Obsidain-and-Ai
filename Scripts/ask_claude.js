@@ -22,6 +22,16 @@ function loadSettings(app) {
   if (fm['划线提问模型'] !== undefined) s.askModel = fm['划线提问模型'] || '';
   return s;
 }
+function loadModelTask(app) {
+  const tpl = app.plugins && app.plugins.plugins && app.plugins.plugins['templater-obsidian'];
+  const folder = (tpl && tpl.settings && tpl.settings.user_scripts_folder) || 'Scripts';
+  const file = path.join(app.vault.adapter.getBasePath(), folder, 'lib_model_task.js');
+  return require(file);
+}
+function taskFailureStatus(error) {
+  if (error?.code === 'STUDY_ABORTED') return /超过 .* 分钟|超时/.test(String(error.message || '')) ? 'timed_out' : 'cancelled';
+  return 'failed';
+}
 const QA_FOLDER = '问答';
 const TIMEOUT_MINUTES = 5;
 
@@ -346,15 +356,6 @@ async function ask_claude(tp) {
   const sourcePath = tp.file.path(true).replace(/\.md$/i, '');
   const yamlLink = `[[${sourcePath}|${tp.file.title}]]`.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   const quoted = selection.split('\n').map((l) => '> ' + l).join('\n');
-  const file = await app.vault.create(`${filePath}.md`, [
-    '---', 'type: 提问',
-    ...(projectName ? [`project: ${JSON.stringify(projectName)}`] : []),
-    ...(unitNo ? [`unit: ${JSON.stringify(unitNo)}`] : []),
-    `mode: ${mode.name}`, `source: "${yamlLink}"`,
-    `created: ${tp.date.now('YYYY-MM-DD HH:mm')}`, 'reviewed: false', '---',
-    '## 原文', quoted, '', '## 问题', question, '', `## ${S.AI.label(S)} 的回答`, PLACEHOLDER, '',
-  ].join('\n'));
-
   const prompt = [
     '【划线提问】',
     '我正在 Obsidian 里学习这个项目，对下面选中的内容有疑问。请用中文回答。',
@@ -370,13 +371,50 @@ async function ask_claude(tp) {
     '', `我的问题（${mode.name}）：${question}`,
   ].join('\n');
 
+  const modelTask = loadModelTask(app);
+  const taskCtx = { projectDir, today: tp.date.now('YYYY-MM-DD') };
+  let token;
+  try {
+    token = await modelTask.begin(app, taskCtx, {
+      action: 'ask',
+      key: `ask|${projectDir}|${sourcePath}|${modelTask.hash(`${question}\n${selection}`)}`,
+      label: '划线提问',
+      input: prompt,
+      model: { backend: S.backend || '', label: S.AI.label(S), id: S.askModel || '' },
+    });
+  } catch (e) {
+    if (e?.code === 'MODEL_TASK_BUSY') new Notice('⏳ 本项目已有模型任务在执行，本次未发起划线提问；请稍后重试。', 10000);
+    else new Notice(`划线提问任务记录不可用：${e.message}。本次未调用模型，原问题未保存。`, 12000);
+    return selection;
+  }
+  let file;
+  try {
+    file = await app.vault.create(`${filePath}.md`, [
+      '---', 'type: 提问',
+      ...(projectName ? [`project: ${JSON.stringify(projectName)}`] : []),
+      ...(unitNo ? [`unit: ${JSON.stringify(unitNo)}`] : []),
+      `mode: ${mode.name}`, `source: "${yamlLink}"`,
+      `created: ${tp.date.now('YYYY-MM-DD HH:mm')}`, 'reviewed: false', '---',
+      '## 原文', quoted, '', '## 问题', question, '', `## ${S.AI.label(S)} 的回答`, PLACEHOLDER, '',
+    ].join('\n'));
+  } catch (e) {
+    await modelTask.finish(app, taskCtx, token, 'failed').catch(() => {});
+    throw e;
+  }
+
   const fill = (text) =>
     app.vault.process(file, (c) => (c.includes(PLACEHOLDER) ? c.replace(PLACEHOLDER, () => text) : `${c}\n\n${text}\n`));
 
   new Notice(`已提问，${S.AI.label(S)} 正在后台回答…`, 4000);
   runClaude(prompt, cwd, S)
     .then(async (answer) => {
-      await fill(answer);
+      try {
+        await modelTask.recordResult(app, taskCtx, token, answer);
+        await fill(answer);
+      } catch (e) {
+        if (e?.code === 'MODEL_TASK_STALE') return;
+        throw e;
+      }
       const brief = String(answer).replace(/^#{1,6}\s*/gm, '').replace(/\s+/g, ' ').trim().slice(0, 120);
       let extra = '';
       if (reading && sourceFile) {
@@ -388,9 +426,12 @@ async function ask_claude(tp) {
           extra = how === 'inline' ? '\n（已在原文标注「❓」）' : '\n（原文里没找到这段文字，已在文件末尾追加提问记录）';
         } catch (e) { extra = '\n（原文标注失败：' + e.message + '）'; }
       }
+      await modelTask.finish(app, taskCtx, token, 'completed').catch(() => {});
       new Notice(`✅ 已回答：${brief}${brief.length >= 120 ? '…' : ''}\n全文在「${filePath.replace(/\.md$/, '')}」${extra}`, 12000);
     })
     .catch(async (e) => {
+      if (e?.code === 'MODEL_TASK_STALE') { return; }
+      await modelTask.finish(app, taskCtx, token, taskFailureStatus(e)).catch(() => {});
       const msg = [`> [!error] 调用 ${S.AI.label(S)} 失败`, '> ' + String(e.message).replace(/\n/g, '\n> '), '>',
         '> 排查方法见「学习工作流使用说明」。排查后删掉这篇笔记，在原文里重新选中这段文字再问一次。'].join('\n');
       try { await fill(msg); } catch (_) {}
