@@ -250,7 +250,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.5.5';
+const VERSION = 'v4.5.6';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -528,6 +528,23 @@ async function checkQuizSources(app, ctx, text) {
   }
 }
 
+// processFrontMatter 先写磁盘，再通知已打开的编辑器。只等这一次状态写回，
+// 不把旧窗口存回磁盘，也不放宽正文、作答和来源的比对规则。
+async function waitForPendingQuiz(app,file,hash) {
+  for(let attempt=0;attempt<40;attempt++){
+    const views=editorsOf(app,file).map(leaf=>leaf.view.editor.getValue());
+    if(!views.length)return; // 无打开的编辑器，结算入口直接验证磁盘与缓存。
+    const disk=await app.vault.read(file);
+    if([disk,...views].some(text=>settlementFingerprint(settlementText(text))!==hash))
+      throw Error('结算前回答或反馈已变化，保留用户修改');
+    const fm=parseFrontmatter(disk);
+    if(fm.settled||fm.status==='已完成')throw Error('本卷已结算，保留已有成绩');
+    if(fm.status==='待结算' && views.every(text=>sameSettlementContent(disk,text)))return;
+    await new Promise(resolve=>setTimeout(resolve,40));
+  }
+  throw Error('原卷仍在同步，已保留回答和批改，稍后可继续结算');
+}
+
 async function queueSettlement(app,ctx,file,body) {
   const p=settlementPath(file.path),dir=p.slice(0,p.lastIndexOf('/'));
   await flushEditors(app,file);
@@ -542,6 +559,7 @@ async function queueSettlement(app,ctx,file,body) {
     if(f.settled||f.status==='已完成')throw Error('试卷已结算，保留已有成绩');
     f.status='待结算';
   });
+  await waitForPendingQuiz(app,file,hash);
 }
 // 旧读后卷没有出题快照。提交、重试和中断恢复共用结算时的本地检查，保留原答与题库。
 async function pauseLegacyQuiz(app,Notice,ctx,text) {
@@ -2162,6 +2180,16 @@ async function reindexProject(app, Notice, ctx, quiet = false) {
   })));
   const projectName = ctx.name || (ctx.projectDir ? ctx.projectDir.split('/').pop() : '');
   const res = INDEX.buildProjectIndex({ projectDir: ctx.projectDir, projectName, files, dictText, progressText });
+  // 旧读书项目可能从未生成过题目笔记。只在写入派生索引时按需补齐目录。
+  const parents=new Set(res.writes.map(w=>path.posix.dirname(w.path)));
+  for(const folder of parents){
+    if(folder==='.' || await app.vault.adapter.exists(folder))continue;
+    try{await app.vault.createFolder(folder);}
+    catch(e){
+      // 同期刷新可能已创建目录，其他建目录错误交给现有待刷新机制。
+      if(!(await app.vault.adapter.exists(folder)))throw e;
+    }
+  }
   for (const w of res.writes) {
     if (w.path === rel('知识点汇总.md')) {
       const file = app.vault.getAbstractFileByPath(w.path);
