@@ -250,7 +250,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.5.4';
+const VERSION = 'v4.5.5';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -543,25 +543,28 @@ async function queueSettlement(app,ctx,file,body) {
     f.status='待结算';
   });
 }
+// 旧读后卷没有出题快照。提交、重试和中断恢复共用结算时的本地检查，保留原答与题库。
+async function pauseLegacyQuiz(app,Notice,ctx,text) {
+  const fm=parseFrontmatter(text);
+  if(fm.kind==='复习'||!fm.chapter||fm.study_sources||text.includes('<!-- STUDY_TEACHING_GAP -->'))return false;
+  const chapter=String(fm.chapter).replace(/^\[\[|\]\]$/g,'').split('|')[0].replace(/\.md$/,'');
+  const lesson=app.vault.getAbstractFileByPath(chapter+'.md');
+  if(!lesson)throw Error('未找到来源章节，已保留原卷，请检查章节链接');
+  const plan=await learningQuality(app).blockingPlan(app,ctx,lesson,COV);
+  if(plan.ready)return false;
+  if(await openBlockingLesson(app,Notice,ctx,lesson,plan.pending))return true;
+  rememberQualityTarget(ctx,lesson);
+  new Notice('原卷和作答已保留。请从「更多展开」核验当前章节的教学覆盖，再接续原卷。',10000);
+  return true;
+}
+
 async function resumeSettlement(app,Notice,ctx,file) {
   if(window.__studyBusy.has(ctx.projectDir)){new Notice('请等待当前操作结束后再结算');return;}
   if(!file?.path){new Notice('未找到待结算试卷，保留原有批改和排期');return;}
   const text=await readLatest(app,file),fm=parseFrontmatter(text||'');
   if(pendingGrade(text||'')){new Notice('还有中断的批改，按「继续学习」即可接续。');return;}
   if(fm.status!=='待结算'){new Notice('这份试卷无需重复结算，原有结果和排期保留');return;}
-  // 恢复只用本地来源指纹与已存批改；材料问题保留原答，交给显式核验。
-  if(fm.kind!=='复习'&&fm.chapter&&!text.includes('<!-- STUDY_TEACHING_GAP -->')){
-    const chapter=String(fm.chapter).replace(/^\[\[|\]\]$/g,'').split('|')[0].replace(/\.md$/,'');
-    const lesson=app.vault.getAbstractFileByPath(chapter+'.md');
-    if(!lesson)throw Error('结算来源章节缺失；原批改结果已保留');
-    if(!fm.study_sources){
-      const Q=learningQuality(app);
-      if (!(await Q.inspect(app,ctx,lesson,COV)).assessmentReady || (await Q.dependencies(app,ctx,lesson,COV)).issues.length) {
-        new Notice('关联材料待核对，批改已保留。需要时从原课手动核验一次。',9000);
-        return;
-      }
-    }
-  }
+  if(await pauseLegacyQuiz(app,Notice,ctx,text))return;
   if(window.__studyBusy.has(ctx.projectDir)){new Notice('请等待本项目当前任务结束');return;}
   window.__studyBusy.add(ctx.projectDir);
   try{
@@ -1471,6 +1474,7 @@ async function regradeQuestion(app, Notice, ctx, file, qno) {
   if (sliceQuestion(c, qno).includes('<!-- STUDY_TEACHING_GAP -->')) { new Notice('本题已暂停评分，请从补讲队列继续'); return; }
   const ph = `> [!abstract] ⏳ 第 ${qno} 题批改中……（可以先做下一题）`;
   const failRe = new RegExp(`> \\[!warning\\] 第 ${qno} 题这次没批改上[^\\n]*\\n(?:>[^\\n]*\\n?)*`);
+  if(await pauseLegacyQuiz(app,Notice,ctx,c))return;
   if (!c.includes(ph)) {
     if (!failRe.test(c)) { new Notice(`第 ${qno} 题看起来已经批改好了`); return; }
     await app.vault.process(file, (x) => x.replace(failRe, ph + '\n'));
@@ -3623,7 +3627,8 @@ async function learningDecision(app, ctx, info) {
   if(d.kind==='quiz' && d.file){
     const content=await readLatest(app,d.file);
     const liveQuiz=parseFrontmatter(content);
-    if(liveQuiz.teaching_gap && liveQuiz.review_mode==='teaching_gap') {
+    // 部分目标通过时会解除原卷关联。待结算卷仍由结算日志校验并恢复，不能重新认领为下一目标。
+    if(liveQuiz.status!=='待结算' && liveQuiz.teaching_gap && liveQuiz.review_mode==='teaching_gap') {
       const item=(await teachingGap(app).read(app,ctx)).find(g=>g.id===liveQuiz.teaching_gap);
       if(item && !item.variant && item.status==='待延迟验证' && item.due<=ctx.today){
         const saved=await routeState(app,ctx).catch(()=>null);
@@ -5408,6 +5413,7 @@ async function runSubmit(app, Notice, ctx, file) {
   if(ctx.kind !== '费曼') {
     // 先原子保存首答/求助，再发起 AI；失败、重试、额度中断也不会丢掉证据。
     const current=await readLatest(app,file);
+    if(await pauseLegacyQuiz(app,Notice,ctx,current))return;
     const saved=LEDGER.recordAttempt(current,ctx.qno,ctx.answerKind,ctx.answer,new Date().toISOString(),ctx.today);
     if(saved!==current && !(await replaceInFile(app,file,current,saved))) throw Error('提交期间内容已变化，请重新提交；首答未被覆盖');
     await flushEditors(app,file);
