@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "lessons": {
+    "学习/linux运维/章节/14-systemd服务管理.md": {
+      "choice": "updated",
+      "status": "done",
+      "sourceHash": "818b099fcee8162da4b2fe3069e3127172959da867d2b9645132f8a740cc42f1",
+      "outputHash": "c34d8db988dbf9a0fe023648834798d78352eec6cc8ef6c3236f97211e0b5451",
+      "standardHash": "989b05d6e4ebf611b2798b3d780cf5b9c59b82416b5c9da106af42d075cf1cc7",
+      "backup": "学习/linux运维/标准/课程版本/a7826f7b33caaa429903266b.json",
+      "decided": "2026-12-31"
+    }
+  }
+}

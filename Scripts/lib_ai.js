@@ -383,7 +383,7 @@ function parseCodexEventLine(line, state) {
   try { obj = JSON.parse(String(line || '').trim()); } catch (_) { return null; }
   if (!obj || typeof obj !== 'object') return null;
   if (obj.type === 'thread.started') { state.started = true; return { status: '🚀 Codex 已启动，等待任务开始…', log: '🚀 Codex 已启动' }; }
-  if (obj.type === 'turn.started') return { status: '正在处理任务，等待操作事件…', log: null };
+  if (obj.type === 'turn.started') return { status: '模型已开始处理，等待可显示的进度或结果…', log: null };
   if (obj.type === 'turn.failed' || obj.type === 'error') {
     state.failure = String((obj.error && obj.error.message) || obj.message || 'Codex 执行失败');
     return { status: '❌ Codex 执行出错', log: '❌ 执行出错' };
@@ -500,7 +500,7 @@ function createProgressBox(title, { minutes = 25, backendLabel = 'Antigravity', 
 
     const renderStatus = () => {
       const idleSec = Math.floor((Date.now() - lastActivityAt) / 1000);
-      statusEl.textContent = idleSec >= 25 ? `${baseStatus}（等待响应 ${idleSec}s）` : baseStatus;
+      statusEl.textContent = idleSec >= 25 ? `${baseStatus}（${idleSec}s 未收到新进度）` : baseStatus;
     };
 
     const tick = setInterval(() => {
