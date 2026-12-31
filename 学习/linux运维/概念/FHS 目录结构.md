@@ -19,13 +19,13 @@ chapters:
   - "[[学习/linux运维/章节/07-磁盘分区与挂载]]"
   - "[[学习/linux运维/章节/23-综合实战P02Web站点HTTPS上线]]"
 chapter_count: 5
-question_count: 12
-wrong_count: 10
+question_count: 13
+wrong_count: 11
 high_conf_wrong: 0
 weak_open: 5
 card_count: 8
 qa_count: 3
-last_wrong: 2026-12-27
+last_wrong: 2026-12-31
 mastery: "待巩固"
 ---
 # FHS 目录结构
@@ -41,7 +41,11 @@ mastery: "待巩固"
 - 🔗 也涉及：[[学习/linux运维/章节/07-磁盘分区与挂载#一、块设备、分区、文件系统与挂载树（为什么 Linux 没有 C 盘 D 盘）|07 · 一、块设备、分区、文件系统与挂载树（为什么 Linu…]]（提到 7 次）
 - 🔗 也涉及：[[学习/linux运维/章节/23-综合实战P02Web站点HTTPS上线#一、从 V2（HTTP 8081）演进到 V3（HTTPS 8443 + 301 重定向）的 3 个关键升级|23 · 一、从 V2（HTTP 8081）演进到 V3（HT…]]（未学）（提到 4 次）
 
-## ❌ 错题与半对题（10）
+## ❌ 错题与半对题（11）
+> [!warning]- 复习 2026-12-31 第1题 ⚠️ · 把握 3/5（2026-12-31）
+> 记录页：[[学习/linux运维/题目/13c23548db6f07870956e402-延迟验证-1 第1题|复习 2026-12-31 第1题]]
+> ![[学习/linux运维/测验/13c23548db6f07870956e402-延迟验证-1#第 1 题]]
+
 > [!warning]- 复习 2026-12-27 第5题 ⚠️ · 把握 3/5（2026-12-27）
 > 记录页：[[学习/linux运维/题目/知识点巩固 20261227-1505 第5题|复习 2026-12-27 第5题]]
 > ![[学习/linux运维/测验/知识点巩固 20261227-1505#第 5 题]]
@@ -105,8 +109,8 @@ mastery: "待巩固"
 - gzip 一次接收多个文件名，是否等于把它们归档成一个保留目录结构的压缩包？
 
 ## ❓ 相关提问（3）
-- [[学习/linux运维/问答/grep -rIh ERROR var log 2 dev 20261106-140836|grep -rIh ERROR var log 2 dev …]]
 - [[学习/linux运维/问答/grep -r ERROR var log 20261106-121539|grep -r ERROR var log 20261106…]]
+- [[学习/linux运维/问答/grep -rIh ERROR var log 2 dev 20261106-140836|grep -rIh ERROR var log 2 dev …]]
 - [[学习/linux运维/问答/4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单 20261106-154454|4. 任务4：选一个关键字（例如一个服务名、一个常见的英文单…]]
 <!-- AUTO-INDEX:END -->
 ## 我的理解

@@ -268,7 +268,7 @@
     "qno": 1,
     "question": "核验第12课补讲目标：while循环与Shell解释器边界。延迟时更换场景，检验机制与适用边界，不复用补讲自测原题。",
     "mode": "skill",
-    "status": "待延迟验证",
+    "status": "待补讲",
     "created": "2026-12-27",
     "lesson": "学习/linux运维/补讲/范围核验-12-while循环与Shell解释器边界.md",
     "required": true,
@@ -286,7 +286,17 @@
     ],
     "completed": "2026-12-28",
     "due": "2026-12-31",
-    "variant": "学习/linux运维/测验/13c23548db6f07870956e402-延迟验证-1.md"
+    "verifications": [
+      {
+        "quiz": "学习/linux运维/测验/13c23548db6f07870956e402-延迟验证-1.md",
+        "date": "2026-12-31",
+        "score": "0.5/1",
+        "evidenceVerified": false,
+        "targetId": "LX-105.1-01"
+      }
+    ],
+    "verificationScore": "0.5/1",
+    "attempt": 2
   },
   {
     "id": "audit-20261227-10",

@@ -31,7 +31,7 @@ question_count: 8
 wrong_count: 8
 high_conf_wrong: 0
 weak_open: 5
-card_count: 11
+card_count: 12
 qa_count: 4
 last_wrong: 2026-12-30
 mastery: "待巩固"
@@ -102,7 +102,7 @@ mastery: "待巩固"
 - 🔴 `/etc/sudoers.d/` 下的授权片段是 `0440 root:root` 的配置文件而非可执行脚本，严禁加 `x` 权限，校验单个片段语法须以管理员身份执行 `sudo visudo -c -f <片段路径>`（2026-12-17 · 待巩固）
 - 🔴 按指定字段精确筛选时，`grep` 匹配整行，可能误选其他列含目标词的记录；应使用 `awk` 对目标字段作 `==` 比较。（2026-12-27 · 待巩固）
 
-## 🃏 相关卡片（11）
+## 🃏 相关卡片（12）
 - 为什么 `awk '{print $3}' app.log | sort | uniq -c` 不能省掉 sort？
 - `awk '{print $2, $1}'` 里的单引号和逗号各起什么作用？
 - `awk '{print $3}' app.log | uniq -c` 为什么统计不对，完整管道怎么写？
@@ -114,6 +114,7 @@ mastery: "待巩固"
 - Ubuntu 26.04（`sudo-rs`）下 `/etc/sudoers.d/` 片段命名、权限与校验的三条铁律是什么？
 - awk "{print $1 $3}" /etc/passwd，想按空白分隔打印第 1 和第 3 列，结果打印出空行或整行内容。请指出这行命令里的错误
 - 怎样只筛选日志中指定字段等于目标值的行？
+- 为什么 `set -u` 脚本里 `X="df -P / | awk '{print $5}'"` 会报 `$5: unbound variable`，应如何改？
 
 ## ❓ 相关提问（4）
 - [[学习/linux运维/问答/目标：LX-104.2-01、GOAL-0 你在补全 ~ p 20261230-205408|目标：LX-104.2-01、GOAL-0 你在补全 ~ p…]]
