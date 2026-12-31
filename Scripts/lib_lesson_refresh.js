@@ -161,11 +161,29 @@ async function choose(tp,app,Notice,ctx,file,options={}){
 <standards>${sources}</standards>
 <lesson>${text}</lesson>
 <editable>${JSON.stringify(editable.map(b=>({id:b.id,title:b.title,body:b.body})))}</editable>`;
-  new Notice('正在按最新标准更新当前课；旧稿和学习记录保留，本次只运行一次生成。',9000);
-  const output=await options.generate(prompt);
-  if(typeof output!=='string'||Buffer.byteLength(output)>2*1024*1024)throw Error('课程更新输出无效或过大，旧稿保留');
-  const parsed=JSON.parse(output.trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,''));
-  let updated=merge(text,parsed);updated=await options.validate(updated,text);
+  // Reuse only the exact failed request, and verify its recorded output digest.
+  // A stale prompt or damaged task ledger is never treated as a valid candidate.
+  let output=options.loadCandidate ? await options.loadCandidate(prompt).catch(()=>null) : null;
+  const reused=typeof output==='string' && output.length>0;
+  if(reused)new Notice('找到本课上次未通过的候选稿，先检查已有内容。',9000);
+  else {
+    new Notice('正在按最新标准更新当前课；旧稿和学习记录保留。',9000);
+    output=await options.generate(prompt);
+  }
+  const parseCandidate=value=>{
+    if(typeof value!=='string'||Buffer.byteLength(value)>2*1024*1024)throw Error('课程更新输出无效或过大，旧稿保留');
+    return JSON.parse(value.trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,''));
+  };
+  let updated=merge(text,parseCandidate(output));
+  try { updated=await options.validate(updated,text); }
+  catch(error){
+    if(!reused||typeof options.repair!=='function')throw error;
+    new Notice('已有候选稿仍有待补内容，正在针对检查结果修订一次；旧稿保留。',9000);
+    const repairPrompt=prompt+'\n\n以下是上次生成的候选稿和检查结果。仅修正检查指出的缺项，保留其余已通过内容；仍输出完整 blocks JSON，不要执行命令。\n<previous_candidate>'+output+'</previous_candidate>\n<validation_errors>'+(Array.isArray(error.validationIssues)?error.validationIssues.join('；'):String(error.message||error)).slice(0,12000)+'</validation_errors>';
+    const repaired=await options.repair(repairPrompt);
+    updated=merge(text,parseCandidate(repaired));
+    updated=await options.validate(updated,text);
+  }
   // Validation may normalize only inside editable ranges; protect every other byte.
   if(protectedText(text)!==protectedText(updated))throw Error('检测到教学块以外变化，未覆盖旧稿');
   if(await app.vault.read(file)!==text||await optional(app,rel(ctx,'进度.md'))!==progress||hash(await getContext())!==standardHash)throw Error('生成期间课程、进度或教学依据已变化，旧稿保留');

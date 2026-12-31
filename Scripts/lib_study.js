@@ -250,7 +250,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.5.2';
+const VERSION = 'v4.5.3';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -4907,6 +4907,20 @@ async function chooseExistingLesson(tp,app,Notice,ctx,file,options={}){
         nested:true,
       },()=>runClaude(prompt,path.join(app.vault.adapter.getBasePath(),ctx.projectDir),{edit:false,minutes:8,progressTitle:'按最新标准更新当前课'})),
       ...options,
+      loadCandidate:async prompt=>{
+        const tasks=modelTasks(app);
+        const ledger=await tasks.read(app,ctx);
+        const key=`lesson-refresh|${ctx.projectDir||''}|${file.path}`;
+        const version='v1-'+tasks.hash(prompt).slice(0,24);
+        const task=[...ledger.tasks].reverse().find(item=>item.key===key && item.action==='lessonRefresh');
+        if(!task || task.status!=='failed' || task.inputVersion!==version || typeof task.result?.text!=='string')return null;
+        return task.result.hash===tasks.hash(task.result.text) ? task.result.text : null;
+      },
+      repair:prompt=>runTrackedModelTask(app,ctx,{
+        action:'lessonRefreshRepair', key:`lesson-refresh-repair|${ctx.projectDir||''}|${file.path}`,
+        label:'修订已有课程候选稿', input:prompt, model:modelTaskModel(S),
+        tokenSlot:'lessonRefreshModelTask', nested:true,
+      },()=>runClaude(prompt,path.join(app.vault.adapter.getBasePath(),ctx.projectDir),{edit:false,minutes:8,progressTitle:'修订已有课程候选稿'})),
       validate:async(text,original)=>{
         const checker=LINT||loadLint(app);const updated=prepareSelfTests(app,text,true);
         const allFiles=app.vault.getFiles?app.vault.getFiles():app.vault.getMarkdownFiles();
@@ -4914,10 +4928,30 @@ async function chooseExistingLesson(tp,app,Notice,ctx,file,options={}){
         // An untouched acceptance-result embed may legitimately target a file
         // that will be created by the future practical. Do not turn it into a
         // prerequisite for updating the lecture; new teaching links are checked.
-        for(const link of checker.extractWikiLinks(refresh.protectedText(original)))paths.add(link);
-        const result=ctx.skill?checker.lintSkillLesson(updated,{vaultPaths:paths}):checker.lintBookChapter(updated,{vaultPaths:paths});
+        // Existing embeds can refer to a result produced by a later practical.
+        // Allow only their exact target, never arbitrary new missing links.
+        const preserved=refresh.protectedText(original);
+        const resultPath=ctx.projectDir+'/实操/'+String(Number(file.basename.match(/^\d+/)?.[0])).padStart(2,'0')+'-验收结果';
+        const embeds=[...preserved.matchAll(/!\[\[([^\]\n]+)\]\]/g)].map(match=>match[1].split('|')[0].split('#')[0].replace(/\.md$/i,''));
+        if(embeds.includes(resultPath))paths.add(resultPath);
+        let knownCommands;
+        if(ctx.skill && typeof checker.collectKnownCommands==='function'){
+          const unit=Number(file.basename.match(/^\d+/)?.[0]);
+          const progress=await app.vault.adapter.read(ctx.projectDir+'/进度.md').catch(()=>'');
+          const learned=new Set(parseProgressRows(progress).filter(row=>
+            row.no<unit && /已测验|复习中|已掌握/.test(row.status)
+          ).map(row=>row.link.replace(/\.md$/,'')));
+          const previous=app.vault.getMarkdownFiles().filter(f=>learned.has(f.path.replace(/\.md$/,'')));
+          const texts=await Promise.all(previous.map(f=>app.vault.read(f).catch(()=>'')));
+          knownCommands=checker.collectKnownCommands(texts);
+        }
+        const result=ctx.skill?checker.lintSkillLesson(updated,{vaultPaths:paths,knownCommands}):checker.lintBookChapter(updated,{vaultPaths:paths});
         if(ctx.skill&&COV){const standard=await app.vault.adapter.read(ctx.projectDir+'/标准/知识点清单.md').catch(()=>'');if(standard){const coverage=COV.checkLessonCoverage(updated,Number(file.basename.match(/^\d+/)?.[0]),COV.parseStandardChecklist(standard),{requireLinks:false});result.errors.push(...coverage.errors);}}
-        if(result.errors.length)throw Error('更新尚未通过检查：'+result.errors.slice(0,3).join('；'));
+        if(result.errors.length){
+          const error=Error('更新尚未通过检查：'+result.errors.slice(0,3).join('；')+(result.errors.length>3?`；另有 ${result.errors.length-3} 项待检查`:''));
+          error.validationIssues=result.errors;
+          throw error;
+        }
         return updated;
       },
     });
