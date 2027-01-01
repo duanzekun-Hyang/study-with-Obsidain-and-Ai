@@ -250,7 +250,7 @@ try { loadBrief(app); } catch (_) {}
 }
 
 const PROJECT_MARK = 'CLAUDE.md';
-const VERSION = 'v4.5.6';
+const VERSION = 'v4.5.7';
 const PROJECT_TEMPLATE_VERSION = 'v4.2.0';
 const PREP_FILE = '准备.md';
 const BRIEF_FILE = '项目/任务书.md';
@@ -1481,6 +1481,91 @@ async function unsettleQuiz(app, ctx, file, chapter) {
 }
 
 // 中断后重新批改第 qno 题
+// 一份模型反馈只属于发起请求时的这道题。允许下一题继续编辑，绝不按占位文字全卷兜底追加。
+function submittedSection(text,qno) {
+  const sections=[...text.matchAll(/^## 第\s*(\d+)\s*题.*$/gm)];
+  if(sections.filter(m=>Number(m[1])===Number(qno)).length!==1)return '';
+  return sliceQuestion(text,qno);
+}
+
+function pendingSubmission(text,qno) {
+  const section=submittedSection(text,qno);
+  const place=section.match(new RegExp('^> \\[!(?:abstract|warning)\\] (?:⏳ )?第 '+Number(qno)+' 题(?:批改中|这次没批改上)[^\\n]*','m'));
+  if(!place)return null;
+  const before=section.slice(0,place.index);
+  const marker=[...before.matchAll(ANSWER_RE)].at(-1);
+  if(!marker)return null;
+  const raw=before.slice(marker.index+marker[0].length)
+    .replace(/^<!-- STUDY_ATTEMPT [^\n]* -->\s*$/gm,'').replace(/^把握：[1-5]\/5\s*$/m,'');
+  const answer=stripTemplate(raw);
+  const previous=LEDGER.attemptEvidence(section).events.at(-1);
+  return {answer,previous,section,placeholder:place[0],edited:!!previous && previous.answer.replace(/\r/g,'')!==answer};
+}
+
+// 同步检查和替换必须在同一个编辑器操作或 vault.process 回调内完成。
+async function updateGradeSection(app,file,change) {
+  const leaves=editorsOf(app,file);
+  if(!leaves.length){
+    await app.vault.process(file,current=>{
+      if(editorsOf(app,file).length)throw Error('试卷刚刚打开，请按继续学习接续');
+      return change(current);
+    });
+    return;
+  }
+  const editor=leaves[0].view.editor,old=editor.getValue();
+  if(leaves.some(l=>l.view.editor.getValue()!==old))throw Error('试卷窗口内容不一致，保留各窗口的修改');
+  const fresh=change(old);
+  if(fresh===old)return;
+  let start=0,end=0;
+  while(start<old.length && old[start]===fresh[start])start++;
+  while(end<old.length-start && end<fresh.length-start && old[old.length-1-end]===fresh[fresh.length-1-end])end++;
+  editor.replaceRange(fresh.slice(start,fresh.length-end),editor.offsetToPos(start),editor.offsetToPos(old.length-end));
+}
+
+// 不把首答证据当作当前答案再次发给模型。历史证据仍原样保存在笔记里。
+function withoutAttemptLog(text) {
+  return text.replace(/^<!-- STUDY_ATTEMPT [^\n]* -->\n?/gm,'');
+}
+
+function gradeRevision(text,ctx) {
+  const fm=parseFrontmatter(text);
+  const section=ctx.kind==='费曼'?text.replace(/\r/g,'').trim():submittedSection(text,ctx.qno);
+  const binding=[fm.type,fm.kind,fm.chapter,fm.status,fm.settled,fm.review_questions,fm.teaching_gap,fm.teaching_gap_target,fm.study_sources];
+  return section && JSON.stringify([binding,section]);
+}
+
+function gradeRevisionGuard(app,Notice,ctx,file,ph) {
+  const originalPath=file.path, expected=gradeRevision(ctx.content,ctx);
+  const matches=text=>file.path===originalPath && expected && gradeRevision(text,ctx)===expected &&
+    text.indexOf(ph)>=0 && text.indexOf(ph)===text.lastIndexOf(ph);
+  async function hold(){
+    const title=`> [!warning] 第 ${ctx.qno} 题这次没批改上（已改答，核对后选「重试中断批改」）`;
+    if(file.path===originalPath){
+      await updateGradeSection(app,file,text=>{
+        if(!text.includes(ph)||text.indexOf(ph)!==text.lastIndexOf(ph) || !submittedSection(text,ctx.qno).includes(ph))return text;
+        return text.replace(ph,title);
+      }).catch(()=>{}); // 多窗口冲突时不强行改写任何副本。
+    }
+    new Notice('第 '+ctx.qno+' 题内容已变化，旧反馈已丢弃，未计分。核对后用「重试中断批改」提交当前回答。',12000);
+  }
+  async function current(){
+    const disk=await app.vault.read(file);
+    return matches(disk) && editorsOf(app,file).every(leaf=>matches(leaf.view.editor.getValue()));
+  }
+  async function publish(feedback){
+    let accepted=false;
+    await updateGradeSection(app,file,text=>{
+      accepted=matches(text);
+      if(!accepted)return text;
+      const offset=text.indexOf(ph);
+      return text.slice(0,offset)+feedback+text.slice(offset+ph.length);
+    });
+    if(!accepted)await hold();
+    return accepted;
+  }
+  return {current,hold,publish};
+}
+
 async function regradeQuestion(app, Notice, ctx, file, qno) {
   await flushEditors(app,file);
   const c = await readLatest(app,file);
@@ -1491,26 +1576,41 @@ async function regradeQuestion(app, Notice, ctx, file, qno) {
   if(pending&&(pending.quiz!==file.path||!matchesPending(pending,c)))throw Error('批改期间回答已变化，本次保留原记录');
   if (sliceQuestion(c, qno).includes('<!-- STUDY_TEACHING_GAP -->')) { new Notice('本题已暂停评分，请从补讲队列继续'); return; }
   const ph = `> [!abstract] ⏳ 第 ${qno} 题批改中……（可以先做下一题）`;
-  const failRe = new RegExp(`> \\[!warning\\] 第 ${qno} 题这次没批改上[^\\n]*\\n(?:>[^\\n]*\\n?)*`);
+  const pendingAnswer=pendingSubmission(c,qno);
+  if(!pendingAnswer){new Notice('没有找到原题批改位置，已保留当前内容');return;}
+  if(!pendingAnswer.answer){new Notice('请在原题「我的回答」下填好改答，再重试批改。');return;}
   if(await pauseLegacyQuiz(app,Notice,ctx,c))return;
-  if (!c.includes(ph)) {
-    if (!failRe.test(c)) { new Notice(`第 ${qno} 题看起来已经批改好了`); return; }
-    await app.vault.process(file, (x) => x.replace(failRe, ph + '\n'));
+  const {placeholder,answer,edited}=pendingAnswer;
+  let latest=c;
+  if(edited||placeholder!==ph){
+    // 新回答是又一次独立提交，保留旧首答和求助证据；不得把前一次的结算缓存改绑到新答。
+    const input=edited?classifyAnswer(answer,fm.kind):null;
+    await updateGradeSection(app,file,text=>{
+      const live=pendingSubmission(text,qno);
+      if(!live||live.section!==pendingAnswer.section)throw Error('重试前回答已变化，请核对后重新提交');
+      const at=live.section.indexOf(placeholder);
+      const prefix=live.section.slice(0,at);
+      const marked=edited?LEDGER.recordAttempt(prefix,qno,input.answerKind,answer,new Date().toISOString(),ctx.today):prefix;
+      const updated=marked+ph+live.section.slice(at+placeholder.length);
+      return text.replace(live.section,()=>updated);
+    });
+    await flushEditors(app,file);
+    latest=await readLatest(app,file);
   }
   const heads = [...c.matchAll(/^## 第\s*(\d+)\s*题/gm)];
   const h = heads.find((x) => x[1] === String(qno));
   const sec = h ? c.slice(h.index, (heads.find((x) => Number(x[1]) > Number(qno)) || { index: undefined }).index) : '';
   const conf = [...sec.matchAll(/^把握：([1-5])\/5\s*$/gm)].pop();
   const hasNext = heads.some((x) => Number(x[1]) > Number(qno));
-  const attempt=LEDGER.attemptEvidence(sec).events.at(-1);
-  const retryKind=attempt?.kind==='stuck'?'stuck':'normal';
-  const gctx = { ...ctx, qno: String(qno), confidence: conf ? conf[1] : '', answerKind: retryKind, kind: fm.kind || '', bank: await readBank(app, file.path), hasNext, filePath: file.path, stuckParts: [] };
+  const attempt=LEDGER.attemptEvidence(sliceQuestion(latest,qno)).events.at(-1);
+  const retryKind=attempt?.kind||'normal';
+  const gctx = { ...ctx, answer, qno: String(qno), confidence: conf ? conf[1] : '', answerKind: retryKind, kind: fm.kind || '', bank: await readBank(app, file.path), hasNext, filePath: file.path, stuckParts: [] };
   new Notice(`⏳ 正在重新批改第 ${qno} 题…`, 4000);
   try {
     await gradeQuestion(app, Notice, gctx, file, ph);
   } finally {
     // Preserve the last question's date and summary while a previous grade is retried.
-    if(pending){
+    if(pending && gctx.feedbackApplied && !edited){
       const latest=await readLatest(app,file);
       if(parseFrontmatter(latest).status==='待结算'){
         const outside=t=>settlementFingerprint(t.replace(sliceQuestion(t,qno),''));
@@ -3668,7 +3768,9 @@ async function learningDecision(app, ctx, info) {
     if (qno) {
       if (grading().has(d.file.path+'#'+qno)) return d;
       const retry=await routeState(app,ctx).catch(()=>null);
-      if (!retry || retry.grade===d.file.path+'#'+qno)
+      const saved=pendingSubmission(content,qno);
+      const changed=saved?.edited||saved?.placeholder.includes('已改答');
+      if (!retry || retry.grade===d.file.path+'#'+qno || (changed && ctx.confirmedGrade!==d.file.path+'#'+qno))
         return {kind:'heldGrade',file:d.file,qno,label:'回到原回答 · 批改待恢复'};
       return {kind:'retryGrade',file:d.file,qno,label:'重试中断的第 '+qno+' 题批改（保留原回答与把握）'};
     }
@@ -3839,7 +3941,7 @@ async function followLearning(tp, app, Notice, ctx, perform) {
       }
       case 'pausedGap': return handleTeachingGap(tp,app,Notice,ctx,d.file,'notTaught');
       case 'heldGrade':
-        return openSavedQuiz(app,Notice,d.file,'第 '+d.qno+' 题原答和把握已保留。需要时用「重试中断批改」。');
+        return openSavedQuiz(app,Notice,d.file,'第 '+d.qno+' 题已保留。核对当前回答后，可用「重试中断批改」重新提交。');
       case 'retryGrade': {
         if(window.__studyBusy.has(ctx.projectDir)){new Notice('请等待本项目当前任务结束');return;}
         window.__studyBusy.add(ctx.projectDir);
@@ -4085,7 +4187,7 @@ async function study(tp, presetAction) {
         new Notice('当前批改记录已变化，保留最新内容。');return;
       }
       await saveRoute(app,ctx,{grade:null});
-      return continueLearning(tp,app,Notice,ctx,perform);
+      return continueLearning(tp,app,Notice,{...ctx,confirmedGrade:activeQuiz.path+'#'+pendingGrade(await readLatest(app,activeQuiz))},perform);
     }
     if (action === 'continue') return continueLearning(tp, app, Notice, ctx, perform);
     if (action === 'session' || action === 'sessionEnd') {
@@ -4499,7 +4601,7 @@ async function study(tp, presetAction) {
     let hint = '';
     try { navDecision = await learningDecision(app, baseCtx, await gatherInfo(app, { ...baseCtx, filePath: active ? active.path : '' }, active ? active.path : '')); hint = navDecision.label; } catch (_) {}
     if(navDecision?.kind==='heldGrade' && navDecision.file?.path===active?.path)
-      items.push(['重试中断批改（使用已保存回答）','retrySavedGrade']);
+      items.push(['重试中断批改（使用当前回答）','retrySavedGrade']);
     items.push([`▶ 继续学习${viaLast ? `「${name}」` : ''}${hint ? `（下一步：${hint}）` : ''}`, 'continue']);
     if (isChapterFile(active) && /已测验|复习中|已掌握/.test((parseProgressRows(progress).find((r) => active && r.link.replace(/\.md$/, '') === active.path.replace(/\.md$/, '')) || {}).status || '')) {
       const nr = (Number(fmOf(active).round) || 1) + 1;
@@ -5389,6 +5491,9 @@ async function prepareSubmit(tp, app, Notice, file) {
   const last = marks[marks.length - 1];
   if (!last) { new Notice('这个测验文件里找不到「我的回答」'); return null; }
   const after = content.slice(last.index + last[0].length);
+  if (/^> \[!warning\] 第 \d+ 题这次没批改上/m.test(after)){
+    new Notice('已保留当前作答，请选择「重试中断批改」。');return null;
+  }
   if (after.includes('<!-- STUDY_TEACHING_GAP -->')) { new Notice('本题已暂停评分，请从「复习与卡片 → 补讲与延迟检验」继续'); return null; }
   if (/⏳ (第 \d+ 题批改中|学生正在想问题)/.test(after)) { new Notice('这一题已经提交过了，正在批改'); return null; }
   const answer = stripTemplate(after);
@@ -5433,7 +5538,7 @@ async function prepareSubmit(tp, app, Notice, file) {
     new Notice('复习题库缺少后续题目。可写「结束」提交，已批改的题仍可结算。', 10000);
     return null;
   }
-  return { qno, answerKind, answer, confidence, bank, kind, answerEnd: content.length, stuckParts };
+  return { qno, answerKind, answer, confidence, bank, kind, answerEnd: content.length, stuckParts, submittedText:content };
 }
 
 async function runSubmit(app, Notice, ctx, file) {
@@ -5441,6 +5546,9 @@ async function runSubmit(app, Notice, ctx, file) {
   if(ctx.kind !== '费曼') {
     // 先原子保存首答/求助，再发起 AI；失败、重试、额度中断也不会丢掉证据。
     const current=await readLatest(app,file);
+    if(ctx.submittedText && submittedSection(ctx.submittedText,ctx.qno)!==submittedSection(current,ctx.qno)){
+      new Notice('选择把握时作答已变化，请核对后重新提交。');return;
+    }
     if(await pauseLegacyQuiz(app,Notice,ctx,current))return;
     const saved=LEDGER.recordAttempt(current,ctx.qno,ctx.answerKind,ctx.answer,new Date().toISOString(),ctx.today);
     if(saved!==current && !(await replaceInFile(app,file,current,saved))) throw Error('提交期间内容已变化，请重新提交；首答未被覆盖');
@@ -5484,6 +5592,14 @@ async function gradeQuestionInner(app, Notice, ctx, file, ph) {
   const cwd = path.join(app.vault.adapter.getBasePath(), ctx.projectDir);
   const feynman = ctx.kind === '费曼';
   const fm = {...app.metadataCache.getFileCache(file)?.frontmatter,...parseFrontmatter(ctx.content)};
+  const guard=gradeRevisionGuard(app,Notice,ctx,file,ph);
+  if(!feynman){
+    const submission=pendingSubmission(ctx.content,ctx.qno);
+    if(!submission||submission.edited||submission.placeholder!==ph||!submission.answer||
+       (ctx.answer && submission.answer!==ctx.answer.replace(/\r/g,''))){
+      await guard.hold();return;
+    }
+  }
   const planned = Number(fm.review_questions);
   ctx.plannedReview = planned > 0;
   if (!feynman) {
@@ -5504,33 +5620,41 @@ async function gradeQuestionInner(app, Notice, ctx, file, ph) {
   try {
     if (feynman) snapshot(app);
     // 普通测验的批改只读：结算（得分、日期、进度表、卡片）由脚本做，AI 不再改文件
-    const prompt = ACTIONS.grade(ctx);
+    const prompt = ACTIONS.grade({...ctx,content:withoutAttemptLog(ctx.content),
+      questionSlice:withoutAttemptLog(ctx.questionSlice||'')});
     out = await runTrackedModelTask(app, ctx, {
       action: 'grade',
       key: `grade|${ctx.projectDir || ''}|${file.path}#${ctx.qno}`,
       label: `批改第 ${ctx.qno} 题`,
       input: prompt,
       model: modelTaskModel(S, S.gradeModel || ''),
-    }, () => runClaude(prompt, cwd, { edit: feynman, minutes: 5, model: S.gradeModel, progressTitle: `${S.ai} · 批改第 ${ctx.qno} 题` }));
+    }, async()=>{
+      const response=await runClaude(prompt, cwd, { edit: feynman, minutes: 5, model: S.gradeModel, progressTitle: `${S.ai} · 批改第 ${ctx.qno} 题` });
+      // 作答与试卷绑定变化时，连任务账本也不能把旧输出登记为可用的批改结果。
+      if(!await guard.current())throw Object.assign(Error('作答已更新'),{code:'GRADE_CHANGED'});
+      return response;
+    });
   } catch (e) {
+    if(e?.code==='GRADE_CHANGED'){await guard.hold();return;}
     if (e?.code === 'MODEL_TASK_STALE') return;
     if (e?.code === 'MODEL_TASK_BUSY') {
-      await replaceOrAppend(app, file, ph, `> [!warning] 第 ${ctx.qno} 题本次未开始批改（本项目已有模型任务在执行）\n> ${recoveryHint}`);
+      await guard.publish(`> [!warning] 第 ${ctx.qno} 题本次未开始批改（本项目已有模型任务在执行）\n> ${recoveryHint}`);
       new Notice('⏳ 本项目已有模型任务在执行，本次未开始批改；原回答已保留，稍后按「继续学习」重试。', 10000);
       return;
     }
     const quota = e && e.code === 'QUOTA';
-    await replaceOrAppend(app, file, ph, `> [!warning] 第 ${ctx.qno} 题这次没批改上（${quota ? 'AI 额度用完了' : '工具问题，已记进待修清单'}）\n> 不影响继续答题：${ctx.hasNext ? '直接答下一题' : '先做别的'}。${recoveryHint}`);
+    await guard.publish(`> [!warning] 第 ${ctx.qno} 题这次没批改上（${quota ? 'AI 额度用完了' : '工具问题，已记进待修清单'}）\n> 不影响继续答题：${ctx.hasNext ? '直接答下一题' : '先做别的'}。${recoveryHint}`);
     new Notice(quota ? `⏸ ${e.message}` : `⚠️ 第 ${ctx.qno} 题批改失败，原回答已保留。按「继续学习」接回原题，若仍失败可选「重试中断批改」。`, 15000);
     if (!quota) await logIssue(app, ctx, `批改第 ${ctx.qno} 题（调用 ${S.ai}）`, e, ctx.hasNext ? '继续答下一题' : '稍后重新批改');
     return;
   }
+  if(!await guard.current()){await guard.hold();return;}
   if (feynman) await fixChangedTables(app, ctx, started);
   const parsed = parseOutput(out);
   const ctl = parsed.ctl;
   let body = parsed.body;
   if (ctx.plannedReview && ctx.answerKind === 'normal' && !judgeOf(body)) {
-    await replaceOrAppend(app, file, ph, `> [!warning] 第 ${ctx.qno} 题这次没批改上（AI 未返回有效判定）\n> ${recoveryHint}`);
+    await guard.publish(`> [!warning] 第 ${ctx.qno} 题这次没批改上（AI 未返回有效判定）\n> ${recoveryHint}`);
     new Notice(`第 ${ctx.qno} 题未能判定，按「继续学习」接回原题。若仍失败可选「重试中断批改」。`, 10000);
     return;
   }
@@ -5557,7 +5681,8 @@ async function gradeQuestionInner(app, Notice, ctx, file, ph) {
   const mainFeedback = (feynman || !finished ? body : end.feedback || (ctx.answerKind === 'end' ? '> [!info] 测验提前结束' : '（这一题没有单独的反馈）')) + hiWrongNote;
   const viewport = captureQuizViewport(app, file);
   try {
-  await replaceOrAppend(app, file, ph, withTemplate(mainFeedback, ctx.stuckParts));
+  if(!await guard.publish(withTemplate(mainFeedback, ctx.stuckParts)))return;
+  ctx.feedbackApplied=true;
   await flushEditors(app, file);
   if (!feynman && ctx.answerKind === 'normal') {
     const j = judgeOf(body);
